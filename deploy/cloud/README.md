@@ -32,6 +32,10 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 - Tokens cannot be revoked one by one. Access tokens last 1 hour; rotating
   `FINVIZ_CLOUD_TOKEN_KEYS` revokes everything.
 - The per-user rate limit is per instance, not global.
+- Key verification on `/connect` is limited per client IP per instance (default
+  10 attempts per minute); other instances do not share the counter. The key
+  is the last `X-Forwarded-For` entry (appended by the front proxy) when
+  present, otherwise the socket peer.
 - Changing your Finviz key means reconnecting the connector.
 - The app attaches auth to FastMCP internals; `mcp` is pinned in
   `requirements.txt` and the tests fail if an SDK upgrade breaks this.
@@ -45,6 +49,7 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 | `FINVIZ_CLOUD_REDIS_URL` | yes | Shared Redis URL for spent code IDs. Use a secret and TLS (`rediss://`) in production. |
 | `FINVIZ_CLOUD_REDIRECT_URIS` | no | Callback allowlist (defaults: Claude and ChatGPT) |
 | `FINVIZ_CLOUD_CALLS_PER_MINUTE` | no | Per-user tool calls per minute (default 30) |
+| `FINVIZ_CLOUD_VERIFY_PER_MINUTE` | no | Per-IP `/connect` key-verification attempts per minute (default 10) |
 | `FINVIZ_CLOUD_ACCESS_TTL` / `FINVIZ_CLOUD_REFRESH_TTL` | no | Token lifetimes in seconds |
 | `EDGAR_USER_AGENT` | no | Enables the SEC EDGAR tools |
 
