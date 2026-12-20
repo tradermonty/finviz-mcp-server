@@ -3,9 +3,22 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 logger = logging.getLogger(__name__)
+
+CAP_MAPPING = {
+    "mega": "mega",  # $200B+
+    "large": "large",  # $10B to $200B
+    "mid": "mid",  # $2B to $10B
+    "small": "small",  # $300M to $2B
+    "micro": "micro",  # $50M to $300M
+    "nano": "nano",  # Under $50M
+    "smallover": "smallover",  # $300M+
+    "midover": "midover",  # $2B+
+    "largeover": "largeover",  # $10B+
+    "microover": "microover",  # $50M+
+}
 
 
 class FinvizFilterBuilderMixin:
@@ -137,6 +150,52 @@ class FinvizFilterBuilderMixin:
         except (ValueError, TypeError):
             return str(value)
 
+    def _append_range_filter(
+        self,
+        params: Dict[str, Any],
+        token: str,
+        raw_min: Any,
+        raw_max: Any,
+        converter: Callable[[Any], str],
+        min_only_format: str,
+        max_only_format: str,
+        raw_preset: bool = False,
+    ) -> None:
+        """
+        範囲フィルタの共通変換（プリセット/レンジ/下限のみ/上限のみ）
+
+        Args:
+            params: Finviz URLパラメータ（更新対象）
+            token: Finvizフィルタ接頭辞（sh_price など）
+            raw_min: 変換前の下限値
+            raw_max: 変換前の上限値
+            converter: 値変換関数
+            min_only_format: 下限のみの場合の書式（{value} を含む）
+            max_only_format: 上限のみの場合の書式（{value} を含む）
+            raw_preset: 生入力のプリセット形式（'o5' など）をそのまま使うか
+        """
+        if raw_min is None and raw_max is None:
+            return
+        min_val = converter(raw_min) if raw_min is not None else None
+        max_val = converter(raw_max) if raw_max is not None else None
+        min_is_preset = isinstance(raw_min, str) and raw_min.startswith(("o", "u"))
+        max_is_preset = isinstance(raw_max, str) and raw_max.startswith(("o", "u"))
+        current = params.get("f", "")
+        if raw_preset and min_is_preset and min_val is not None:
+            params["f"] = current + f"{token}_{raw_min},"
+        elif raw_preset and max_is_preset and max_val is not None:
+            params["f"] = current + f"{token}_{raw_max},"
+        elif min_val and str(min_val).startswith(("o", "u")):
+            params["f"] = current + f"{token}_{min_val},"
+        elif max_val and str(max_val).startswith(("o", "u")):
+            params["f"] = current + f"{token}_{max_val},"
+        elif min_val and max_val:
+            params["f"] = current + f"{token}_{min_val}to{max_val},"
+        elif min_val:
+            params["f"] = current + min_only_format.format(value=min_val) + ","
+        elif max_val:
+            params["f"] = current + max_only_format.format(value=max_val) + ","
+
     def _convert_filters_to_finviz(self, filters: Dict[str, Any]) -> Dict[str, str]:
         """
         内部フィルタ形式をFinviz URLパラメータに変換（強化版）
@@ -255,18 +314,7 @@ class FinvizFilterBuilderMixin:
 
             # 2. 時価総額フィルタ: cap_smallover
             if "market_cap" in filters and filters["market_cap"]:
-                cap_mapping = {
-                    "mega": "mega",
-                    "large": "large",
-                    "mid": "mid",
-                    "small": "small",
-                    "micro": "micro",
-                    "nano": "nano",
-                    "smallover": "smallover",
-                    "midover": "midover",
-                    "largeover": "largeover",
-                    "microover": "microover",
-                }
+                cap_mapping = CAP_MAPPING
                 if filters["market_cap"] in cap_mapping:
                     filter_parts.append(f'cap_{cap_mapping[filters["market_cap"]]}')
 
@@ -313,18 +361,7 @@ class FinvizFilterBuilderMixin:
             filter_parts = []
 
             # 1. 時価総額フィルタ: cap_<value>
-            cap_mapping = {
-                "mega": "mega",
-                "large": "large",
-                "mid": "mid",
-                "small": "small",
-                "micro": "micro",
-                "nano": "nano",
-                "smallover": "smallover",
-                "midover": "midover",
-                "largeover": "largeover",
-                "microover": "microover",
-            }
+            cap_mapping = CAP_MAPPING
             if "market_cap" in filters and filters["market_cap"] in cap_mapping:
                 filter_parts.append(f'cap_{cap_mapping[filters["market_cap"]]}')
 
@@ -397,18 +434,7 @@ class FinvizFilterBuilderMixin:
 
             # 1. 時価総額フィルタ
             if "market_cap" in filters and filters["market_cap"]:
-                cap_mapping = {
-                    "mega": "mega",
-                    "large": "large",
-                    "mid": "mid",
-                    "small": "small",
-                    "micro": "micro",
-                    "nano": "nano",
-                    "smallover": "smallover",
-                    "midover": "midover",
-                    "largeover": "largeover",
-                    "microover": "microover",
-                }
+                cap_mapping = CAP_MAPPING
                 if filters["market_cap"] in cap_mapping:
                     filter_parts.append(f'cap_{cap_mapping[filters["market_cap"]]}')
 
@@ -466,18 +492,7 @@ class FinvizFilterBuilderMixin:
                 market_cap_val = filters["market_cap"]
 
                 # プリセット値の場合
-                cap_mapping = {
-                    "mega": "mega",  # $200B+
-                    "large": "large",  # $10B to $200B
-                    "mid": "mid",  # $2B to $10B
-                    "small": "small",  # $300M to $2B
-                    "micro": "micro",  # $50M to $300M
-                    "nano": "nano",  # Under $50M
-                    "smallover": "smallover",  # $300M+
-                    "midover": "midover",  # $2B+
-                    "largeover": "largeover",  # $10B+
-                    "microover": "microover",  # $50M+
-                }
+                cap_mapping = CAP_MAPPING
 
                 if market_cap_val in cap_mapping:
                     params["f"] = (
@@ -502,199 +517,59 @@ class FinvizFilterBuilderMixin:
                     params["f"] = params.get("f", "") + f"cap_{market_cap_min}to,"
 
             # 価格フィルタ - Finviz形式完全対応 (sh_price_o5, sh_price_10.5to, sh_price_10.5to20.11)
-            price_min = filters.get("price_min")
-            price_max = filters.get("price_max")
-
-            if price_min is not None or price_max is not None:
-                price_min_val = (
-                    self._safe_price_conversion(price_min)
-                    if price_min is not None
-                    else None
-                )
-                price_max_val = (
-                    self._safe_price_conversion(price_max)
-                    if price_max is not None
-                    else None
-                )
-
-                # Finviz形式での処理分け
-                if price_min_val and price_min_val.startswith(("o", "u")):
-                    # Finvizプリセット形式 (o5, u10)
-                    params["f"] = params.get("f", "") + f"sh_price_{price_min_val},"
-                elif price_max_val and price_max_val.startswith(("o", "u")):
-                    # Finvizプリセット形式 (o5, u10)
-                    params["f"] = params.get("f", "") + f"sh_price_{price_max_val},"
-                elif price_min_val and price_max_val:
-                    # レンジ指定: sh_price_10.5to20.11
-                    params["f"] = (
-                        params.get("f", "")
-                        + f"sh_price_{price_min_val}to{price_max_val},"
-                    )
-                elif price_min_val:
-                    # 下限のみ: sh_price_o{value} (Finvizでは o<value> が "Over <value>")
-                    params["f"] = params.get("f", "") + f"sh_price_o{price_min_val},"
-                elif price_max_val:
-                    # 上限のみ: sh_price_u{value} (Finvizでは u<value> が "Under <value>")
-                    params["f"] = params.get("f", "") + f"sh_price_u{price_max_val},"
+            self._append_range_filter(
+                params,
+                "sh_price",
+                filters.get("price_min"),
+                filters.get("price_max"),
+                self._safe_price_conversion,
+                "sh_price_o{value}",
+                "sh_price_u{value}",
+            )
 
             # 出来高フィルタ - Finviz形式完全対応
-            volume_min = filters.get("volume_min")
-            volume_max = filters.get("volume_max")
-
-            if volume_min is not None or volume_max is not None:
-                volume_min_val = (
-                    self._safe_numeric_conversion(volume_min)
-                    if volume_min is not None
-                    else None
-                )
-                volume_max_val = (
-                    self._safe_numeric_conversion(volume_max)
-                    if volume_max is not None
-                    else None
-                )
-
-                # Finviz形式での処理分け
-                if volume_min_val and volume_min_val.startswith(("o", "u")):
-                    # Finvizプリセット形式 (o100, u500)
-                    params["f"] = params.get("f", "") + f"sh_volume_{volume_min_val},"
-                elif volume_max_val and volume_max_val.startswith(("o", "u")):
-                    # Finvizプリセット形式 (o100, u500)
-                    params["f"] = params.get("f", "") + f"sh_volume_{volume_max_val},"
-                elif volume_min_val and volume_max_val:
-                    # レンジ指定: sh_volume_100to500
-                    params["f"] = (
-                        params.get("f", "")
-                        + f"sh_volume_{volume_min_val}to{volume_max_val},"
-                    )
-                elif volume_min_val:
-                    # 下限のみ: sh_volume_100to
-                    params["f"] = params.get("f", "") + f"sh_volume_{volume_min_val}to,"
-                elif volume_max_val:
-                    # 上限のみ: sh_volume_to500
-                    params["f"] = params.get("f", "") + f"sh_volume_to{volume_max_val},"
+            self._append_range_filter(
+                params,
+                "sh_volume",
+                filters.get("volume_min"),
+                filters.get("volume_max"),
+                self._safe_numeric_conversion,
+                "sh_volume_{value}to",
+                "sh_volume_to{value}",
+            )
             # 平均出来高フィルタ - Finviz形式完全対応
-            avg_volume_min = filters.get("avg_volume_min")
-            avg_volume_max = filters.get("avg_volume_max")
-
-            if avg_volume_min is not None or avg_volume_max is not None:
-                # Finviz形式のプリセット (o100, o500 など) に正しく変換する
-                avg_vol_min_val = (
-                    self._convert_volume_to_finviz_format(avg_volume_min)
-                    if avg_volume_min is not None
-                    else None
-                )
-                avg_vol_max_val = (
-                    self._convert_volume_to_finviz_format(avg_volume_max)
-                    if avg_volume_max is not None
-                    else None
-                )
-
-                # Finviz形式での処理分け
-                if avg_vol_min_val and avg_vol_min_val.startswith(("o", "u")):
-                    # Finvizプリセット形式 (o100, u500)
-                    params["f"] = params.get("f", "") + f"sh_avgvol_{avg_vol_min_val},"
-                elif avg_vol_max_val and avg_vol_max_val.startswith(("o", "u")):
-                    # Finvizプリセット形式 (o100, u500)
-                    params["f"] = params.get("f", "") + f"sh_avgvol_{avg_vol_max_val},"
-                elif avg_vol_min_val and avg_vol_max_val:
-                    # レンジ指定: sh_avgvol_100to500
-                    params["f"] = (
-                        params.get("f", "")
-                        + f"sh_avgvol_{avg_vol_min_val}to{avg_vol_max_val},"
-                    )
-                elif avg_vol_min_val:
-                    # 下限のみ: sh_avgvol_100to
-                    params["f"] = (
-                        params.get("f", "") + f"sh_avgvol_{avg_vol_min_val}to,"
-                    )
-                elif avg_vol_max_val:
-                    # 上限のみ: sh_avgvol_to500
-                    params["f"] = (
-                        params.get("f", "") + f"sh_avgvol_to{avg_vol_max_val},"
-                    )
+            self._append_range_filter(
+                params,
+                "sh_avgvol",
+                filters.get("avg_volume_min"),
+                filters.get("avg_volume_max"),
+                self._convert_volume_to_finviz_format,
+                "sh_avgvol_{value}to",
+                "sh_avgvol_to{value}",
+            )
             # 相対出来高フィルタ - Finviz形式完全対応
-            relative_volume_min = filters.get("relative_volume_min")
-            relative_volume_max = filters.get("relative_volume_max")
-
-            if relative_volume_min is not None or relative_volume_max is not None:
-                rel_vol_min_val = (
-                    self._safe_numeric_conversion(relative_volume_min)
-                    if relative_volume_min is not None
-                    else None
-                )
-                rel_vol_max_val = (
-                    self._safe_numeric_conversion(relative_volume_max)
-                    if relative_volume_max is not None
-                    else None
-                )
-
-                # Finviz形式での処理分け
-                if rel_vol_min_val and rel_vol_min_val.startswith(("o", "u")):
-                    # Finvizプリセット形式 (o2, u1.5)
-                    params["f"] = params.get("f", "") + f"sh_relvol_{rel_vol_min_val},"
-                elif rel_vol_max_val and rel_vol_max_val.startswith(("o", "u")):
-                    # Finvizプリセット形式 (o2, u1.5)
-                    params["f"] = params.get("f", "") + f"sh_relvol_{rel_vol_max_val},"
-                elif rel_vol_min_val and rel_vol_max_val:
-                    # レンジ指定: sh_relvol_1.5to3.0
-                    params["f"] = (
-                        params.get("f", "")
-                        + f"sh_relvol_{rel_vol_min_val}to{rel_vol_max_val},"
-                    )
-                elif rel_vol_min_val:
-                    # 下限のみ: sh_relvol_1.5to
-                    params["f"] = (
-                        params.get("f", "") + f"sh_relvol_{rel_vol_min_val}to,"
-                    )
-                elif rel_vol_max_val:
-                    # 上限のみ: sh_relvol_to2.0
-                    params["f"] = (
-                        params.get("f", "") + f"sh_relvol_to{rel_vol_max_val},"
-                    )
+            self._append_range_filter(
+                params,
+                "sh_relvol",
+                filters.get("relative_volume_min"),
+                filters.get("relative_volume_max"),
+                self._safe_numeric_conversion,
+                "sh_relvol_{value}to",
+                "sh_relvol_to{value}",
+            )
 
             # 価格変動フィルタ - Finviz形式完全対応
             # 注意: プリセット判定は生入力で行う（_safe_numeric_conversion はプリフィックスを剥がすため）
-            price_change_min = filters.get("price_change_min")
-            price_change_max = filters.get("price_change_max")
-
-            if price_change_min is not None or price_change_max is not None:
-                # 生入力がプリセット形式（'o5', 'u2' など）の場合はそのまま使用
-                min_is_preset = isinstance(
-                    price_change_min, str
-                ) and price_change_min.startswith(("o", "u"))
-                max_is_preset = isinstance(
-                    price_change_max, str
-                ) and price_change_max.startswith(("o", "u"))
-
-                change_min_val = (
-                    self._safe_numeric_conversion(price_change_min)
-                    if price_change_min is not None
-                    else None
-                )
-                change_max_val = (
-                    self._safe_numeric_conversion(price_change_max)
-                    if price_change_max is not None
-                    else None
-                )
-
-                if min_is_preset and change_min_val is not None:
-                    # Finvizプリセット形式 (例: 'o5' → ta_change_o5)
-                    params["f"] = params.get("f", "") + f"ta_change_{price_change_min},"
-                elif max_is_preset and change_max_val is not None:
-                    # Finvizプリセット形式
-                    params["f"] = params.get("f", "") + f"ta_change_{price_change_max},"
-                elif change_min_val and change_max_val:
-                    # レンジ指定: ta_change_2to10
-                    params["f"] = (
-                        params.get("f", "")
-                        + f"ta_change_{change_min_val}to{change_max_val},"
-                    )
-                elif change_min_val:
-                    # 下限のみ: ta_change_u<N>（Finvizの"Up N%"プリセット形式に統一）
-                    params["f"] = params.get("f", "") + f"ta_change_u{change_min_val},"
-                elif change_max_val:
-                    # 上限のみ: ta_change_to10
-                    params["f"] = params.get("f", "") + f"ta_change_to{change_max_val},"
+            self._append_range_filter(
+                params,
+                "ta_change",
+                filters.get("price_change_min"),
+                filters.get("price_change_max"),
+                self._safe_numeric_conversion,
+                "ta_change_u{value}",
+                "ta_change_to{value}",
+                raw_preset=True,
+            )
 
             # 52週高値からの距離フィルタ
             if "near_52w_high" in filters and filters["near_52w_high"] is not None:
@@ -709,35 +584,15 @@ class FinvizFilterBuilderMixin:
                 params["f"] = params.get("f", "") + "ta_perf2_4wup,"
 
         # RSIフィルタ - Finviz形式完全対応
-        rsi_min = filters.get("rsi_min")
-        rsi_max = filters.get("rsi_max")
-
-        if rsi_min is not None or rsi_max is not None:
-            rsi_min_val = (
-                self._safe_numeric_conversion(rsi_min) if rsi_min is not None else None
-            )
-            rsi_max_val = (
-                self._safe_numeric_conversion(rsi_max) if rsi_max is not None else None
-            )
-
-            # Finviz形式での処理分け
-            if rsi_min_val and rsi_min_val.startswith(("o", "u")):
-                # Finvizプリセット形式 (o30, u70)
-                params["f"] = params.get("f", "") + f"ta_rsi_{rsi_min_val},"
-            elif rsi_max_val and rsi_max_val.startswith(("o", "u")):
-                # Finvizプリセット形式 (o30, u70)
-                params["f"] = params.get("f", "") + f"ta_rsi_{rsi_max_val},"
-            elif rsi_min_val and rsi_max_val:
-                # レンジ指定: ta_rsi_30to70
-                params["f"] = (
-                    params.get("f", "") + f"ta_rsi_{rsi_min_val}to{rsi_max_val},"
-                )
-            elif rsi_min_val:
-                # 下限のみ: ta_rsi_30to
-                params["f"] = params.get("f", "") + f"ta_rsi_{rsi_min_val}to,"
-            elif rsi_max_val:
-                # 上限のみ: ta_rsi_to70
-                params["f"] = params.get("f", "") + f"ta_rsi_to{rsi_max_val},"
+        self._append_range_filter(
+            params,
+            "ta_rsi",
+            filters.get("rsi_min"),
+            filters.get("rsi_max"),
+            self._safe_numeric_conversion,
+            "ta_rsi_{value}to",
+            "ta_rsi_to{value}",
+        )
 
         # 移動平均フィルタ（特別処理スクリーナー以外の場合のみ処理）
         if not (
@@ -764,69 +619,26 @@ class FinvizFilterBuilderMixin:
                 params["f"] = params.get("f", "") + "ta_sma50_sa200,"
 
         # PEフィルタ - Finviz形式完全対応 (正しいプレフィックス: fa_pe_)
-        pe_min = filters.get("pe_min")
-        pe_max = filters.get("pe_max")
-
-        if pe_min is not None or pe_max is not None:
-            pe_min_val = (
-                self._safe_numeric_conversion(pe_min) if pe_min is not None else None
-            )
-            pe_max_val = (
-                self._safe_numeric_conversion(pe_max) if pe_max is not None else None
-            )
-
-            # Finviz形式での処理分け
-            if pe_min_val and pe_min_val.startswith(("o", "u")):
-                # Finvizプリセット形式 (o15, u30)
-                params["f"] = params.get("f", "") + f"fa_pe_{pe_min_val},"
-            elif pe_max_val and pe_max_val.startswith(("o", "u")):
-                # Finvizプリセット形式 (o15, u30)
-                params["f"] = params.get("f", "") + f"fa_pe_{pe_max_val},"
-            elif pe_min_val and pe_max_val:
-                # レンジ指定: fa_pe_5to30
-                params["f"] = params.get("f", "") + f"fa_pe_{pe_min_val}to{pe_max_val},"
-            elif pe_min_val:
-                # 下限のみ: fa_pe_5to
-                params["f"] = params.get("f", "") + f"fa_pe_{pe_min_val}to,"
-            elif pe_max_val:
-                # 上限のみ: fa_pe_to30
-                params["f"] = params.get("f", "") + f"fa_pe_to{pe_max_val},"
+        self._append_range_filter(
+            params,
+            "fa_pe",
+            filters.get("pe_min"),
+            filters.get("pe_max"),
+            self._safe_numeric_conversion,
+            "fa_pe_{value}to",
+            "fa_pe_to{value}",
+        )
 
         # 配当利回りフィルタ - Finviz形式完全対応
-        dividend_yield_min = filters.get("dividend_yield_min")
-        dividend_yield_max = filters.get("dividend_yield_max")
-
-        if dividend_yield_min is not None or dividend_yield_max is not None:
-            div_yield_min_val = (
-                self._safe_numeric_conversion(dividend_yield_min)
-                if dividend_yield_min is not None
-                else None
-            )
-            div_yield_max_val = (
-                self._safe_numeric_conversion(dividend_yield_max)
-                if dividend_yield_max is not None
-                else None
-            )
-
-            # Finviz形式での処理分け
-            if div_yield_min_val and div_yield_min_val.startswith(("o", "u")):
-                # Finvizプリセット形式 (o2, u10)
-                params["f"] = params.get("f", "") + f"fa_div_{div_yield_min_val},"
-            elif div_yield_max_val and div_yield_max_val.startswith(("o", "u")):
-                # Finvizプリセット形式 (o2, u10)
-                params["f"] = params.get("f", "") + f"fa_div_{div_yield_max_val},"
-            elif div_yield_min_val and div_yield_max_val:
-                # レンジ指定: fa_div_2to5
-                params["f"] = (
-                    params.get("f", "")
-                    + f"fa_div_{div_yield_min_val}to{div_yield_max_val},"
-                )
-            elif div_yield_min_val:
-                # 下限のみ: fa_div_2to
-                params["f"] = params.get("f", "") + f"fa_div_{div_yield_min_val}to,"
-            elif div_yield_max_val:
-                # 上限のみ: fa_div_to5
-                params["f"] = params.get("f", "") + f"fa_div_to{div_yield_max_val},"
+        self._append_range_filter(
+            params,
+            "fa_div",
+            filters.get("dividend_yield_min"),
+            filters.get("dividend_yield_max"),
+            self._safe_numeric_conversion,
+            "fa_div_{value}to",
+            "fa_div_to{value}",
+        )
 
         # セクターフィルタ
         if "sectors" in filters and filters["sectors"]:

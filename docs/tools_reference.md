@@ -533,7 +533,8 @@ Select stocks beating a benchmark on both 3-month and 6-month performance.
 
     The candidate universe is the union of Finviz's top 500 stocks by 3M
     performance and top 500 by 6M performance under the supplied liquidity
-    filters. Results are ranked by average excess return versus the benchmark.
+    filters. Exclude the benchmark and rank complete observations by average
+    excess return in percentage points. Numeric volume inputs are in shares.
 
 | Parameter | Type | Required | Default |
 |---|---|---|---|

@@ -1,4 +1,8 @@
-"""GitHub Pages usage guides must match the current MCP tool contract."""
+"""GitHub Pages usage guides must match the current MCP tool contract.
+
+Check that the guides mention every tool. For the relative strength example,
+also compare the documented arguments with the registered MCP schema.
+"""
 
 import re
 from pathlib import Path
@@ -31,10 +35,29 @@ LEGACY = (
 
 async def test_usage_guides_cover_every_registered_tool():
     tools = await server.server.list_tools()
+    readme = (ARTICLES / "README.md").read_text(encoding="utf-8")
+    assert f"{len(tools)}-tool" in readme and f"{len(tools)}ツール" in readme
+    index = (ARTICLES / "index.html").read_text(encoding="utf-8")
+    assert f"{len(tools)} MCP tools" in index and f"{len(tools)}ツール" in index
     for path in GUIDES:
         text = path.read_text(encoding="utf-8")
         missing = [tool.name for tool in tools if tool.name not in text]
         assert not missing, f"{path.name} missing tools: {missing}"
+
+
+async def test_relative_strength_example_matches_tool_and_stays_out_of_reit_filters():
+    name = "relative_strength_screener"
+    tools = await server.server.list_tools()
+    schema = next(tool.inputSchema for tool in tools if tool.name == name)
+    for path in GUIDES:
+        text = path.read_text(encoding="utf-8")
+        dividend = text.split('id="dividend"', 1)[1].split('id="advanced"', 1)[0]
+        assert "custom_screener(" in dividend and name not in dividend, path.name
+        example = re.search(rf"{name}\((.*?)\)", text, re.DOTALL)
+        assert example, path.name
+        arguments = set(re.findall(r"(\w+)\s*=", example.group(1)))
+        assert arguments == set(schema["properties"]), path.name
+        assert f"<td><code>{name}</code></td>" in text, path.name
 
 
 def test_usage_guides_have_current_setup_security_and_no_legacy_names():
@@ -42,6 +65,7 @@ def test_usage_guides_have_current_setup_security_and_no_legacy_names():
         text = path.read_text(encoding="utf-8")
         for legacy in LEGACY:
             assert legacy not in text, f"{path.name} contains stale string: {legacy}"
+        assert "pip install -e ." in text
         assert "finviz-mcp-server setup" in text
         assert "finviz-mcp-server doctor" in text
         assert "MCP_ALLOWED_HOSTS" in text
