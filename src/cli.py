@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from dotenv import load_dotenv
 
-from .finviz_client.base import FinvizClient, FinvizError
+from .finviz_client.base import FinvizClient
 from .utils.diagnostics import sanitize_diagnostics
 
 CLIENT_NAMES = ("claude-desktop", "claude-code", "cursor", "windsurf")
@@ -53,6 +53,13 @@ def resolve_server_command() -> Tuple[str, List[str]]:
     return sys.executable, ["-m", "src.server"]
 
 
+def _module_fallback_cwd() -> Optional[Path]:
+    root = Path(__file__).resolve().parents[1]
+    if (root / "src" / "server.py").exists():
+        return root
+    return None
+
+
 def load_json_config(path: Path) -> Dict[str, Any]:
     """Load a JSON object from *path*, returning an empty mapping if absent."""
     if not path.exists():
@@ -71,12 +78,30 @@ def _backup_path(path: Path) -> Path:
     return path.with_name(f"{path.name}.bak-{stamp}")
 
 
+def _prune_backups(path: Path, keep: int = 5) -> None:
+    backups = sorted(
+        path.parent.glob(f"{path.name}.bak-*"),
+        key=lambda item: item.stat().st_mtime,
+        reverse=True,
+    )
+    for old in backups[keep:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
 def _write_json_config(path: Path, data: Dict[str, Any]) -> Optional[Path]:
     backup: Optional[Path] = None
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         backup = _backup_path(path)
         shutil.copy2(path, backup)
+        try:
+            os.chmod(backup, 0o600)
+        except OSError:
+            pass
+        _prune_backups(path)
     fd, temp_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
     )
@@ -99,13 +124,25 @@ def _write_json_config(path: Path, data: Dict[str, Any]) -> Optional[Path]:
 def build_server_entry(
     api_key: str, existing: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
-    """Build the MCP server entry, preserving unrelated existing env values."""
+    """Build the MCP server entry, preserving unrelated existing fields."""
+    entry: Dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
     env: Dict[str, Any] = {}
     if isinstance(existing, dict) and isinstance(existing.get("env"), dict):
         env.update(existing["env"])
     env["FINVIZ_API_KEY"] = api_key
     command, args = resolve_server_command()
-    return {"command": command, "args": args, "env": env}
+    entry["command"] = command
+    entry["args"] = args
+    entry["env"] = env
+    if (
+        command == sys.executable
+        and args == ["-m", "src.server"]
+        and "cwd" not in entry
+    ):
+        fallback_cwd = _module_fallback_cwd()
+        if fallback_cwd is not None:
+            entry["cwd"] = str(fallback_cwd)
+    return entry
 
 
 def merge_mcp_server_config(
@@ -142,16 +179,14 @@ def remove_mcp_server_config(path: Path) -> Tuple[bool, Optional[Path]]:
 
 
 def validate_finviz_key(api_key: str) -> Tuple[bool, str]:
-    """Validate a Finviz Elite key with a lightweight live request."""
+    """Validate a Finviz Elite key with a live fundamentals request."""
     client = FinvizClient(api_key=api_key)
     client.rate_limit_delay = 0
     try:
         data = client.get_stock_fundamentals("AAPL", ["price"])
-    except FinvizError as exc:
-        return False, sanitize_diagnostics(str(exc), (api_key,))
     except Exception as exc:
         return False, sanitize_diagnostics(str(exc), (api_key,))
-    if data and data.get("price") is not None:
+    if isinstance(data, dict) and data.get("price") is not None:
         return True, "Finviz API accepted the key."
     return (
         False,
@@ -167,12 +202,14 @@ def _select_clients(value: str, paths: Dict[str, Path]) -> List[str]:
     if normalized == "all":
         return list(CLIENT_NAMES)
     selected = [item.strip() for item in normalized.split(",") if item.strip()]
+    if not selected:
+        raise ValueError("At least one client must be specified")
     invalid = [item for item in selected if item not in CLIENT_NAMES]
     if invalid:
         raise ValueError(
             f"Unknown client(s): {', '.join(invalid)}. Choose from {', '.join(CLIENT_NAMES)} or all/auto."
         )
-    return selected or ["claude-desktop"]
+    return selected
 
 
 def _target_config_paths(
@@ -193,7 +230,7 @@ def _resolve_setup_api_key(args: argparse.Namespace) -> Optional[str]:
         return key
     try:
         key = getpass.getpass("Finviz Elite API key: ").strip()
-    except (EOFError, KeyboardInterrupt):
+    except EOFError:
         return None
     return key or None
 
@@ -207,7 +244,11 @@ def run_setup(args: argparse.Namespace) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    api_key = _resolve_setup_api_key(args)
+    try:
+        api_key = _resolve_setup_api_key(args)
+    except KeyboardInterrupt:
+        print("Setup cancelled.", file=sys.stderr)
+        return 1
     if not api_key:
         print(
             "Error: FINVIZ_API_KEY is required. Set it in the environment or pass --api-key.",
@@ -215,7 +256,9 @@ def run_setup(args: argparse.Namespace) -> int:
         )
         return 1
 
-    if not args.skip_validation:
+    if args.dry_run:
+        print("[SKIP] Finviz API validation skipped (dry-run)")
+    elif not args.skip_validation:
         ok, message = validate_finviz_key(api_key)
         print(f"[{'OK' if ok else 'FAIL'}] Finviz API validation: {message}")
         if not ok:
@@ -235,6 +278,19 @@ def run_setup(args: argparse.Namespace) -> int:
                 raise ValueError(
                     f"Existing mcpServers.finviz entry in {path} is not an object"
                 )
+            if isinstance(existing, dict):
+                resolved_command, resolved_args = resolve_server_command()
+                if (
+                    existing.get("command")
+                    and existing.get("command") != resolved_command
+                ) or (
+                    existing.get("args") is not None
+                    and existing.get("args") != resolved_args
+                ):
+                    print(
+                        f"[WARN] {client_name}: replacing existing command/args; "
+                        "custom cwd/other fields are preserved."
+                    )
             if args.dry_run:
                 print(f"[DRY-RUN] Would update {client_name} config: {path}")
                 continue
@@ -283,11 +339,15 @@ def run_uninstall(args: argparse.Namespace) -> int:
     return exit_code
 
 
-def _find_key_in_configs(paths: Sequence[Path]) -> Tuple[Optional[str], Optional[str]]:
+def _find_key_in_configs(
+    paths: Sequence[Path],
+) -> Tuple[Optional[str], Optional[str], List[str]]:
+    errors: List[str] = []
     for path in paths:
         try:
             data = load_json_config(path)
-        except (OSError, ValueError):
+        except (OSError, ValueError) as exc:
+            errors.append(str(exc))
             continue
         servers = data.get("mcpServers")
         if not isinstance(servers, dict):
@@ -299,8 +359,8 @@ def _find_key_in_configs(paths: Sequence[Path]) -> Tuple[Optional[str], Optional
         if isinstance(env, dict):
             key = env.get("FINVIZ_API_KEY")
             if isinstance(key, str) and key.strip():
-                return key.strip(), str(path)
-    return None, None
+                return key.strip(), str(path), errors
+    return None, None, errors
 
 
 def run_doctor(args: argparse.Namespace) -> int:
@@ -325,7 +385,10 @@ def run_doctor(args: argparse.Namespace) -> int:
             ]
         except ValueError:
             config_paths = list(default_client_paths().values())
-        api_key, source = _find_key_in_configs(config_paths)
+        api_key, source, config_errors = _find_key_in_configs(config_paths)
+        for error in config_errors:
+            print(f"[FAIL] Config error: {error}")
+            exit_code = 1
 
     if api_key:
         print(f"[OK] FINVIZ_API_KEY configured ({source})")
@@ -392,6 +455,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--skip-validation", action="store_true", help="skip live Finviz validation"
     )
 
+    serve_parser = subparsers.add_parser(
+        "serve", aliases=["run"], help="run the stdio/SSE MCP server"
+    )
+    serve_parser.set_defaults(command="serve")
+
     uninstall_parser = subparsers.add_parser(
         "uninstall", help="remove Finviz MCP from client configuration"
     )
@@ -410,13 +478,18 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Entry point: default to MCP server, dispatch setup/doctor/uninstall."""
     args_list = list(sys.argv[1:] if argv is None else argv)
-    if not args_list or args_list[0] in {"serve", "run"}:
+    if not args_list:
         from .server import cli_main
 
         cli_main()
         return 0
     parser = build_parser()
     parsed = parser.parse_args(args_list)
+    if parsed.command in {"serve", "run"}:
+        from .server import cli_main
+
+        cli_main()
+        return 0
     if parsed.command == "setup":
         return run_setup(parsed)
     if parsed.command == "doctor":

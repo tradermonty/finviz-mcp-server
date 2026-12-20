@@ -56,6 +56,7 @@ finviz-mcp-server setup
 Useful commands:
 
 ```bash
+# --dry-run skips live API validation and only shows planned changes
 finviz-mcp-server setup --dry-run
 finviz-mcp-server setup --client cursor
 finviz-mcp-server doctor
