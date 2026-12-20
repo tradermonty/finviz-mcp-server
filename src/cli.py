@@ -6,12 +6,13 @@ import argparse
 import getpass
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, NoReturn, Optional, Sequence, Tuple
 
 from dotenv import load_dotenv
 
@@ -73,18 +74,47 @@ def load_json_config(path: Path) -> Dict[str, Any]:
     return data
 
 
-def _backup_path(path: Path) -> Path:
+def _config_target(path: Path) -> Path:
+    """Replace the actual config atomically without severing a user's symlink."""
+    if not path.is_symlink():
+        return path
+    try:
+        return path.resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise ValueError(f"Cannot resolve config symlink: {path}") from exc
+
+
+def _backup_config(path: Path) -> Path:
     stamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
-    return path.with_name(f"{path.name}.bak-{stamp}")
+    backup = path.with_name(f"{path.name}.bak-{stamp}")
+    # Never overwrite another backup or expose credentials during the copy.
+    with path.open("rb") as source:
+        fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as target:
+                shutil.copyfileobj(source, target)
+        except OSError:
+            backup.unlink(missing_ok=True)
+            raise
+    return backup
 
 
-def _prune_backups(path: Path, keep: int = 5) -> None:
-    backups = sorted(
-        path.parent.glob(f"{path.name}.bak-*"),
-        key=lambda item: item.stat().st_mtime,
-        reverse=True,
-    )
-    for old in backups[keep:]:
+def _prune_backups(path: Path, current: Path, keep: int = 5) -> None:
+    # Only rotate our timestamped backups. Copied file mtimes can be misleading
+    # after a restore, and the current backup must survive even a clock rollback.
+    pattern = re.compile(rf"{re.escape(path.name)}\.bak-[0-9]{{20}}")
+    try:
+        previous = [
+            item
+            for item in path.parent.iterdir()
+            if item != current
+            and pattern.fullmatch(item.name)
+            and not item.is_symlink()
+            and item.is_file()
+        ]
+    except OSError:
+        return
+    for old in sorted(previous, reverse=True)[keep - 1 :]:
         try:
             old.unlink()
         except OSError:
@@ -92,16 +122,8 @@ def _prune_backups(path: Path, keep: int = 5) -> None:
 
 
 def _write_json_config(path: Path, data: Dict[str, Any]) -> Optional[Path]:
-    backup: Optional[Path] = None
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        backup = _backup_path(path)
-        shutil.copy2(path, backup)
-        try:
-            os.chmod(backup, 0o600)
-        except OSError:
-            pass
-        _prune_backups(path)
+    backup = _backup_config(path) if path.exists() else None
     fd, temp_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
     )
@@ -118,6 +140,8 @@ def _write_json_config(path: Path, data: Dict[str, Any]) -> Optional[Path]:
     finally:
         if temp_path.exists():
             temp_path.unlink()
+    if backup:
+        _prune_backups(path, backup)
     return backup
 
 
@@ -126,10 +150,13 @@ def build_server_entry(
 ) -> Dict[str, Any]:
     """Build the MCP server entry, preserving unrelated existing fields."""
     entry: Dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
+    if entry.get("type", "stdio") != "stdio" or "url" in entry or "serverUrl" in entry:
+        raise ValueError("Cannot overwrite a remote finviz entry with a stdio command")
     env: Dict[str, Any] = {}
     if isinstance(existing, dict) and isinstance(existing.get("env"), dict):
         env.update(existing["env"])
     env["FINVIZ_API_KEY"] = api_key
+    env["MCP_TRANSPORT"] = "stdio"
     command, args = resolve_server_command()
     entry["command"] = command
     entry["args"] = args
@@ -146,9 +173,10 @@ def build_server_entry(
 
 
 def merge_mcp_server_config(
-    path: Path, api_key: str
+    path: Path, api_key: str, *, dry_run: bool = False
 ) -> Tuple[Dict[str, Any], Optional[Path], Dict[str, Any]]:
     """Merge the Finviz server entry into *path* and write it atomically."""
+    path = _config_target(path)
     data = load_json_config(path)
     servers = data.get("mcpServers")
     if servers is None:
@@ -160,29 +188,37 @@ def merge_mcp_server_config(
     if existing is not None and not isinstance(existing, dict):
         raise ValueError(f"Existing mcpServers.finviz entry in {path} is not an object")
     entry = build_server_entry(api_key, existing)
+    if existing and any(
+        existing.get(field) is not None and existing[field] != entry[field]
+        for field in ("command", "args")
+    ):
+        print(
+            f"[WARN] {path}: replacing existing command/args. Custom cwd is preserved."
+        )
     servers["finviz"] = entry
-    backup = _write_json_config(path, data)
+    backup = None if dry_run else _write_json_config(path, data)
     return data, backup, entry
 
 
-def remove_mcp_server_config(path: Path) -> Tuple[bool, Optional[Path]]:
+def remove_mcp_server_config(
+    path: Path, *, dry_run: bool = False
+) -> Tuple[bool, Optional[Path]]:
     """Remove the Finviz entry from *path* if present."""
-    if not path.exists():
-        return False, None
+    path = _config_target(path)
     data = load_json_config(path)
     servers = data.get("mcpServers")
     if not isinstance(servers, dict) or "finviz" not in servers:
         return False, None
     del servers["finviz"]
-    backup = _write_json_config(path, data)
+    backup = None if dry_run else _write_json_config(path, data)
     return True, backup
 
 
 def validate_finviz_key(api_key: str) -> Tuple[bool, str]:
     """Validate a Finviz Elite key with a live fundamentals request."""
-    client = FinvizClient(api_key=api_key)
-    client.rate_limit_delay = 0
     try:
+        client = FinvizClient(api_key=api_key)
+        client.rate_limit_delay = 0
         data = client.get_stock_fundamentals("AAPL", ["price"])
     except Exception as exc:
         return False, sanitize_diagnostics(str(exc), (api_key,))
@@ -195,21 +231,26 @@ def validate_finviz_key(api_key: str) -> Tuple[bool, str]:
 
 
 def _select_clients(value: str, paths: Dict[str, Path]) -> List[str]:
-    normalized = (value or "auto").strip().lower()
+    normalized = value.strip().lower()
     if normalized == "auto":
-        existing = [name for name in CLIENT_NAMES if paths[name].exists()]
+        existing = [
+            name
+            for name in CLIENT_NAMES
+            if paths[name].exists() or paths[name].is_symlink()
+        ]
         return existing or ["claude-desktop"]
     if normalized == "all":
         return list(CLIENT_NAMES)
-    selected = [item.strip() for item in normalized.split(",") if item.strip()]
-    if not selected:
-        raise ValueError("At least one client must be specified")
-    invalid = [item for item in selected if item not in CLIENT_NAMES]
-    if invalid:
+    selected = [item.strip() for item in normalized.split(",")]
+    if not all(selected):
         raise ValueError(
-            f"Unknown client(s): {', '.join(invalid)}. Choose from {', '.join(CLIENT_NAMES)} or all/auto."
+            "At least one client must be specified. Empty names are not allowed."
         )
-    return selected
+    if any(item not in CLIENT_NAMES for item in selected):
+        raise ValueError(
+            f"Unknown client. Choose from {', '.join(CLIENT_NAMES)} or all/auto."
+        )
+    return list(dict.fromkeys(selected))
 
 
 def _target_config_paths(
@@ -217,10 +258,18 @@ def _target_config_paths(
 ) -> List[Tuple[str, Path]]:
     paths = default_client_paths()
     selected = _select_clients(client_value, paths)
-    if config_path:
+    if config_path is not None:
+        if not config_path.strip():
+            raise ValueError("--config-path cannot be empty")
         if len(selected) != 1:
             raise ValueError("--config-path requires a single --client")
-        return [(selected[0], Path(config_path).expanduser())]
+        try:
+            path = Path(config_path).expanduser()
+        except RuntimeError as exc:
+            raise ValueError(
+                "Cannot expand the home directory in --config-path"
+            ) from exc
+        return [(selected[0], path)]
     return [(name, paths[name]) for name in selected]
 
 
@@ -269,32 +318,12 @@ def run_setup(args: argparse.Namespace) -> int:
     exit_code = 0
     for client_name, path in targets:
         try:
-            data = load_json_config(path)
-            servers = data.get("mcpServers")
-            if servers is not None and not isinstance(servers, dict):
-                raise ValueError(f"Expected mcpServers to be a JSON object in {path}")
-            existing = servers.get("finviz") if isinstance(servers, dict) else None
-            if existing is not None and not isinstance(existing, dict):
-                raise ValueError(
-                    f"Existing mcpServers.finviz entry in {path} is not an object"
-                )
-            if isinstance(existing, dict):
-                resolved_command, resolved_args = resolve_server_command()
-                if (
-                    existing.get("command")
-                    and existing.get("command") != resolved_command
-                ) or (
-                    existing.get("args") is not None
-                    and existing.get("args") != resolved_args
-                ):
-                    print(
-                        f"[WARN] {client_name}: replacing existing command/args; "
-                        "custom cwd/other fields are preserved."
-                    )
+            _, backup, entry = merge_mcp_server_config(
+                path, api_key, dry_run=args.dry_run
+            )
             if args.dry_run:
                 print(f"[DRY-RUN] Would update {client_name} config: {path}")
                 continue
-            _, backup, entry = merge_mcp_server_config(path, api_key)
             print(f"[OK] Updated {client_name} config: {path}")
             print(
                 f"     command: {entry['command']} {' '.join(entry['args'])}".rstrip()
@@ -319,14 +348,11 @@ def run_uninstall(args: argparse.Namespace) -> int:
     exit_code = 0
     for client_name, path in targets:
         try:
+            removed, backup = remove_mcp_server_config(path, dry_run=args.dry_run)
             if args.dry_run:
-                exists = path.exists()
-                print(
-                    f"[DRY-RUN] Would remove finviz from {client_name} config: {path}"
-                    + ("" if exists else " (not found)")
-                )
+                action = "Would remove finviz from" if removed else "No finviz entry in"
+                print(f"[DRY-RUN] {action} {client_name} config: {path}")
                 continue
-            removed, backup = remove_mcp_server_config(path)
             if removed:
                 print(f"[OK] Removed finviz from {client_name} config: {path}")
                 if backup:
@@ -367,6 +393,11 @@ def run_doctor(args: argparse.Namespace) -> int:
     """Implement the `doctor` subcommand."""
     load_dotenv()
     print("Finviz MCP Server doctor")
+    try:
+        targets = _target_config_paths(args.client, args.config_path)
+    except ValueError as exc:
+        print(f"[FAIL] {exc}", file=sys.stderr)
+        return 1
     exit_code = 0
 
     if sys.version_info >= (3, 11):
@@ -375,17 +406,12 @@ def run_doctor(args: argparse.Namespace) -> int:
         print(f"[FAIL] Python {sys.version.split()[0]} (3.11+ required)")
         exit_code = 1
 
-    api_key: Optional[str] = (os.getenv("FINVIZ_API_KEY") or "").strip() or None
+    api_key: Optional[str] = None
+    if args.config_path is None and args.client.strip().lower() == "auto":
+        api_key = (os.getenv("FINVIZ_API_KEY") or "").strip() or None
     source: Optional[str] = "environment" if api_key else None
     if not api_key:
-        config_paths: List[Path] = []
-        try:
-            config_paths = [
-                path for _, path in _target_config_paths(args.client, args.config_path)
-            ]
-        except ValueError:
-            config_paths = list(default_client_paths().values())
-        api_key, source, config_errors = _find_key_in_configs(config_paths)
+        api_key, source, config_errors = _find_key_in_configs([p for _, p in targets])
         for error in config_errors:
             print(f"[FAIL] Config error: {error}")
             exit_code = 1
@@ -416,8 +442,17 @@ def run_doctor(args: argparse.Namespace) -> int:
     return exit_code
 
 
+class _CLIParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        # argparse may treat a misplaced API key as a command or an unknown option.
+        # Even its "invalid choice" message can contain the bare secret.
+        super().error(
+            "Invalid arguments. Use --help for usage. Only setup accepts --api-key."
+        )
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _CLIParser(
         prog="finviz-mcp-server",
         description="Finviz MCP Server: run the server or configure MCP clients.",
     )
@@ -448,7 +483,7 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_parser.add_argument(
         "--client",
         default="auto",
-        help="client config to inspect when FINVIZ_API_KEY is not in the environment",
+        help="inspect the selected client config directly (auto checks the environment first)",
     )
     doctor_parser.add_argument("--config-path", help="override the client config path")
     doctor_parser.add_argument(

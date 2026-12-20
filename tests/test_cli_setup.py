@@ -1,6 +1,7 @@
 """Offline tests for the Phase 1 setup/doctor/uninstall CLI."""
 
 import json
+import os
 import stat
 from unittest.mock import Mock
 
@@ -27,8 +28,129 @@ def test_build_server_entry_preserves_existing_env(monkeypatch):
     assert entry == {
         "command": "/bin/server",
         "args": [],
-        "env": {"OTHER": "value", "FINVIZ_API_KEY": "new-key"},
+        "env": {
+            "OTHER": "value",
+            "FINVIZ_API_KEY": "new-key",
+            "MCP_TRANSPORT": "stdio",
+        },
     }
+
+
+@pytest.mark.parametrize("transport", ["sse", "streamable-http"])
+def test_setup_pins_local_server_to_stdio(tmp_path, monkeypatch, transport):
+    from src import server
+
+    path = tmp_path / "config.json"
+    existing = {"env": {"MCP_TRANSPORT": transport, "OTHER": "keep"}}
+    path.write_text(json.dumps({"mcpServers": {"finviz": existing}}), encoding="utf-8")
+    monkeypatch.setenv("FINVIZ_API_KEY", "synthetic-key")
+    args = ["--client", "cursor", "--config-path", str(path)]
+    assert cli.main(["setup", *args, "--skip-validation"]) == 0
+    env = _read(path)["mcpServers"]["finviz"]["env"]
+    assert env["OTHER"] == "keep"
+    monkeypatch.setenv("MCP_TRANSPORT", env["MCP_TRANSPORT"])
+    run = Mock()
+    monkeypatch.setattr(server.server, "run", run)
+    assert cli.main([]) == 0
+    run.assert_called_once_with(transport="stdio")
+
+
+@pytest.mark.parametrize("flag", ["--skip-validation", "--dry-run"])
+def test_setup_rejects_remote_entry_without_overwriting(tmp_path, monkeypatch, flag):
+    path = tmp_path / "config.json"
+    remote = {"type": "http", "url": "https://example.invalid/mcp"}
+    original = json.dumps({"mcpServers": {"finviz": remote}})
+    path.write_text(original, encoding="utf-8")
+    monkeypatch.setenv("FINVIZ_API_KEY", "synthetic-key")
+    args = ["setup", "--client", "cursor", "--config-path", str(path), flag]
+    assert cli.main(args) == 1
+    assert path.read_text(encoding="utf-8") == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--api-key", "synthetic-secret", "setup"],
+        ["doctor", "--api-key", "synthetic-secret"],
+        ["uninstall", "--api-key=synthetic-secret"],
+        ["setup", "--api_key", "synthetic-secret"],
+    ],
+)
+def test_parse_errors_never_echo_api_key(args, capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(args)
+    assert exc.value.code == 2
+    output = capsys.readouterr()
+    assert "usage:" in output.err
+    assert "synthetic-secret" not in output.out + output.err
+
+
+@pytest.fixture
+def configured_clients(tmp_path, monkeypatch):
+    paths = {name: tmp_path / name for name in cli.CLIENT_NAMES}
+    entry = {"env": {"FINVIZ_API_KEY": "synthetic-key"}}
+    for path in paths.values():
+        path.write_text(json.dumps({"mcpServers": {"finviz": entry}}), encoding="utf-8")
+    monkeypatch.setattr(cli, "default_client_paths", lambda: paths)
+    return paths
+
+
+@pytest.mark.parametrize("command", [["setup", "--skip-validation"], ["uninstall"]])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--client", ""],
+        ["--client", "cursor, "],
+        ["--client", "cursor", "--config-path", ""],
+    ],
+)
+def test_empty_target_never_changes_configs(
+    configured_clients, tmp_path, monkeypatch, command, args
+):
+    monkeypatch.setenv("FINVIZ_API_KEY", "new-key")
+    before = {p: p.read_bytes() for p in configured_clients.values()}
+    assert cli.main([*command, *args]) == 1
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("env_key", [False, True])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--client", "curser"],
+        ["--client", "all", "--config-path", "ignored.json"],
+        ["--config-path", "ambiguous.json"],
+    ],
+)
+def test_doctor_rejects_bad_targets_before_validation(
+    configured_clients, monkeypatch, args, env_key
+):
+    if env_key:
+        monkeypatch.setenv("FINVIZ_API_KEY", "env-key")
+    else:
+        monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    validate = Mock(return_value=(True, "accepted"))
+    monkeypatch.setattr(cli, "validate_finviz_key", validate)
+    assert cli.main(["doctor", *args]) == 1
+    validate.assert_not_called()
+
+
+def test_doctor_checks_explicit_config_even_with_env_key(
+    configured_clients, monkeypatch
+):
+    monkeypatch.setenv("FINVIZ_API_KEY", "env-key")
+    validate = Mock(return_value=(True, "accepted"))
+    monkeypatch.setattr(cli, "validate_finviz_key", validate)
+    path = configured_clients["cursor"]
+    args = ["doctor", "--client", "cursor", "--config-path", str(path)]
+    assert cli.main(args) == 0
+    validate.assert_called_once_with("synthetic-key")
+    path.write_text("{invalid", encoding="utf-8")
+    assert cli.main(args) == 1
+    assert validate.call_count == 1
+    assert cli.main(["doctor"]) == 0
+    validate.assert_called_with("env-key")
 
 
 def test_setup_writes_config_backup_and_permissions(tmp_path, monkeypatch, capsys):
@@ -418,10 +540,65 @@ def test_module_fallback_entry_includes_cwd(monkeypatch):
     assert entry["cwd"]
 
 
-def test_write_json_config_prunes_old_backups(tmp_path):
+@pytest.mark.parametrize("year", ["2025", "2099"])
+def test_write_json_config_prunes_old_backups(tmp_path, year):
     path = tmp_path / "config.json"
-    path.write_text("{}", encoding="utf-8")
-    for index in range(7):
-        (tmp_path / f"config.json.bak-old-{index}").write_text("{}", encoding="utf-8")
-    cli._write_json_config(path, {"mcpServers": {}})
-    assert len(list(tmp_path.glob("config.json.bak-*"))) <= 5
+    path.write_text('{"restored": true}', encoding="utf-8")
+    os.utime(path, (1, 1))
+    manual = tmp_path / "config.json.bak-manual"
+    manual.write_text("keep", encoding="utf-8")
+    os.utime(manual, (2, 2))
+    previous = [tmp_path / f"config.json.bak-{year}0101000000{i:06d}" for i in range(5)]
+    for i, item in enumerate(previous):
+        item.write_text("{}", encoding="utf-8")
+        os.utime(item, (10 + i, 10 + i))
+
+    backup = cli._write_json_config(path, {"mcpServers": {}})
+    assert _read(backup) == {"restored": True}
+    assert manual.read_text(encoding="utf-8") == "keep"
+    assert set(tmp_path.glob("config.json.bak-*")) == {manual, backup, *previous[1:]}
+
+
+def test_backup_failure_keeps_original_and_no_partial_copy(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    path.write_text('{"unchanged": true}', encoding="utf-8")
+    monkeypatch.setattr(
+        cli.shutil, "copyfileobj", Mock(side_effect=OSError("disk full"))
+    )
+    with pytest.raises(OSError, match="disk full"):
+        cli._write_json_config(path, {"mcpServers": {}})
+    assert _read(path) == {"unchanged": True}
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_setup_and_uninstall_preserve_config_symlink(tmp_path, monkeypatch):
+    target = tmp_path / "shared" / "settings.json"
+    target.parent.mkdir()
+    target.write_text('{"other": true}', encoding="utf-8")
+    link = tmp_path / "config.json"
+    link.symlink_to(target.relative_to(tmp_path))
+    monkeypatch.setattr(cli, "resolve_server_command", lambda: ("/bin/server", []))
+    args = ["--client", "cursor", "--config-path", str(link)]
+
+    assert cli.main(["setup", *args, "--api-key", "test", "--skip-validation"]) == 0
+    assert link.is_symlink()
+    installed = _read(target)
+    assert "finviz" in installed["mcpServers"]
+    (backup,) = target.parent.glob("settings.json.bak-*")
+    assert _read(backup) == {"other": True}
+
+    assert cli.main(["uninstall", *args]) == 0
+    assert link.is_symlink()
+    assert _read(target) == {"other": True, "mcpServers": {}}
+    (second,) = set(target.parent.glob("settings.json.bak-*")) - {backup}
+    assert _read(second) == installed
+
+
+@pytest.mark.parametrize("command", [["setup", "--skip-validation"], ["uninstall"]])
+def test_reject_dangling_config_symlink(tmp_path, monkeypatch, command):
+    link = tmp_path / "config.json"
+    link.symlink_to("missing.json")
+    monkeypatch.setenv("FINVIZ_API_KEY", "test")
+    assert cli.main([*command, "--client", "cursor", "--config-path", str(link)]) == 1
+    assert link.is_symlink()
+    assert list(tmp_path.iterdir()) == [link]
