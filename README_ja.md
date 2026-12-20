@@ -285,7 +285,7 @@ pip install -e ".[dev]"
 # オフラインテスト（ライブ/E2Eはデフォルトでスキップ）
 pytest -q
 
-# カバレッジ計測（ベースライン75%のゲート）
+# カバレッジ計測（ベースライン85%のゲート）
 pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
 # Lint・フォーマット
@@ -310,6 +310,8 @@ GitHub Actions の **Live provider smoke** は月〜金の 22:00 UTC に実行�
 - [Finvizエクスポート移行メモ](docs/dev/finviz-export-migration.md)
 - [GitHub Pages活用ガイド](https://tradermonty.github.io/finviz-mcp-server/)
 - [変更履歴](CHANGELOG.md)
+- [コントリビューションガイド](CONTRIBUTING.md)
+- [セキュリティポリシー](SECURITY.md)
 
 ## エラーハンドリングとセキュリティ
 
