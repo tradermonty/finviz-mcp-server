@@ -69,7 +69,7 @@ Verified in isolated virtual environments with `mcp==2.4.0` and the package runt
 |---|---|---|
 | `src/server.py:20` | `from mcp.server.fastmcp import Context, FastMCP` | `from mcp.server.mcpserver import Context, MCPServer` |
 | `src/server.py:109-126` | `FinvizFastMCP(FastMCP)` overriding `call_tool` and calling `self.get_context()` | `get_context()` is removed; accept `context` in `call_tool(self, name, arguments, context=None)` and pass it through; take the request context from that argument |
-| `src/server.py` `@server.tool()` (43 registrations) | tool registration | Re-verify signatures and return handling; `call_tool` returns `CallToolResult | InputRequiredResult` in 2.x |
+| `src/server.py` `@server.tool()` (43 registrations) | tool registration | Re-verify signatures and return handling; `call_tool` returns `CallToolResult \| InputRequiredResult` in 2.x |
 | `src/server.py:2524-2531` (`cli_main`) | `server.settings.host/port/transport_security`, `server.run(transport=...)` | `settings` exists but those fields moved; pass `host`, `port`, `transport_security` as `run(...)` / app-factory arguments |
 | `src/server_instructions.py:6,40,56,69` | `FastMCP` type hint; `@server.prompt()` (3 prompts) | `MCPServer` type hint; re-verify prompt registration |
 | `src/transport_security.py:8` | `TransportSecuritySettings` | unchanged (module present in 2.x) |
