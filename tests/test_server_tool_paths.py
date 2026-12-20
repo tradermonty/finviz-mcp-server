@@ -166,7 +166,7 @@ def test_sec_listing_tools_format_empty_and_summary(monkeypatch):
 def test_edgar_filing_content_and_multiple(monkeypatch):
     fake = Mock()
     fake.get_filing_document_content.return_value = {
-        "status": "ok",
+        "status": "success",
         "metadata": {"retrieved_at": "2026-01-02", "content_length": 20},
         "content": "x" * 20,
     }
@@ -187,7 +187,7 @@ def test_edgar_filing_content_and_multiple(monkeypatch):
 
     fake.get_multiple_filing_contents.return_value = [
         {
-            "status": "ok",
+            "status": "success",
             "metadata": {
                 "accession_number": "0001",
                 "primary_document": "doc.htm",

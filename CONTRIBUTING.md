@@ -41,7 +41,7 @@ Never commit real `FINVIZ_API_KEY` or `EDGAR_USER_AGENT` values. Use synthetic v
 
 ## Hosted server checks
 
-The hosted server uses its own dependency pins, including the MCP SDK version that the OAuth integration is tested against:
+The hosted server uses its own dependency pins, including the MCP SDK version that the OAuth integration is tested against. Start a disposable Redis instance on `localhost:6379` before running the tests; tests use database 15 by default and `TEST_REDIS_URL` overrides it.
 
 ```bash
 pip install -r deploy/cloud/requirements.txt
@@ -53,7 +53,7 @@ mypy --ignore-missing-imports finviz_cloud
 pytest
 ```
 
-See [deploy/cloud/README.md](deploy/cloud/README.md) for deployment and configuration details.
+See [deploy/cloud/README.md](deploy/cloud/README.md) for local Redis setup, deployment, and configuration details.
 
 ## Generated documentation
 
