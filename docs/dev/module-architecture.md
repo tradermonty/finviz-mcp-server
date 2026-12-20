@@ -15,4 +15,4 @@
 ## Size Target
 
 - New or substantially changed modules should stay below roughly 1,500 lines; larger legacy modules should be split by the responsibility above when touched.
-- `src/server.py` and `src/finviz_client/base.py` are still larger than the target and remain tracked for further extraction under issue #83. This split reduces `server.py` and `base.py` by moving formatting and filter conversion into focused modules without changing MCP tool names or signatures.
+- `src/server.py` and `src/finviz_client/base.py` are still larger than the target; further extraction is tracked in `REFACTORING_TODO.md`. This split reduces `server.py` and `base.py` by moving formatting and filter conversion into focused modules without changing MCP tool names or signatures. Duplicated filter-range conversion branches were consolidated into `_append_range_filter` and the repeated market-cap mapping into the shared `CAP_MAPPING` constant in `filter_builder.py`.
