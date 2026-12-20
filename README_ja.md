@@ -197,6 +197,9 @@ pip install -e ".[dev]"
 # オフラインテスト（ライブ/E2Eはデフォルトでスキップ）
 pytest -q
 
+# カバレッジ計測（ベースライン58%のゲート）
+pytest -m "not e2e" -q --cov=src --cov-report=term-missing
+
 # Lint・フォーマット
 black --check --line-length=88 src/ tests/
 isort --check-only --profile=black --line-length=88 src/ tests/

@@ -197,6 +197,9 @@ pip install -e ".[dev]"
 # Offline tests (live/E2E tests are skipped by default)
 pytest -q
 
+# Offline tests with coverage baseline gate
+pytest -m "not e2e" -q --cov=src --cov-report=term-missing
+
 # Lint and formatting
 black --check --line-length=88 src/ tests/
 isort --check-only --profile=black --line-length=88 src/ tests/

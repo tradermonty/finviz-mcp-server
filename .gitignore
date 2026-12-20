@@ -47,6 +47,8 @@ Thumbs.db
 
 # Test coverage
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
 
 # pytest

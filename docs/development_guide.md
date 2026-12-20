@@ -33,12 +33,31 @@ The default test suite is offline-safe; live/E2E tests are auto-marked and skipp
 # Offline tests
 pytest -q
 
+# Offline tests with coverage (baseline gate: 58%)
+pytest -m "not e2e" -q --cov=src --cov-report=term-missing
+
 # Live / E2E tests (requires FINVIZ_API_KEY; some require EDGAR_USER_AGENT)
 pytest --run-e2e -m e2e
 
 # Generate/update the tool reference
 python scripts/generate_tools_reference.py
 ```
+
+### Offline coverage policy
+
+Both CI Python versions must reach 58% line coverage across `src/`. The
+initial offline measurement was 59.28%. Coverage is evaluated to two decimal
+places. The Python 3.11 job publishes `coverage.xml` as `coverage-xml` even
+when tests or the threshold fail, provided the report was generated.
+
+The offline run deselects tests marked `e2e`. The package launcher
+(`src/__main__.py`) and fallback MCP stub (`src/mcp/__init__.py`) are omitted.
+The line exclusions in `pyproject.toml` cover explicit no-cover pragmas,
+type-only guards and unimplemented stubs. Provider clients stay in scope.
+
+Prioritize offline tests for news, sector and SEC CSV parsing, then formatter
+edge cases and screener filters. Raise `fail_under` after both Python versions
+consistently clear the next threshold. Document any change to exclusions here.
 
 ## Code Quality
 
