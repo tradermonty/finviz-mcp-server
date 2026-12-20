@@ -12,9 +12,9 @@ Total tools: 48
 |---|---|---|---|
 | `earnings_date` | `string` | yes | `-` |
 | `market_cap` | `string` | no | `null` |
-| `min_price` | `integer | number | string` | no | `null` |
-| `max_price` | `integer | number | string` | no | `null` |
-| `min_volume` | `integer | number | string` | no | `null` |
+| `min_price` | `integer \| number \| string` | no | `null` |
+| `max_price` | `integer \| number \| string` | no | `null` |
+| `min_volume` | `integer \| number \| string` | no | `null` |
 | `sectors` | `list[string]` | no | `null` |
 | `premarket_price_change` | `object` | no | `null` |
 | `afterhours_price_change` | `object` | no | `null` |
@@ -211,7 +211,7 @@ No parameters.
 
 | Parameter | Type | Required | Default |
 |---|---|---|---|
-| `tickers` | `string | list[string]` | yes | `-` |
+| `tickers` | `list[string] \| string` | yes | `-` |
 | `days_back` | `integer` | no | `7` |
 | `news_type` | `string` | no | `all` |
 
@@ -298,7 +298,7 @@ No parameters.
 | Parameter | Type | Required | Default |
 |---|---|---|---|
 | `min_relative_volume` | `any` | yes | `-` |
-| `min_price` | `integer | number | string` | no | `null` |
+| `min_price` | `integer \| number \| string` | no | `null` |
 | `sectors` | `list[string]` | no | `null` |
 | `max_results` | `integer` | no | `50` |
 
@@ -308,13 +308,13 @@ No parameters.
 
 | Parameter | Type | Required | Default |
 |---|---|---|---|
-| `rsi_min` | `integer | number | string` | no | `null` |
-| `rsi_max` | `integer | number | string` | no | `null` |
+| `rsi_min` | `integer \| number \| string` | no | `null` |
+| `rsi_max` | `integer \| number \| string` | no | `null` |
 | `price_vs_sma20` | `string` | no | `null` |
 | `price_vs_sma50` | `string` | no | `null` |
 | `price_vs_sma200` | `string` | no | `null` |
-| `min_price` | `integer | number | string` | no | `null` |
-| `min_volume` | `number | integer` | no | `null` |
+| `min_price` | `integer \| number \| string` | no | `null` |
+| `min_volume` | `integer \| number` | no | `null` |
 | `sectors` | `list[string]` | no | `null` |
 | `max_results` | `integer` | no | `50` |
 
@@ -335,7 +335,7 @@ No parameters.
 |---|---|---|---|
 | `earnings_period` | `string` | no | `this_week` |
 | `market_cap` | `string` | no | `smallover` |
-| `min_price` | `integer | number | string` | no | `10.0` |
+| `min_price` | `integer \| number \| string` | no | `10.0` |
 | `min_avg_volume` | `string` | no | `o500` |
 | `min_eps_growth_qoq` | `number` | no | `10.0` |
 | `min_eps_revision` | `number` | no | `5.0` |
@@ -355,8 +355,8 @@ No parameters.
 |---|---|---|---|
 | `earnings_period` | `string` | no | `next_week` |
 | `market_cap` | `string` | no | `smallover` |
-| `min_price` | `integer | number | string` | no | `10` |
-| `min_avg_volume` | `integer | number | string` | no | `o500` |
+| `min_price` | `integer \| number \| string` | no | `10` |
+| `min_avg_volume` | `integer \| number \| string` | no | `o500` |
 | `target_sectors` | `list[string]` | no | `null` |
 | `pre_earnings_analysis` | `object` | no | `null` |
 | `risk_assessment` | `object` | no | `null` |
@@ -555,8 +555,8 @@ Select stocks beating a benchmark on both 3-month and 6-month performance.
 |---|---|---|---|
 | `benchmark_ticker` | `string` | no | `SPY` |
 | `market_cap` | `string` | no | `smallover` |
-| `min_price` | `integer | number | string` | no | `10` |
-| `min_avg_volume` | `string | integer | number` | no | `o500` |
+| `min_price` | `integer \| number \| string` | no | `10` |
+| `min_avg_volume` | `integer \| number \| string` | no | `o500` |
 | `max_results` | `integer` | no | `30` |
 
 ## `kanchi_dividend_screener`
