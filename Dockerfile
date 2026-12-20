@@ -10,13 +10,14 @@ COPY requirements.txt .
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the application code
+# Copy the application code and package metadata
 COPY src/ ./src/
 COPY pyproject.toml .
+COPY README.md README_ja.md LICENSE ./
 COPY run_server.py .
 
-# Install the package
-RUN pip install --no-cache-dir .
+# Install the package (runtime dependencies are already installed above)
+RUN pip install --no-cache-dir --no-deps .
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1

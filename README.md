@@ -213,6 +213,7 @@ More details:
 - [Tools Reference](docs/tools_reference.md)
 - [Finviz Export Migration Notes](docs/dev/finviz-export-migration.md)
 - [GitHub Pages Usage Guide](https://tradermonty.github.io/finviz-mcp-server/)
+- [Changelog](CHANGELOG.md)
 
 ## Error Handling and Security
 

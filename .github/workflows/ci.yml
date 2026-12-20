@@ -121,3 +121,27 @@ jobs:
         run: pytest -m "not e2e" -q
         env:
           PYTHONPATH: ${{ github.workspace }}
+
+  package:
+    name: Package and Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install --upgrade pip
+          pip install build
+          python -m build
+          python -m pip install --no-deps dist/*.whl
+          python -c "import src.server; print('wheel import ok')"
+
+      - name: Build Docker image
+        run: docker build -t finviz-mcp-server:ci .

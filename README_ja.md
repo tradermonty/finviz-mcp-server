@@ -213,6 +213,7 @@ pytest --run-e2e -m e2e
 - [ツールリファレンス](docs/tools_reference.md)
 - [Finvizエクスポート移行メモ](docs/dev/finviz-export-migration.md)
 - [GitHub Pages活用ガイド](https://tradermonty.github.io/finviz-mcp-server/)
+- [変更履歴](CHANGELOG.md)
 
 ## エラーハンドリングとセキュリティ
 

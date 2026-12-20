@@ -11,7 +11,7 @@ import sys
 project_root = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, project_root)
 
-from src.server import cli_main
+from src.server import cli_main  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

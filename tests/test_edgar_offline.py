@@ -157,7 +157,16 @@ async def test_edgar_mcp_tool_success_paths(fake_edgar):
         "entityName": "Synthetic Corp",
         "label": "Assets",
         "description": "Total assets",
-        "units": {"USD": [{"end": "2024-01-01", "val": 1000, "form": "10-K", "filed": "2024-02-01"}]},
+        "units": {
+            "USD": [
+                {
+                    "end": "2024-01-01",
+                    "val": 1000,
+                    "form": "10-K",
+                    "filed": "2024-02-01",
+                }
+            ]
+        },
     }
 
     calls = [
@@ -170,9 +179,7 @@ async def test_edgar_mcp_tool_success_paths(fake_edgar):
             "get_multiple_edgar_filing_contents",
             {
                 "ticker": "AAPL",
-                "filings_data": [
-                    {"accession_number": "1", "primary_document": "a"}
-                ],
+                "filings_data": [{"accession_number": "1", "primary_document": "a"}],
             },
             "filing body",
         ),
