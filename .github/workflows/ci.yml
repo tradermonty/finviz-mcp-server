@@ -35,13 +35,13 @@ jobs:
           pip install "black>=24.0.0" "flake8>=7.0.0" "isort>=5.13.0"
 
       - name: Run black (check only)
-        run: black --check --line-length=88 src/ tests/
+        run: black --check --line-length=88 src/ tests/ desktop/ scripts/*mcpb.py
 
       - name: Run isort (check only)
-        run: isort --check-only --profile=black --line-length=88 src/ tests/
+        run: isort --check-only --profile=black --line-length=88 src/ tests/ desktop/ scripts/*mcpb.py
 
       - name: Run flake8
-        run: flake8 src/ tests/
+        run: flake8 src/ tests/ desktop/ scripts/*mcpb.py
 
   typecheck:
     name: Type check (mypy)
@@ -143,3 +143,60 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t finviz-mcp-server:ci .
+
+  mcpb:
+    name: Build Claude Desktop extension
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and validate the packaged manifest
+        run: |
+          python scripts/build_mcpb.py
+          python -m zipfile -e build/mcpb/*.mcpb "$RUNNER_TEMP/extension"
+          npx --yes --ignore-scripts @anthropic-ai/mcpb@2.1.2 validate "$RUNNER_TEMP/extension/manifest.json"
+      - name: Upload the standalone .mcpb
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/mcpb/*.mcpb
+          archive: false
+          if-no-files-found: error
+
+  mcpb-smoke:
+    name: Claude Desktop bundle (${{ matrix.os }})
+    needs: mcpb
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*.mcpb'
+          path: build/mcpb
+          skip-decompress: true
+      - name: Launch the uploaded bundle with blank settings
+        shell: bash
+        run: |
+          python -m pip install uv "mcp>=1.10,<2"
+          python scripts/check_mcpb.py build/mcpb/*.mcpb
