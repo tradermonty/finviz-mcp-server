@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import logging
 import os
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union, cast
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import TextContent
@@ -297,7 +297,9 @@ def get_stock_fundamentals(
                 raise ValueError(f"Invalid data fields: {', '.join(field_errors)}")
 
         # Get fundamental data
-        fundamental_data = finviz_client.get_stock_fundamentals(ticker, data_fields)
+        fundamental_data: Any = finviz_client.get_stock_fundamentals(
+            ticker, data_fields
+        )
 
         if not fundamental_data:
             return [
@@ -308,7 +310,7 @@ def get_stock_fundamentals(
         output_lines = [f"📊 Fundamental Data for {ticker}:", "=" * 60, ""]
 
         # データ取得用のヘルパー関数
-        def get_data(key, default=None):
+        def get_data(key: str, default: Any = None) -> Any:
             if isinstance(fundamental_data, dict):
                 return fundamental_data.get(key, default)
             else:
@@ -508,7 +510,9 @@ def get_multiple_stocks_fundamentals(
             if field_errors:
                 raise ValueError(f"Invalid data fields: {', '.join(field_errors)}")
 
-        results = finviz_client.get_multiple_stocks_fundamentals(tickers, data_fields)
+        results: Any = finviz_client.get_multiple_stocks_fundamentals(
+            tickers, data_fields
+        )
 
         if not results:
             return [
@@ -540,7 +544,7 @@ def get_multiple_stocks_fundamentals(
         output_lines.append("-" * len(header))
 
         # Helper function to get value from result (dict or object)
-        def get_value(result, field):
+        def get_value(result: Any, field: str) -> Any:
             if isinstance(result, dict):
                 return result.get(field)
             else:
@@ -1425,7 +1429,7 @@ def get_sector_performance(sectors: Optional[List[str]] = None) -> List[TextCont
     """
     try:
         # Get sector performance data
-        sector_data = finviz_sector.get_sector_performance(sectors)
+        sector_data = finviz_sector.get_sector_performance(sectors=sectors)
 
         if not sector_data:
             return [TextContent(type="text", text="No sector performance data found.")]
@@ -1677,7 +1681,7 @@ def get_market_overview() -> List[TextContent]:
         logger.info("Fetching major ETF data using Finviz bulk API...")
         try:
             # 実際のFinvizレスポンスフィールドに対応
-            etf_data_bulk = finviz_client.get_multiple_stocks_fundamentals(
+            etf_data_bulk: List[Any] = finviz_client.get_multiple_stocks_fundamentals(
                 major_etfs,
                 data_fields=[
                     "ticker",
@@ -1757,7 +1761,7 @@ def get_market_overview() -> List[TextContent]:
             uptrend_count = len(uptrend_results) if uptrend_results else 0
             # セクター分析
             if uptrend_results:
-                sectors_count = {}
+                sectors_count: Dict[str, int] = {}
                 for stock in uptrend_results:
                     sector = getattr(stock, "sector", None)
                     if sector:
@@ -1840,11 +1844,12 @@ def get_market_overview() -> List[TextContent]:
                 etf_data = etf_data_dict.get(ticker)
 
                 if etf_data and not etf_data.get("error"):
+                    etf_record = etf_data
                     name = etf_names.get(ticker, ticker)
 
                     # データの安全な取得
-                    def get_safe_data(key, default="N/A"):
-                        value = etf_data.get(key, default)
+                    def get_safe_data(key: str, default: Any = "N/A") -> Any:
+                        value = etf_record.get(key, default)
                         return value if value is not None else default
 
                     price = get_safe_data("price")
@@ -1942,7 +1947,9 @@ def get_market_overview() -> List[TextContent]:
                         name = etf_names.get(ticker, ticker)
 
                         # データの安全な取得（個別取得版）
-                        def get_safe_data_individual(key, default="N/A"):
+                        def get_safe_data_individual(
+                            key: str, default: Any = "N/A"
+                        ) -> Any:
                             value = etf_data.get(key, default)
                             return value if value is not None else default
 
@@ -2203,7 +2210,7 @@ def technical_analysis_screener(
     """
     try:
         # Build screening parameters
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         if rsi_min is not None:
             filters["rsi_min"] = rsi_min
@@ -2289,7 +2296,7 @@ def technical_analysis_screener(
         raise
 
 
-def cli_main():
+def cli_main() -> None:
     """CLI entry point - supports stdio (default) and sse transport for Docker.
 
     The HTTP/SSE bind defaults to ``127.0.0.1`` (loopback). Override with
@@ -2298,6 +2305,7 @@ def cli_main():
     mapping). See README and Finding #6 in reviews/REVIEW_TRACKING.md.
     """
     transport = os.getenv("MCP_TRANSPORT", "stdio")
+    transport_literal = cast(Literal["stdio", "sse", "streamable-http"], transport)
 
     if transport in ("sse", "streamable-http"):
         host = os.getenv("MCP_HOST", "127.0.0.1")
@@ -2314,9 +2322,11 @@ def cli_main():
                 "reviews/REVIEW_TRACKING.md."
             )
         logger.info(f"Starting MCP server with {transport} transport on {host}:{port}")
-        server.run(transport=transport, host=host, port=port)
+        server.settings.host = host
+        server.settings.port = port
+        server.run(transport=transport_literal)
     else:
-        server.run()
+        server.run(transport=transport_literal)
 
 
 @server.tool()
@@ -2372,7 +2382,7 @@ def earnings_winners_screener(
     """
     try:
         # パラメータの準備
-        params = {
+        params: Dict[str, Any] = {
             "earnings_period": earnings_period,
             "market_cap": market_cap,
             "min_price": min_price,
@@ -2456,7 +2466,7 @@ def upcoming_earnings_screener(
     market_cap: Optional[str] = "smallover",
     min_price: Optional[Union[int, float, str]] = 10,
     min_avg_volume: Optional[
-        str
+        Union[str, int, float]
     ] = "o500",  # Support both numeric and string values - converts internally
     target_sectors: Optional[List[str]] = None,
     pre_earnings_analysis: Optional[Dict[str, Any]] = None,
@@ -2499,7 +2509,7 @@ def upcoming_earnings_screener(
     """
     try:
         # パラメータの準備と正規化
-        params = {
+        params: Dict[str, Any] = {
             "earnings_period": earnings_period,
             "market_cap": market_cap,
             "min_price": min_price,
@@ -2564,7 +2574,7 @@ def upcoming_earnings_screener(
         logger.info(f"Final earnings_date parameter: {params.get('earnings_date')}")
         # upcoming_earnings_screenメソッドを使用
         try:
-            results = finviz_screener.upcoming_earnings_screener(**params)
+            results: Any = finviz_screener.upcoming_earnings_screener(**params)
         except FinvizError:
             raise
         except Exception as e:
@@ -2572,7 +2582,7 @@ def upcoming_earnings_screener(
                 f"upcoming_earnings_screen failed, trying earnings_screen: {e}"
             )
             # フォールバック: earnings_screenメソッドを使用
-            fallback_params = {
+            fallback_params: Dict[str, Any] = {
                 "earnings_date": params.get("earnings_date", "nextweek"),
                 "market_cap": params.get("market_cap", "smallover"),
                 "min_price": params.get("min_price"),
@@ -2589,9 +2599,11 @@ def upcoming_earnings_screener(
 
         # 結果の表示
         if earnings_calendar_format:
-            output_lines = _format_earnings_calendar(results, include_chart_view)
+            output_lines = _format_earnings_calendar(results, bool(include_chart_view))
         else:
-            output_lines = _format_upcoming_earnings_list(results, include_chart_view)
+            output_lines = _format_upcoming_earnings_list(
+                results, bool(include_chart_view)
+            )
 
         # Finviz CSV制限についての注意書きを追加
         output_lines.extend(
@@ -2603,7 +2615,7 @@ def upcoming_earnings_screener(
                 "    For exact earnings dates, please check the Finviz website directly.",
                 "",
                 "🔗 Finviz URL with your filters:",
-                f"    {_generate_finviz_url(market_cap, params.get('earnings_date', 'nextweek'))}",
+                f"    {_generate_finviz_url(market_cap or 'smallover', params.get('earnings_date', 'nextweek'))}",
             ]
         )
 
@@ -2618,13 +2630,13 @@ def _format_earnings_winners_list(results: List, params: Dict[str, Any]) -> List
     """決算後上昇銘柄をリスト形式でフォーマット"""
 
     # 安全に数値を取得するヘルパー関数
-    def safe_float(value, default=0.0):
+    def safe_float(value: Any, default: float = 0.0) -> float:
         try:
             return float(value) if value is not None else default
         except (ValueError, TypeError):
             return default
 
-    def safe_int(value, default=0):
+    def safe_int(value: Any, default: int = 0) -> int:
         try:
             return int(value) if value is not None else default
         except (ValueError, TypeError):
@@ -2775,7 +2787,7 @@ def _format_earnings_winners_list(results: List, params: Dict[str, Any]) -> List
         )
 
     # セクター分析
-    sector_performance = {}
+    sector_performance: Dict[str, List[float]] = {}
     for stock in results:
         if stock.sector and stock.performance_1w:
             perf_value = safe_float(stock.performance_1w)
@@ -2817,7 +2829,7 @@ def _format_earnings_winners_list(results: List, params: Dict[str, Any]) -> List
     return output_lines
 
 
-def _generate_finviz_url(market_cap: str, earnings_date) -> str:
+def _generate_finviz_url(market_cap: Optional[str], earnings_date: Any) -> str:
     """Finviz URLを生成"""
     base_url = "https://elite.finviz.com/screener/stocks?v=311&f="
 
@@ -2941,7 +2953,7 @@ def _format_earnings_calendar(
     ]
 
     # 日付ごとにグループ化
-    by_date = {}
+    by_date: Dict[str, List[Any]] = {}
     for stock in results:
         date = stock.earnings_date or "Unknown"
         if date not in by_date:
@@ -2988,7 +3000,7 @@ def _format_earnings_calendar(
 def _format_earnings_premarket_list(results: List, params: Dict[str, Any]) -> List[str]:
     """寄り付き前決算上昇銘柄の詳細フォーマット"""
 
-    def format_large_number(num):
+    def format_large_number(num: Any) -> str:
         if not num:
             return "N/A"
         if num >= 1_000_000_000:
@@ -3123,7 +3135,7 @@ def _format_earnings_premarket_list(results: List, params: Dict[str, Any]) -> Li
         )
 
     # セクター別分析
-    sector_counts = {}
+    sector_counts: Dict[str, int] = {}
     for stock in results:
         if stock.sector:
             sector_counts[stock.sector] = sector_counts.get(stock.sector, 0) + 1
@@ -3150,7 +3162,7 @@ def _format_earnings_afterhours_list(
 ) -> List[str]:
     """時間外決算上昇銘柄の詳細フォーマット"""
 
-    def format_large_number(num):
+    def format_large_number(num: Any) -> str:
         if not num:
             return "N/A"
         if num >= 1_000_000_000:
@@ -3285,7 +3297,7 @@ def _format_earnings_afterhours_list(
         )
 
     # セクター別分析
-    sector_counts = {}
+    sector_counts: Dict[str, int] = {}
     for stock in results:
         if stock.sector:
             sector_counts[stock.sector] = sector_counts.get(stock.sector, 0) + 1
@@ -3310,7 +3322,7 @@ def _format_earnings_afterhours_list(
 def _format_earnings_trading_list(results: List, params: Dict[str, Any]) -> List[str]:
     """決算トレード対象銘柄の詳細フォーマット"""
 
-    def format_large_number(num):
+    def format_large_number(num: Any) -> str:
         if not num:
             return "N/A"
         if num >= 1_000_000_000:
@@ -3463,7 +3475,7 @@ def _format_earnings_trading_list(results: List, params: Dict[str, Any]) -> List
         )
 
     # セクター別分析
-    sector_counts = {}
+    sector_counts: Dict[str, int] = {}
     for stock in results:
         if stock.sector:
             sector_counts[stock.sector] = sector_counts.get(stock.sector, 0) + 1
@@ -3598,7 +3610,7 @@ def get_major_sec_filings(ticker: str, days_back: int = 90) -> List[TextContent]
         ]
 
         # Group by form type for better organization
-        forms_dict = {}
+        forms_dict: Dict[str, List[Any]] = {}
         for filing in filings:
             form_type = filing.form
             if form_type not in forms_dict:
@@ -4309,7 +4321,7 @@ def get_moving_average_position(ticker: str) -> List[TextContent]:
         ]
 
     # ------------------ ヘルパー: 値取得と float 変換 ------------------------
-    def _to_float(val):
+    def _to_float(val: Any) -> Optional[float]:
         """Convert Finviz numeric string to float.
 
         Handles:
@@ -4330,7 +4342,7 @@ def get_moving_average_position(ticker: str) -> List[TextContent]:
         except (TypeError, ValueError):
             return None
 
-    def _get_ma(period: int):
+    def _get_ma(period: int) -> tuple[Optional[float], Optional[float]]:
         """Return tuple (sma_price, diff_percent) if Finviz provides either.
 
         Finviz's SMA columns give *percentage distance* of price vs SMA.
@@ -4387,7 +4399,7 @@ def get_moving_average_position(ticker: str) -> List[TextContent]:
     ma50_val, diff50 = _get_ma(50)
     ma200_val, diff200 = _get_ma(200)
 
-    def _diff_str(price: Optional[float], ma: Optional[float]):
+    def _diff_str(price: Optional[float], ma: Optional[float]) -> str:
         if price is None or ma is None or ma == 0:
             return "N/A"
         diff = (price - ma) / ma * 100
@@ -4395,7 +4407,11 @@ def get_moving_average_position(ticker: str) -> List[TextContent]:
         return f"{sign}{diff:.2f}% {'above' if diff >= 0 else 'below'}"
 
     # Pre-compute diff text to avoid nested f-strings (Py3.8 compatible)
-    def _format_diff(diff_val, price_val_local, ma_val_local):
+    def _format_diff(
+        diff_val: Optional[float],
+        price_val_local: Optional[float],
+        ma_val_local: Optional[float],
+    ) -> str:
         if diff_val is None:
             return _diff_str(price_val_local, ma_val_local)
         return f"{diff_val:+.2f}% {'above' if diff_val > 0 else 'below'}"

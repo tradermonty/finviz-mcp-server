@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timedelta
-from typing import List, Optional, Union
+from typing import Any, List, Optional, Union
 
 import pandas as pd
 
@@ -267,7 +267,7 @@ class FinvizNewsClient(FinvizClient):
             logger.warning(f"Failed to parse date '{date_text}': {e}")
             return datetime.now()
 
-    def _extract_news_source(self, element) -> str:
+    def _extract_news_source(self, element: Any) -> str:
         """
         ニュースソースを抽出
 
@@ -281,10 +281,10 @@ class FinvizNewsClient(FinvizClient):
             # ソースの検索パターン
             source_span = element.find("span", {"class": "news-source"})
             if source_span:
-                return source_span.get_text(strip=True)
+                return str(source_span.get_text(strip=True))
 
             # 括弧内のソース情報
-            text = element.get_text()
+            text = str(element.get_text())
             if "(" in text and ")" in text:
                 # 最後の括弧内の文字列をソースとして取得
                 parts = text.split("(")

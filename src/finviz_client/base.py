@@ -124,7 +124,7 @@ class FinvizClient:
         Returns:
             Response オブジェクト
         """
-        secrets = (self.api_key, *credential_values(params))
+        secrets = tuple(s for s in (self.api_key, *credential_values(params)) if s)
         diagnostic = sanitize_diagnostics({"endpoint": url, "params": params}, secrets)
         for attempt in range(retries):
             try:
@@ -162,7 +162,7 @@ class FinvizClient:
     @staticmethod
     def _screen_product(filters: Dict[str, Any]) -> str:
         product = filters.get("instrument_type", "stocks")
-        if product not in ("stocks", "etf"):
+        if not isinstance(product, str) or product not in ("stocks", "etf"):
             raise FinvizDataError("instrument_type must be stocks or etf")
         return product
 
@@ -1979,7 +1979,7 @@ class FinvizClient:
                 stock_data.week_52_low = round(price / denom, 2)
 
     def _fetch_csv_from_url(
-        self, export_url: str, params: Dict[str, Any] = None
+        self, export_url: str, params: Optional[Dict[str, Any]] = None
     ) -> pd.DataFrame:
         """
         指定されたエクスポートURLからCSVデータを取得
@@ -2080,7 +2080,7 @@ class FinvizClient:
             logger.info(f"Retrieved data for {ticker} with {len(df.columns)} columns")
 
             # 利用可能なフィールドを直接CSVから取得
-            result = {}
+            result: Dict[str, Any] = {}
 
             # 実際にCSVに存在するカラムのみ処理
             available_columns = df.columns.tolist()
@@ -2270,7 +2270,7 @@ class FinvizClient:
                         results.append(individual_data)
                     else:
                         # 空の結果を追加
-                        empty_result = {"ticker": ticker}
+                        empty_result: Dict[str, Any] = {"ticker": ticker}
                         if data_fields:
                             for field in data_fields:
                                 empty_result[field] = None
@@ -2282,9 +2282,9 @@ class FinvizClient:
             )
 
             # DataFrameの各行を処理してデータを抽出
-            for idx, row in df.iterrows():
+            for idx, (_, row) in enumerate(df.iterrows()):
                 try:
-                    result = {}
+                    result: Dict[str, Any] = {}
 
                     # 実際にCSVに存在するカラムのみ処理
                     available_columns = df.columns.tolist()
@@ -2436,7 +2436,7 @@ class FinvizClient:
                     logger.warning(f"Error processing row {idx}: {e}")
                     # エラーの場合でも基本情報は返す
                     ticker = tickers[idx] if idx < len(tickers) else f"Unknown_{idx}"
-                    error_result = {"ticker": ticker, "error": str(e)}
+                    error_result: Dict[str, Any] = {"ticker": ticker, "error": str(e)}
                     if data_fields:
                         for field in data_fields:
                             error_result[field] = None

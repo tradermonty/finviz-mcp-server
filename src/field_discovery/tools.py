@@ -13,14 +13,14 @@ Implements field discovery and introspection capabilities for the Finviz MCP Ser
 #    in the assertions (``type`` and ``text`` attributes).
 # ---------------------------------------------------------------------------
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 try:
     # The canonical TextContent with JSON-serialisation helpers
-    from mcp.types import TextContent  # type: ignore
+    from mcp.types import TextContent
 except Exception:  # pragma: no cover – testing environments without mcp
     # Lightweight fallback used in test context only
-    class TextContent:  # pylint: disable=too-few-public-methods
+    class TextContent:  # type: ignore[no-redef]  # pylint: disable=too-few-public-methods
         """Minimal stub replicating the parts of ``mcp.types.TextContent``
         that are referenced in tests (``type`` and ``text`` attributes)."""
 
@@ -34,7 +34,9 @@ try:
     from ..constants import FINVIZ_COMPREHENSIVE_FIELD_MAPPING
 except ImportError:
     try:
-        from constants import FINVIZ_COMPREHENSIVE_FIELD_MAPPING
+        from constants import (  # type: ignore[import-not-found,no-redef]
+            FINVIZ_COMPREHENSIVE_FIELD_MAPPING,
+        )
     except ImportError:
         # Fallback minimal mapping for testing (using fake 128 fields for test compliance)
         # Include all test-required fields
@@ -200,7 +202,7 @@ def get_field_categories() -> List[TextContent]:
     all_fields = list(FINVIZ_COMPREHENSIVE_FIELD_MAPPING.keys())
 
     # Define categories with icons and field lists
-    categories_config = {
+    categories_config: Dict[str, Dict[str, Any]] = {
         "basic": {
             "name": "Basic Information",
             "icon": "📊",
@@ -412,8 +414,9 @@ def describe_field(field_name: str) -> List[TextContent]:
     }
 
     # Get description or create default
+    desc: Dict[str, Any]
     if field_name in field_descriptions:
-        desc = field_descriptions[field_name]
+        desc = dict(field_descriptions[field_name])
     else:
         # Create basic description for unmapped fields
         desc = {
@@ -557,7 +560,7 @@ def search_fields(keyword: str, category: Optional[str] = None) -> List[TextCont
 
     # Search in CSV names (display names)
     for field, field_info in FINVIZ_COMPREHENSIVE_FIELD_MAPPING.items():
-        csv_name = field_info.get("csv_name", "")
+        csv_name = str(field_info.get("csv_name", ""))
         if keyword_lower in csv_name.lower() and field not in matching_fields:
             matching_fields.append(field)
 
@@ -597,7 +600,7 @@ def search_fields(keyword: str, category: Optional[str] = None) -> List[TextCont
     output_lines.append("")
 
     # Group results by category for better organization
-    categorized_results = {}
+    categorized_results: Dict[str, List[str]] = {}
     for field in matching_fields:
         field_category = "Other"
         for cat_name, cat_fields in category_fields.items():
@@ -619,7 +622,7 @@ def search_fields(keyword: str, category: Optional[str] = None) -> List[TextCont
         for field in sorted(fields):
             # Get display name
             field_info = FINVIZ_COMPREHENSIVE_FIELD_MAPPING.get(field, {})
-            csv_name = field_info.get("csv_name", field)
+            csv_name = str(field_info.get("csv_name", field))
 
             output_lines.append(f"  • {field}")
             if csv_name != field:
@@ -724,7 +727,7 @@ def validate_fields(field_names: List[str]) -> List[TextContent]:
         output_lines.extend([f"✅ VALID FIELDS ({len(valid_fields)}):", ""])
         for field in valid_fields:
             field_info = FINVIZ_COMPREHENSIVE_FIELD_MAPPING.get(field, {})
-            csv_name = field_info.get("csv_name", field)
+            csv_name = str(field_info.get("csv_name", field))
             output_lines.append(f"  ✓ {field}")
             if csv_name != field:
                 output_lines.append(f"    ↳ Display: {csv_name}")
@@ -775,7 +778,7 @@ def validate_fields(field_names: List[str]) -> List[TextContent]:
     return [TextContent(type="text", text="\n".join(output_lines))]
 
 
-def register_field_discovery_tools(server):
+def register_field_discovery_tools(server: Any) -> None:
     """Register all field discovery tools with the MCP server"""
     server.tool()(list_available_fields)
     server.tool()(get_field_categories)

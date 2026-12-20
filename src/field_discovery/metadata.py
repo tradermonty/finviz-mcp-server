@@ -18,11 +18,11 @@ class FieldMetadata:
     description: str
     data_type: str
     format_info: str = ""
-    special_values: List[str] = None
-    related_fields: List[str] = None
-    usage_examples: List[str] = None
+    special_values: Optional[List[str]] = None
+    related_fields: Optional[List[str]] = None
+    usage_examples: Optional[List[str]] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.special_values is None:
             self.special_values = []
         if self.related_fields is None:

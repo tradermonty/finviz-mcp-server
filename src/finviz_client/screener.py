@@ -17,7 +17,7 @@ class FinvizScreener(FinvizClient):
     def __init__(self, api_key: Optional[str] = None):
         super().__init__(api_key)
 
-    def earnings_screener(self, **kwargs) -> List[StockData]:
+    def earnings_screener(self, **kwargs: Any) -> List[StockData]:
         """
         決算発表予定銘柄のスクリーニング
 
@@ -93,7 +93,7 @@ class FinvizScreener(FinvizClient):
         # Finvizで既にソートされているので、そのまま返す
         return results
 
-    def dividend_growth_screener(self, **kwargs) -> List[StockData]:
+    def dividend_growth_screener(self, **kwargs: Any) -> List[StockData]:
         """
         配当成長銘柄のスクリーニング
 
@@ -130,7 +130,7 @@ class FinvizScreener(FinvizClient):
 
         return results[:max_results]
 
-    def etf_screener(self, **kwargs) -> List[StockData]:
+    def etf_screener(self, **kwargs: Any) -> List[StockData]:
         """
         ETF戦略用スクリーニング
 
@@ -230,7 +230,7 @@ class FinvizScreener(FinvizClient):
         # 最大60件（固定）
         return results[:60]
 
-    def earnings_positive_surprise_screener(self, **kwargs) -> List[StockData]:
+    def earnings_positive_surprise_screener(self, **kwargs: Any) -> List[StockData]:
         """
         今週決算発表でポジティブサプライズがあって上昇している銘柄のスクリーニング
 
@@ -251,7 +251,7 @@ class FinvizScreener(FinvizClient):
 
         return results[:max_results]
 
-    def trend_reversion_screener(self, **kwargs) -> List[StockData]:
+    def trend_reversion_screener(self, **kwargs: Any) -> List[StockData]:
         """
         トレンド反転候補銘柄のスクリーニング
 
@@ -285,7 +285,7 @@ class FinvizScreener(FinvizClient):
 
         return results[:max_results]
 
-    def get_relative_volume_stocks(self, **kwargs) -> List[StockData]:
+    def get_relative_volume_stocks(self, **kwargs: Any) -> List[StockData]:
         """
         相対出来高異常銘柄の検出
 
@@ -307,7 +307,7 @@ class FinvizScreener(FinvizClient):
         max_results = kwargs.get("max_results", 50)
         return results[:max_results]
 
-    def technical_analysis_screener(self, **kwargs) -> List[StockData]:
+    def technical_analysis_screener(self, **kwargs: Any) -> List[StockData]:
         """
         テクニカル分析ベースのスクリーニング
 
@@ -331,9 +331,9 @@ class FinvizScreener(FinvizClient):
         max_results = kwargs.get("max_results", 50)
         return results[:max_results]
 
-    def _build_earnings_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_earnings_filters(self, **kwargs: Any) -> Dict[str, Any]:
         """決算スクリーニング用フィルタを構築"""
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # 決算発表日
         if "earnings_date" in kwargs:
@@ -376,7 +376,7 @@ class FinvizScreener(FinvizClient):
         - 価格変動降順ソート
         - 全件取得（制限なし）
         """
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # 固定条件を設定
         # 時価総額：スモール以上
@@ -427,7 +427,7 @@ class FinvizScreener(FinvizClient):
         - 株式のみ
         - EPS成長率（年次）降順ソート
         """
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # デフォルト条件を設定（Finviz推奨に合わせる）
         # 時価総額：マイクロ以上（修正）
@@ -459,7 +459,7 @@ class FinvizScreener(FinvizClient):
 
         return filters
 
-    def _build_dividend_growth_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_dividend_growth_filters(self, **kwargs: Any) -> Dict[str, Any]:
         """
         配当成長フィルタを構築
 
@@ -477,7 +477,7 @@ class FinvizScreener(FinvizClient):
         - 株式のみ (ft=4)
         - 200日移動平均でソート (o=sma200)
         """
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # デフォルト条件を設定
         # 時価総額：ミッド以上
@@ -534,9 +534,9 @@ class FinvizScreener(FinvizClient):
 
         return filters
 
-    def _build_etf_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_etf_filters(self, **kwargs: Any) -> Dict[str, Any]:
         """ETFフィルタを構築"""
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         strategy_type = kwargs.get("strategy_type", "long")  # noqa: F841
         asset_class = kwargs.get("asset_class", "equity")  # noqa: F841
@@ -564,7 +564,7 @@ class FinvizScreener(FinvizClient):
         - 価格変動降順ソート (o=-change)
         - 最大結果件数：60件 (ar=60)
         """
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # デフォルト条件を設定
         # 決算発表タイミング：今日の寄り付き前
@@ -608,7 +608,7 @@ class FinvizScreener(FinvizClient):
         - 時間外変動降順ソート (o=-afterchange)
         - 最大結果件数：60件 (ar=60)
         """
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # デフォルト条件を設定
         # 決算発表タイミング：今日の引け後
@@ -688,9 +688,11 @@ class FinvizScreener(FinvizClient):
 
         return filters
 
-    def _build_earnings_positive_surprise_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_earnings_positive_surprise_filters(
+        self, **kwargs: Any
+    ) -> Dict[str, Any]:
         """決算ポジティブサプライズフィルタを構築"""
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         filters["earnings_date"] = "this_week"
 
@@ -711,7 +713,7 @@ class FinvizScreener(FinvizClient):
 
         return filters
 
-    def upcoming_earnings_screener(self, **kwargs) -> List[UpcomingEarningsData]:
+    def upcoming_earnings_screener(self, **kwargs: Any) -> List[UpcomingEarningsData]:
         """
         来週決算予定銘柄のスクリーニング
 
@@ -757,7 +759,7 @@ class FinvizScreener(FinvizClient):
             logger.error(f"Error in upcoming_earnings_screen: {e}")
             return []
 
-    def earnings_winners_screener(self, **kwargs) -> List[StockData]:
+    def earnings_winners_screener(self, **kwargs: Any) -> List[StockData]:
         """
         決算後上昇銘柄のスクリーニング（決算勝ち組）
 
@@ -819,9 +821,9 @@ class FinvizScreener(FinvizClient):
             logger.error(f"Error in earnings_winners_screener: {e}")
             return []
 
-    def _build_earnings_winners_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_earnings_winners_filters(self, **kwargs: Any) -> Dict[str, Any]:
         """決算後上昇銘柄スクリーニング用フィルタを構築"""
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # 決算発表期間（直接指定されたearnings_dateが優先）
         if "earnings_date" in kwargs:
@@ -901,9 +903,9 @@ class FinvizScreener(FinvizClient):
 
         return filters
 
-    def _build_upcoming_earnings_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_upcoming_earnings_filters(self, **kwargs: Any) -> Dict[str, Any]:
         """来週決算予定スクリーニング用フィルタを構築"""
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # 決算発表期間（直接指定されたearnings_dateが優先）
         if "earnings_date" in kwargs:
@@ -961,7 +963,7 @@ class FinvizScreener(FinvizClient):
         return filters
 
     def _convert_to_upcoming_earnings_data(
-        self, stock: StockData, **kwargs
+        self, stock: StockData, **kwargs: Any
     ) -> Optional[UpcomingEarningsData]:
         """StockDataをUpcomingEarningsDataに変換"""
         try:
@@ -1031,9 +1033,9 @@ class FinvizScreener(FinvizClient):
 
         return results
 
-    def _build_trend_reversion_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_trend_reversion_filters(self, **kwargs: Any) -> Dict[str, Any]:
         """トレンド反転フィルタを構築"""
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         market_cap = kwargs.get("market_cap", "mid_large")
         filters["market_cap"] = market_cap
@@ -1055,9 +1057,9 @@ class FinvizScreener(FinvizClient):
 
         return filters
 
-    def _build_relative_volume_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_relative_volume_filters(self, **kwargs: Any) -> Dict[str, Any]:
         """相対出来高フィルタを構築"""
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         # 必須パラメータ
         filters["relative_volume_min"] = kwargs["min_relative_volume"]
@@ -1070,9 +1072,9 @@ class FinvizScreener(FinvizClient):
 
         return filters
 
-    def _build_technical_analysis_filters(self, **kwargs) -> Dict[str, Any]:
+    def _build_technical_analysis_filters(self, **kwargs: Any) -> Dict[str, Any]:
         """テクニカル分析フィルタを構築"""
-        filters = {}
+        filters: Dict[str, Any] = {}
 
         if "rsi_min" in kwargs:
             filters["rsi_min"] = kwargs["rsi_min"]
