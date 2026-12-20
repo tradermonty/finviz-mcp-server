@@ -26,7 +26,7 @@ from .earnings_trade_analyzer import (
     rank_earnings_trades,
 )
 from .field_discovery.tools import register_field_discovery_tools
-from .finviz_client.base import FinvizClient, FinvizError
+from .finviz_client.base import FinvizClient, FinvizError, fundamental_column_name
 from .finviz_client.news import FinvizNewsClient
 from .finviz_client.screener import FinvizScreener
 from .finviz_client.sec_filings import FinvizSECFilingsClient
@@ -54,7 +54,9 @@ from .server_formatters import (
     _format_earnings_premarket_list,
     _format_earnings_winners_list,
     _format_upcoming_earnings_list,
+    _fundamental_coverage,
     _generate_finviz_url,
+    _requested_fundamental_lines,
 )
 from .transport_security import build_transport_security_settings
 from .utils.diagnostics import (
@@ -408,6 +410,13 @@ def get_stock_fundamentals(
         # Format output with categories
         output_lines = [f"📊 Fundamental Data for {ticker}:", "=" * 60, ""]
 
+        if data_fields and isinstance(fundamental_data, dict):
+            output_lines.extend(
+                _requested_fundamental_lines(fundamental_data, data_fields)
+            )
+            output_lines.append(_fundamental_coverage(fundamental_data, data_fields)[0])
+            return [TextContent(type="text", text="\n".join(output_lines))]
+
         if isinstance(fundamental_data, dict):
             output_lines.extend(_etf_fundamental_lines(fundamental_data))
 
@@ -564,14 +573,9 @@ def get_stock_fundamentals(
                 else dict(fundamental_data)
             )
 
-        non_null_fields = sum(
-            1 for v in fundamental_data_dict.values() if v is not None
-        )
-        total_fields = len(fundamental_data_dict)
-
         output_lines.extend(
             [
-                f"📋 Data Coverage: {non_null_fields}/{total_fields} fields ({non_null_fields/total_fields*100:.1f}%)",
+                _fundamental_coverage(fundamental_data_dict, data_fields)[0],
                 f"🔍 All Available Fields: {', '.join(sorted([k for k, v in fundamental_data_dict.items() if v is not None]))}",
             ]
         )
@@ -642,6 +646,16 @@ def get_multiple_stocks_fundamentals(
             ("EPS Surprise", "eps_surprise"),  # 実際に取得されるフィールド名
         ]
 
+        # Selected rows retain the caller's keys. Use the corresponding CSV
+        # column names for the comparison table's labels and units.
+        selected = {fundamental_column_name(key): key for key in data_fields or []}
+        if selected:
+            key_metrics = [
+                (name, key)
+                for name, key in key_metrics
+                if key == "ticker" or key in selected
+            ]
+
         # Table header
         header = " | ".join([f"{name:12}" for name, _ in key_metrics])
         output_lines.append(header)
@@ -658,7 +672,7 @@ def get_multiple_stocks_fundamentals(
         for result in results:
             row_values = []
             for name, field in key_metrics:
-                value = get_value(result, field)
+                value = get_value(result, selected.get(field, field))
                 if value is not None:
                     if field == "price" and isinstance(value, (int, float)):
                         row_values.append(f"${value:.2f}".ljust(12))
@@ -707,11 +721,28 @@ def get_multiple_stocks_fundamentals(
         output_lines.append("📋 Detailed Data:")
         output_lines.append("=" * 40)
 
+        coverage_ratios = []
         for i, result in enumerate(results, 1):
             ticker = get_value(result, "ticker") or "Unknown"
-            company = get_value(result, "company") or "N/A"
-            output_lines.append(f"\n{i}. {ticker} - {company}")
+            company = get_value(result, "company")
+            output_lines.append(
+                f"\n{i}. {ticker}" + (f" - {company}" if company else "")
+            )
             output_lines.append("-" * 50)
+
+            if isinstance(result, dict):
+                result_dict = result
+            elif hasattr(result, "to_dict"):
+                result_dict = result.to_dict()
+            else:
+                result_dict = vars(result) if hasattr(result, "__dict__") else {}
+            coverage, ratio = _fundamental_coverage(result_dict, data_fields)
+            coverage_ratios.append(ratio)
+
+            if data_fields and isinstance(result, dict):
+                output_lines.extend(_requested_fundamental_lines(result, data_fields))
+                output_lines.append(coverage)
+                continue
 
             if isinstance(result, dict):
                 output_lines.extend(_etf_fundamental_lines(result))
@@ -772,19 +803,7 @@ def get_multiple_stocks_fundamentals(
                         )
                     )
 
-            # Data coverage
-            if isinstance(result, dict):
-                result_dict = result
-            elif hasattr(result, "to_dict"):
-                result_dict = result.to_dict()
-            else:
-                result_dict = vars(result) if hasattr(result, "__dict__") else {}
-
-            non_null_fields = sum(1 for v in result_dict.values() if v is not None)
-            total_fields = len(result_dict)
-            output_lines.append(
-                f"  📋 Data Coverage: {non_null_fields}/{total_fields} fields ({non_null_fields/total_fields*100:.1f}%)"
-            )
+            output_lines.append(f"  {coverage}")
 
         # Summary
         output_lines.extend(
@@ -792,7 +811,7 @@ def get_multiple_stocks_fundamentals(
                 "",
                 "📊 Summary:",
                 f"Total stocks processed: {len(results)}",
-                f"Average data coverage: {sum(sum(1 for v in (result if isinstance(result, dict) else result.to_dict() if hasattr(result, 'to_dict') else vars(result) if hasattr(result, '__dict__') else {}).values() if v is not None)/len(result if isinstance(result, dict) else result.to_dict() if hasattr(result, 'to_dict') else vars(result) if hasattr(result, '__dict__') else {'dummy': None}) for result in results)/len(results)*100:.1f}%",
+                f"Average data coverage: {sum(coverage_ratios)/len(coverage_ratios):.1%}",
             ]
         )
 

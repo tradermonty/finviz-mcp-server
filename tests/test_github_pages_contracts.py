@@ -4,10 +4,12 @@ Check that the guides mention every tool. For the relative strength example,
 also compare the documented arguments with the registered MCP schema.
 """
 
+import json
 import re
 from pathlib import Path
 
 from src import server
+from src.cli import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTICLES = ROOT / "articles"
@@ -65,12 +67,48 @@ def test_usage_guides_have_current_setup_security_and_no_legacy_names():
         text = path.read_text(encoding="utf-8")
         for legacy in LEGACY:
             assert legacy not in text, f"{path.name} contains stale string: {legacy}"
-        assert "pip install -e ." in text
-        assert "finviz-mcp-server setup" in text
-        assert "finviz-mcp-server doctor" in text
         assert "MCP_ALLOWED_HOSTS" in text
         assert "MCP_ALLOWED_ORIGINS" in text
         assert "Security and Docker" in text or "セキュリティとDocker" in text
+
+
+def test_setup_guides_use_the_installed_cli_and_project_venv():
+    parser = build_parser()
+    for path in GUIDES:
+        text = path.read_text(encoding="utf-8")
+        setup = text.split('id="setup"', 1)[1].split('id="morning"', 1)[0]
+        blocks = re.findall(r"<pre><code>(.*?)</code></pre>", setup, re.DOTALL)
+        install = next(block for block in blocks if "git clone" in block)
+        assert install.index("cd finviz-mcp-server") < install.index("-m venv venv")
+        assert install.index("-m venv venv") < install.index("pip install -e .")
+        config = json.loads(next(block for block in blocks if '"mcpServers"' in block))
+        entry = config["mcpServers"]["finviz"]
+        assert (
+            Path(entry["command"]) == Path(entry["cwd"]) / "venv/bin/finviz-mcp-server"
+        )
+        for subcommand in ("setup", "doctor"):
+            command = f"finviz-mcp-server {subcommand} --client claude-desktop"
+            assert any(command in block.splitlines() for block in blocks), path.name
+            assert parser.parse_args(command.split()[1:]).command == subcommand
+
+
+def test_market_overview_smoke_test_and_catalog_describe_etf_quotes():
+    for path in GUIDES:
+        text = path.read_text(encoding="utf-8")
+        smoke = text.split("<h3>Step 4", 1)[1].split('id="morning"', 1)[0]
+        purpose = text.split("<code>get_market_overview</code></td><td>", 1)[1]
+        purpose = purpose.split("</td>", 1)[0]
+        assert all(ticker in smoke for ticker in ("SPY", "QQQ")), path.name
+        assert "ETF" in purpose and "VIX" not in smoke + purpose, path.name
+
+
+def test_docker_guidance_distinguishes_container_bind_from_host_port():
+    for path in GUIDES:
+        text = path.read_text(encoding="utf-8")
+        security = text.split('id="security"', 1)[1].split('id="troubleshooting"', 1)[0]
+        assert "MCP_HOST=127.0.0.1" in security, path.name
+        assert "-e MCP_HOST=0.0.0.0" in security, path.name
+        assert "-p 127.0.0.1:8000:8000" in security, path.name
 
 
 def test_pages_index_links_both_guides_and_relative_links_exist():

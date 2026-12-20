@@ -1,10 +1,25 @@
 """Tests for HTTP/SSE transport Host and Origin protection."""
 
+import tomllib
+from pathlib import Path
 from unittest.mock import MagicMock
+
+from packaging.requirements import Requirement
 
 from mcp.server.transport_security import TransportSecurityMiddleware
 from src import server as server_module
 from src.transport_security import build_transport_security_settings
+
+
+def test_install_paths_require_transport_security_support():
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    requirements = (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+    for dependencies in (project["project"]["dependencies"], requirements):
+        sdk = next(Requirement(d) for d in dependencies if d.startswith("mcp>"))
+        # The 1.9 series lacks mcp.server.transport_security.
+        assert "1.9.4" not in sdk.specifier
+        assert "2.0.0" not in sdk.specifier
 
 
 def test_loopback_settings_allow_local_hosts_and_origins(monkeypatch):

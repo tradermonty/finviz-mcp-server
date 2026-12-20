@@ -53,6 +53,10 @@ def _build_fundamental_field_aliases() -> Dict[str, str]:
             "book_value": aliases.get("book_value_per_share", "book_sh"),
             "performance_week": aliases.get("performance_1w", "performance_week"),
             "performance_month": aliases.get("performance_1m", "performance_month"),
+            "sales_growth_qoq": aliases["sales_growth_qtr"],
+            "recommendation": aliases["analyst_recommendation"],
+            "insider_own": aliases["insider_ownership"],
+            "institutional_own": aliases["institutional_ownership"],
             "expense_ratio": "net_expense_ratio",
             "aum": aliases.get("aum", "assets_under_management"),
             "nav": aliases.get("nav", "net_asset_value"),
@@ -63,6 +67,17 @@ def _build_fundamental_field_aliases() -> Dict[str, str]:
 
 
 _FUNDAMENTAL_FIELD_ALIASES = _build_fundamental_field_aliases()
+
+
+def fundamental_column_name(field: str) -> str:
+    """Resolve a documented alias or a literal Finviz column name."""
+    normalized = _normalize_field_name(field)
+    return _FUNDAMENTAL_FIELD_ALIASES.get(normalized, normalized)
+
+
+def _select_fundamentals(row: Dict[str, Any], fields: List[str]) -> Dict[str, Any]:
+    """Keep request keys and require exact matches, e.g. P/E vs Forward P/E."""
+    return {field: row.get(fundamental_column_name(field)) for field in fields}
 
 
 class FinvizError(RuntimeError):
@@ -1117,19 +1132,8 @@ class FinvizClient(FinvizFilterBuilderMixin):
             # データ抽出（実際の列名をそのまま使用）
             for col in available_columns:
                 value = first_row[col]
+                field_name = _normalize_field_name(col)
                 if pd.notna(value) and value != "-" and value != "":
-                    # 列名を小文字・アンダースコア形式に変換
-                    field_name = (
-                        col.lower()
-                        .replace(" ", "_")
-                        .replace("/", "_")
-                        .replace("(", "")
-                        .replace(")", "")
-                        .replace(".", "")
-                        .replace("-", "_")
-                        .replace("%", "percent")
-                    )
-
                     # 数値フィールドの変換処理
                     numeric_keywords = [
                         "price",
@@ -1183,16 +1187,6 @@ class FinvizClient(FinvizFilterBuilderMixin):
                         result[field_name] = str(value)
                 else:
                     # 空の値も列名として保持（構造の一貫性のため）
-                    field_name = (
-                        col.lower()
-                        .replace(" ", "_")
-                        .replace("/", "_")
-                        .replace("(", "")
-                        .replace(")", "")
-                        .replace(".", "")
-                        .replace("-", "_")
-                        .replace("%", "percent")
-                    )
                     result[field_name] = None
 
             # 常に基本情報は含める
@@ -1200,48 +1194,7 @@ class FinvizClient(FinvizFilterBuilderMixin):
 
             # 指定されたフィールドのみ返す
             if data_fields:
-                # フィールド名の代替マッピング
-                field_aliases = _FUNDAMENTAL_FIELD_ALIASES
-
-                filtered_result = {}
-                for field in data_fields:
-                    # エイリアスがあるか確認
-                    actual_field = field_aliases.get(field, field)
-
-                    # フィールド名の正規化
-                    normalized_field = (
-                        actual_field.lower()
-                        .replace(" ", "_")
-                        .replace("/", "_")
-                        .replace("(", "")
-                        .replace(")", "")
-                        .replace(".", "")
-                        .replace("-", "_")
-                        .replace("%", "percent")
-                    )
-
-                    if normalized_field in result:
-                        filtered_result[field] = result[normalized_field]
-                    elif actual_field in result:
-                        filtered_result[field] = result[actual_field]
-                    else:
-                        # 部分一致で検索
-                        found = False
-                        for key in result.keys():
-                            if (
-                                actual_field.lower() in key.lower()
-                                or key.lower() in actual_field.lower()
-                            ):
-                                filtered_result[field] = result[key]
-                                found = True
-                                break
-                        if not found:
-                            logger.warning(
-                                f"Field '{field}' (mapped to '{actual_field}') not found for {ticker}"
-                            )
-                            filtered_result[field] = None
-
-                return filtered_result
+                return _select_fundamentals(result, data_fields)
 
             # すべての利用可能フィールドを返す
             return result
@@ -1302,13 +1255,13 @@ class FinvizClient(FinvizFilterBuilderMixin):
                 for ticker in tickers:
                     individual_data = self.get_stock_fundamentals(ticker, data_fields)
                     if individual_data:
-                        results.append(individual_data)
+                        results.append({"ticker": ticker, **individual_data})
                     else:
                         # 空の結果を追加
                         empty_result: Dict[str, Any] = {"ticker": ticker}
                         if data_fields:
                             for field in data_fields:
-                                empty_result[field] = None
+                                empty_result.setdefault(field, None)
                         results.append(empty_result)
                 return results
 
@@ -1327,19 +1280,8 @@ class FinvizClient(FinvizFilterBuilderMixin):
                     # データ抽出（実際の列名をそのまま使用）
                     for col in available_columns:
                         value = row[col]
+                        field_name = _normalize_field_name(col)
                         if pd.notna(value) and value != "-" and value != "":
-                            # 列名を小文字・アンダースコア形式に変換
-                            field_name = (
-                                col.lower()
-                                .replace(" ", "_")
-                                .replace("/", "_")
-                                .replace("(", "")
-                                .replace(")", "")
-                                .replace(".", "")
-                                .replace("-", "_")
-                                .replace("%", "percent")
-                            )
-
                             # 数値フィールドの変換処理
                             numeric_keywords = [
                                 "price",
@@ -1395,16 +1337,6 @@ class FinvizClient(FinvizFilterBuilderMixin):
                                 result[field_name] = str(value)
                         else:
                             # 空の値も列名として保持（構造の一貫性のため）
-                            field_name = (
-                                col.lower()
-                                .replace(" ", "_")
-                                .replace("/", "_")
-                                .replace("(", "")
-                                .replace(")", "")
-                                .replace(".", "")
-                                .replace("-", "_")
-                                .replace("%", "percent")
-                            )
                             result[field_name] = None
 
                     # ティッカー情報を確実に含める
@@ -1423,50 +1355,8 @@ class FinvizClient(FinvizFilterBuilderMixin):
 
                     # 指定されたフィールドのみ返す
                     if data_fields:
-                        # フィールド名の代替マッピング
-                        field_aliases = _FUNDAMENTAL_FIELD_ALIASES
-
-                        filtered_result = {
-                            "ticker": result["ticker"]
-                        }  # 常にtickerは含める
-                        for field in data_fields:
-                            # エイリアスがあるか確認
-                            actual_field = field_aliases.get(field, field)
-
-                            # フィールド名の正規化
-                            normalized_field = (
-                                actual_field.lower()
-                                .replace(" ", "_")
-                                .replace("/", "_")
-                                .replace("(", "")
-                                .replace(")", "")
-                                .replace(".", "")
-                                .replace("-", "_")
-                                .replace("%", "percent")
-                            )
-
-                            if normalized_field in result:
-                                filtered_result[field] = result[normalized_field]
-                            elif actual_field in result:
-                                filtered_result[field] = result[actual_field]
-                            else:
-                                # 部分一致で検索
-                                found = False
-                                for key in result.keys():
-                                    if (
-                                        actual_field.lower() in key.lower()
-                                        or key.lower() in actual_field.lower()
-                                    ):
-                                        filtered_result[field] = result[key]
-                                        found = True
-                                        break
-                                if not found:
-                                    logger.warning(
-                                        f"Field '{field}' (mapped to '{actual_field}') not found for {result.get('ticker', f'row {idx}')}"
-                                    )
-                                    filtered_result[field] = None
-
-                        results.append(filtered_result)
+                        selected = _select_fundamentals(result, data_fields)
+                        results.append({"ticker": result["ticker"], **selected})
                     else:
                         # すべての利用可能フィールドを返す
                         results.append(result)
@@ -1481,7 +1371,7 @@ class FinvizClient(FinvizFilterBuilderMixin):
                     }
                     if data_fields:
                         for field in data_fields:
-                            error_result[field] = None
+                            error_result.setdefault(field, None)
                     results.append(error_result)
                     continue
 
@@ -1501,13 +1391,13 @@ class FinvizClient(FinvizFilterBuilderMixin):
                 try:
                     individual_data = self.get_stock_fundamentals(ticker, data_fields)
                     if individual_data:
-                        results.append(individual_data)
+                        results.append({"ticker": ticker, **individual_data})
                     else:
                         # 空の結果を追加
                         empty_result = {"ticker": ticker}
                         if data_fields:
                             for field in data_fields:
-                                empty_result[field] = None
+                                empty_result.setdefault(field, None)
                         results.append(empty_result)
 
                     # レート制限対応
@@ -1526,7 +1416,7 @@ class FinvizClient(FinvizFilterBuilderMixin):
                     }
                     if data_fields:
                         for field in data_fields:
-                            error_result[field] = None
+                            error_result.setdefault(field, None)
                     results.append(error_result)
                     continue
 
