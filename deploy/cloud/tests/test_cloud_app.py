@@ -19,11 +19,13 @@ import pytest
 from src.finviz_client.base import FinvizClient
 from src.request_context import get_request_api_key
 from src.server import FinvizFastMCP
+from starlette.requests import Request
 from starlette.testclient import TestClient
 
 from finviz_cloud.app import (
     CloudSettings,
     PerUserRateLimiter,
+    _client_key,
     build_app,
     offload_sync_tools,
 )
@@ -229,6 +231,66 @@ def test_bad_key_is_rejected_without_echo(client: TestClient) -> None:
     assert "wrong-key-xyz" not in r.text
 
 
+@pytest.mark.parametrize("suffix", ["", ", 192.0.2.10"])
+def test_connect_verification_is_rate_limited(
+    suffix: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    calls: list[str] = []
+
+    async def counting_verify(key: str) -> bool:
+        calls.append(key)
+        return False
+
+    settings = CloudSettings(
+        base_url=BASE,
+        token_keys=TokenCodec.generate_key(),
+        redis_url=REDIS_URL,
+        verify_per_minute=2,
+        trusted_proxy_hops=2 if suffix else 1,
+    )
+    app = build_app(settings, server=make_server(), verify_key=counting_verify)
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        client_id = register(c).json()["client_id"]
+        _, challenge = pkce()
+        r = c.get(
+            "/authorize",
+            params={
+                "response_type": "code",
+                "client_id": client_id,
+                "redirect_uri": CALLBACK,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+                "state": "s",
+            },
+        )
+        request_token = parse_qs(urlparse(r.headers["location"]).query)["request"][0]
+        for index in range(2):
+            response = c.post(
+                "/connect",
+                headers={"X-Forwarded-For": f"198.51.100.{index}, 203.0.113.5{suffix}"},
+                data={"request": request_token, "finviz_key": "wrong-key-xyz"},
+            )
+            assert response.status_code == 400
+        limited = c.post(
+            "/connect",
+            headers={"X-Forwarded-For": f"198.51.100.9, 203.0.113.5{suffix}"},
+            data={"request": request_token, "finviz_key": "wrong-key-xyz"},
+        )
+        assert limited.status_code == 429
+        assert "wrong-key-xyz" not in limited.text
+        assert len(calls) == 2
+        # A different caller behind the proxy is unaffected.
+        other = c.post(
+            "/connect",
+            headers={"X-Forwarded-For": f"203.0.113.6{suffix}"},
+            data={"request": request_token, "finviz_key": "wrong-key-xyz"},
+        )
+        assert other.status_code == 400
+        assert len(calls) == 3
+
+
 def test_only_known_ai_callbacks_can_register(client: TestClient) -> None:
     assert register(client).status_code == 201
     assert register(client, "https://evil.example/cb").status_code == 400
@@ -375,3 +437,19 @@ def test_rate_limiter_preserves_active_window_and_boundaries(
     limiter.check("active")
     assert len(limiter._calls["active"]) == 2
     assert limiter._calls["other"][0] == 60.0
+
+
+def test_client_key_trust_boundary() -> None:
+    def request(chain: bytes) -> Request:
+        return Request(
+            {
+                "type": "http",
+                "client": ("192.0.2.1", 1234),
+                "headers": [(b"x-forwarded-for", chain)],
+            }
+        )
+
+    assert _client_key(request(b"203.0.113.5"), 0) == "192.0.2.1"
+    assert _client_key(request(b"203.0.113.5"), 2) == "unknown"
+    assert _client_key(request(b"203.0.113.5, , 192.0.2.10"), 2) == "unknown"
+    assert _client_key(request(b"2001:db8::0001, 192.0.2.10"), 2) == "2001:db8::1"

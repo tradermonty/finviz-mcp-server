@@ -32,6 +32,8 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 - Tokens cannot be revoked one by one. Access tokens last 1 hour; rotating
   `FINVIZ_CLOUD_TOKEN_KEYS` revokes everything.
 - The per-user rate limit is per instance, not global.
+- Key verification on `/connect` is limited per client IP per instance (default
+  10 attempts per minute). Other instances do not share the counter.
 - Changing your Finviz key means reconnecting the connector.
 - The app attaches auth to FastMCP internals; `mcp` is pinned in
   `requirements.txt` and the tests fail if an SDK upgrade breaks this.
@@ -45,6 +47,8 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 | `FINVIZ_CLOUD_REDIS_URL` | yes | Shared Redis URL for spent code IDs. Use a secret and TLS (`rediss://`) in production. |
 | `FINVIZ_CLOUD_REDIRECT_URIS` | no | Callback allowlist (defaults: Claude and ChatGPT) |
 | `FINVIZ_CLOUD_CALLS_PER_MINUTE` | no | Per-user tool calls per minute (default 30) |
+| `FINVIZ_CLOUD_TRUSTED_PROXY_HOPS` | no | Number of trusted entries appended to X-Forwarded-For (default 0, socket peer) |
+| `FINVIZ_CLOUD_VERIFY_PER_MINUTE` | no | Per-IP `/connect` key-verification attempts per minute (default 10) |
 | `FINVIZ_CLOUD_ACCESS_TTL` / `FINVIZ_CLOUD_REFRESH_TTL` | no | Token lifetimes in seconds |
 | `EDGAR_USER_AGENT` | no | Enables the SEC EDGAR tools |
 
@@ -55,6 +59,22 @@ Generate a token key:
 ```bash
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
+
+## Client address for verification limits
+
+Keep Uvicorn proxy header rewriting disabled. For direct connections leave
+`FINVIZ_CLOUD_TRUSTED_PROXY_HOPS=0`. Only enable forwarded addresses when
+ingress is restricted to trusted proxies and every path appends the same
+number of addresses. Verify the actual header shape before deployment.
+
+- Use `1` for a trusted suffix of `client_ip` (assumed in the example below).
+- Use `2` for `client_ip, load_balancer_ip`, as in the
+  [Google external Application Load Balancer](https://docs.cloud.google.com/load-balancing/docs/https#x-forwarded-for_header)
+  when there are no additional hops. Restrict ingress to that load balancer.
+
+Earlier entries are ignored. Missing or malformed trusted entries share
+one fallback limit. Do not mix direct and proxied paths with different
+suffix lengths.
 
 ## Deploy to Cloud Run
 
@@ -88,7 +108,7 @@ gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
   --image "$REGION-docker.pkg.dev/$PROJECT/containers/$SERVICE" \
   --allow-unauthenticated \
   --set-secrets FINVIZ_CLOUD_TOKEN_KEYS=finviz-cloud-token-keys:latest,FINVIZ_CLOUD_REDIS_URL=finviz-cloud-redis-url:latest \
-  --set-env-vars FINVIZ_CLOUD_BASE_URL=https://YOUR-DOMAIN
+  --set-env-vars FINVIZ_CLOUD_BASE_URL=https://YOUR-DOMAIN,FINVIZ_CLOUD_TRUSTED_PROXY_HOPS=1
 ```
 
 `--allow-unauthenticated` lets AI apps reach the server; the server's own
@@ -109,7 +129,7 @@ pip install -e . -r deploy/cloud/requirements.txt
 export FINVIZ_CLOUD_REDIS_URL=redis://127.0.0.1:6379/0
 export FINVIZ_CLOUD_BASE_URL=http://127.0.0.1:8080
 export FINVIZ_CLOUD_TOKEN_KEYS=$(python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
-cd deploy/cloud && uvicorn --factory finviz_cloud.app:create_app --port 8080
+cd deploy/cloud && uvicorn --factory finviz_cloud.app:create_app --no-proxy-headers --port 8080
 ```
 
 ## Tests

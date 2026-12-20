@@ -10,6 +10,8 @@ Environment:
   FINVIZ_CLOUD_REDIS_URL         shared Redis for spent code IDs
   FINVIZ_CLOUD_REDIRECT_URIS     optional comma-separated callback allowlist
   FINVIZ_CLOUD_CALLS_PER_MINUTE  optional per-user tool-call limit (default 30)
+  FINVIZ_CLOUD_VERIFY_PER_MINUTE optional per-IP key-verification limit (default 10)
+  FINVIZ_CLOUD_TRUSTED_PROXY_HOPS  trusted X-Forwarded-For entries (default 0)
   FINVIZ_CLOUD_ACCESS_TTL        optional access-token lifetime in seconds
   FINVIZ_CLOUD_REFRESH_TTL       optional refresh-token lifetime in seconds
 """
@@ -19,6 +21,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import html
+import ipaddress
 import logging
 import os
 import time
@@ -61,6 +64,8 @@ class CloudSettings:
     redis_url: str = field(repr=False)
     redirect_uris: tuple[str, ...] = DEFAULT_REDIRECT_URIS
     calls_per_minute: int = 30
+    verify_per_minute: int = 10
+    trusted_proxy_hops: int = 0
     access_ttl: int = 3600
     refresh_ttl: int = 30 * 24 * 3600
 
@@ -83,6 +88,8 @@ class CloudSettings:
                 else DEFAULT_REDIRECT_URIS
             ),
             calls_per_minute=int(os.getenv("FINVIZ_CLOUD_CALLS_PER_MINUTE", "30")),
+            verify_per_minute=int(os.getenv("FINVIZ_CLOUD_VERIFY_PER_MINUTE", "10")),
+            trusted_proxy_hops=int(os.getenv("FINVIZ_CLOUD_TRUSTED_PROXY_HOPS", "0")),
             access_ttl=int(os.getenv("FINVIZ_CLOUD_ACCESS_TTL", "3600")),
             refresh_ttl=int(os.getenv("FINVIZ_CLOUD_REFRESH_TTL", str(30 * 24 * 3600))),
         )
@@ -104,8 +111,15 @@ async def verify_with_finviz(finviz_key: str) -> bool:
 class PerUserRateLimiter:
     """Sliding one-minute window per user, per instance."""
 
-    def __init__(self, calls_per_minute: int, cleanup_interval: float = 60.0) -> None:
+    def __init__(
+        self,
+        calls_per_minute: int,
+        cleanup_interval: float = 60.0,
+        *,
+        message: str = "Rate limit reached for this Finviz key; try again in a minute.",
+    ) -> None:
         self.calls_per_minute = calls_per_minute
+        self.message = message
         self.cleanup_interval = cleanup_interval
         self._calls: dict[str, deque[float]] = defaultdict(deque)
         self._last_cleanup = time.monotonic()
@@ -130,14 +144,31 @@ class PerUserRateLimiter:
         window = self._calls[user]
         self._prune_window(window, now)
         if len(window) >= self.calls_per_minute:
-            raise RuntimeError(
-                "Rate limit reached for this Finviz key; try again in a minute."
-            )
+            raise RuntimeError(self.message)
         window.append(now)
 
 
 def _user_id(finviz_key: str) -> str:
     return hashlib.sha256(finviz_key.encode()).hexdigest()[:16]
+
+
+def _client_key(request: Request, trusted_hops: int) -> str:
+    """Use the peer unless ingress guarantees a fixed trusted suffix."""
+    if not trusted_hops:
+        return request.client.host if request.client else "unknown"
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
+    entries = forwarded.split(",")
+    if len(entries) < trusted_hops:
+        return "unknown"
+    try:
+        # Keep empty positions. Never shift into a caller-controlled prefix.
+        suffix = [item.strip() for item in entries[-trusted_hops:]]
+        if any("%" in item for item in suffix):
+            return "unknown"
+        addresses = [ipaddress.ip_address(item) for item in suffix]
+        return str(addresses[0])
+    except ValueError:
+        return "unknown"
 
 
 def offload_sync_tools(server: FinvizFastMCP) -> None:
@@ -208,7 +239,13 @@ def build_app(
         access_ttl=settings.access_ttl,
         refresh_ttl=settings.refresh_ttl,
     )
+    if settings.trusted_proxy_hops < 0 or settings.verify_per_minute <= 0:
+        raise ValueError("Invalid proxy hop count or verification limit")
     limiter = PerUserRateLimiter(settings.calls_per_minute)
+    verify_limiter = PerUserRateLimiter(
+        settings.verify_per_minute,
+        message="Rate limit reached for key verification; try again in a minute.",
+    )
     host = urlparse(settings.base_url).netloc
 
     # FastMCP takes auth only in its constructor; the package builds the
@@ -267,6 +304,15 @@ def build_app(
         destination = urlparse(pending["redirect_uri"]).netloc
         if request.method == "GET":
             return HTMLResponse(_connect_page(token, destination))
+
+        client_host = _client_key(request, settings.trusted_proxy_hops)
+        try:
+            verify_limiter.check(client_host)
+        except RuntimeError as exc:
+            return HTMLResponse(
+                _connect_page(token, destination, str(exc)),
+                status_code=429,
+            )
 
         finviz_key = fields["finviz_key"]
         try:
