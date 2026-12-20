@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 - Add `SECURITY.md` and `CONTRIBUTING.md`, and document GitHub private vulnerability reporting.
 - Pin GitHub Actions to release commit SHAs and add grouped Dependabot updates for Actions and Python manifests.
-- Raise the offline coverage gate to 85%; Python 3.11 and 3.12 both measure 85.89%.
+- Raise the offline coverage gate to 90%; Python 3.11 and 3.12 both measure 92.44%.
 - Add MCP tool selection guidance, three research prompts and an optional
   `finviz-mcp` skill for Claude Code and Codex. Install it with `install-skill`
   or add `--with-skill` to Claude Code setup.
