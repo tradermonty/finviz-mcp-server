@@ -19,7 +19,7 @@ COPY deploy/cloud/finviz_cloud/ ./finviz_cloud/
 RUN useradd --uid 10001 --no-create-home app
 USER app
 
-# Cloud Run sets PORT. Proxy headers let the app see the public https URL.
+# Cloud Run sets PORT. Keep the socket peer intact. The app uses its configured public URL.
 CMD exec uvicorn --factory finviz_cloud.app:create_app \
     --host 0.0.0.0 --port "${PORT:-8080}" \
-    --proxy-headers --forwarded-allow-ips="*" --no-access-log
+    --no-proxy-headers --no-access-log

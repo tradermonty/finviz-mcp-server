@@ -19,9 +19,16 @@ import pytest
 from src.finviz_client.base import FinvizClient
 from src.request_context import get_request_api_key
 from src.server import FinvizFastMCP
+from starlette.requests import Request
 from starlette.testclient import TestClient
 
-from finviz_cloud.app import CloudSettings, build_app, offload_sync_tools
+from finviz_cloud.app import (
+    CloudSettings,
+    PerUserRateLimiter,
+    _client_key,
+    build_app,
+    offload_sync_tools,
+)
 from finviz_cloud.tokens import TokenCodec
 
 REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
@@ -224,7 +231,9 @@ def test_bad_key_is_rejected_without_echo(client: TestClient) -> None:
     assert "wrong-key-xyz" not in r.text
 
 
+@pytest.mark.parametrize("suffix", ["", ", 192.0.2.10"])
 def test_connect_verification_is_rate_limited(
+    suffix: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
@@ -239,6 +248,7 @@ def test_connect_verification_is_rate_limited(
         token_keys=TokenCodec.generate_key(),
         redis_url=REDIS_URL,
         verify_per_minute=2,
+        trusted_proxy_hops=2 if suffix else 1,
     )
     app = build_app(settings, server=make_server(), verify_key=counting_verify)
     with TestClient(app, base_url=BASE, follow_redirects=False) as c:
@@ -259,13 +269,13 @@ def test_connect_verification_is_rate_limited(
         for index in range(2):
             response = c.post(
                 "/connect",
-                headers={"X-Forwarded-For": f"198.51.100.{index}, 203.0.113.5"},
+                headers={"X-Forwarded-For": f"198.51.100.{index}, 203.0.113.5{suffix}"},
                 data={"request": request_token, "finviz_key": "wrong-key-xyz"},
             )
             assert response.status_code == 400
         limited = c.post(
             "/connect",
-            headers={"X-Forwarded-For": "198.51.100.9, 203.0.113.5"},
+            headers={"X-Forwarded-For": f"198.51.100.9, 203.0.113.5{suffix}"},
             data={"request": request_token, "finviz_key": "wrong-key-xyz"},
         )
         assert limited.status_code == 429
@@ -274,7 +284,7 @@ def test_connect_verification_is_rate_limited(
         # A different caller behind the proxy is unaffected.
         other = c.post(
             "/connect",
-            headers={"X-Forwarded-For": "203.0.113.6"},
+            headers={"X-Forwarded-For": f"203.0.113.6{suffix}"},
             data={"request": request_token, "finviz_key": "wrong-key-xyz"},
         )
         assert other.status_code == 400
@@ -393,3 +403,53 @@ def test_hosted_instructions(monkeypatch: pytest.MonkeyPatch) -> None:
         assert "provided per user through OAuth" in instructions
         assert "Elite API key is missing" not in instructions
         assert KEY_A not in instructions
+
+
+def test_rate_limiter_reclaims_idle_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [0.0]
+    monkeypatch.setattr("finviz_cloud.app.time.monotonic", lambda: now[0])
+    limiter = PerUserRateLimiter(calls_per_minute=5)
+    for index in range(1000):
+        limiter.check(f"user-{index}")
+    assert len(limiter._calls) == 1000
+
+    now[0] = 120.0
+    limiter.check("new-user")
+    assert set(limiter._calls) == {"new-user"}
+
+
+def test_rate_limiter_preserves_active_window_and_boundaries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = [0.0]
+    monkeypatch.setattr("finviz_cloud.app.time.monotonic", lambda: now[0])
+    limiter = PerUserRateLimiter(calls_per_minute=2)
+    limiter.check("active")
+    now[0] = 30.0
+    limiter.check("active")
+    now[0] = 60.0
+    limiter.check("other")
+    assert set(limiter._calls) == {"active", "other"}
+    with pytest.raises(RuntimeError, match="Rate limit reached"):
+        limiter.check("active")
+
+    now[0] = 61.0
+    limiter.check("active")
+    assert len(limiter._calls["active"]) == 2
+    assert limiter._calls["other"][0] == 60.0
+
+
+def test_client_key_trust_boundary() -> None:
+    def request(chain: bytes) -> Request:
+        return Request(
+            {
+                "type": "http",
+                "client": ("192.0.2.1", 1234),
+                "headers": [(b"x-forwarded-for", chain)],
+            }
+        )
+
+    assert _client_key(request(b"203.0.113.5"), 0) == "192.0.2.1"
+    assert _client_key(request(b"203.0.113.5"), 2) == "unknown"
+    assert _client_key(request(b"203.0.113.5, , 192.0.2.10"), 2) == "unknown"
+    assert _client_key(request(b"2001:db8::0001, 192.0.2.10"), 2) == "2001:db8::1"

@@ -21,8 +21,16 @@ from ..utils.diagnostics import (
 )
 from .filter_builder import FinvizFilterBuilderMixin
 
-# 環境変数の読み込み
-load_dotenv()
+# 環境変数の読み込み。MCPB など隔離された実行環境では、古い python-dotenv でも
+# 確実に無効化できるよう、ここで明示的にフラグを確認する。
+if os.environ.get("PYTHON_DOTENV_DISABLED", "").strip().casefold() not in {
+    "1",
+    "true",
+    "t",
+    "yes",
+    "y",
+}:
+    load_dotenv()
 
 logger = logging.getLogger(__name__)
 
