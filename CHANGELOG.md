@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file.
 - Add public Finviz screener links and keyless setup and diagnostics with `--free`.
 
 - Test pipx installation and client configuration in CI and prepare manual PyPI releases.
+- Prepare local PyPI package metadata for the official MCP Registry and check ownership in both distributions.
 
 - Add GARP and institutional-flow screener tools. Missing P/FCF is omitted from valuation scoring.
 - Add Kanchi dividend, dividend growth pullback, CANSLIM and earnings trade tools.

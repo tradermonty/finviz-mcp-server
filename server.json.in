@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.tradermonty/finviz-mcp-server",
+  "title": "Finviz MCP Server by TraderMonty",
+  "description": "Screen US stocks and ETFs with Finviz. Analyze fundamentals, news, earnings and SEC filings.",
+  "repository": {
+    "url": "https://github.com/tradermonty/finviz-mcp-server",
+    "source": "github"
+  },
+  "websiteUrl": "https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-en.html",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "finviz-mcp-server",
+      "runtimeHint": "uvx",
+      "transport": {"type": "stdio"},
+      "environmentVariables": [
+        {
+          "name": "MCP_TRANSPORT",
+          "value": "stdio"
+        },
+        {
+          "name": "FINVIZ_API_KEY",
+          "description": "Finviz Elite key for data retrieval. Leave blank for public screener links and field discovery.",
+          "isSecret": true
+        },
+        {
+          "name": "EDGAR_USER_AGENT",
+          "description": "Your name and contact email for SEC EDGAR API requests. Only needed for EDGAR tools.",
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
