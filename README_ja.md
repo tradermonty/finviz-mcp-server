@@ -207,7 +207,12 @@ flake8 src/ tests/
 
 # 任意: ライブテスト
 pytest --run-e2e -m e2e
+
+# 主要プロバイダーのライブスモーク
+pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 ```
+
+GitHub Actions の **Live provider smoke** は月〜金の 22:00 UTC に実行され、手動でも起動できます。リポジトリのシークレットに `FINVIZ_API_KEY` と `EDGAR_USER_AGENT` を個別に登録してください。未設定のサービスだけをスキップします。ジョブ概要には検査ごとの結果、件数、必須項目が表示されます。大型株・ETFの検索やAAPLの確認で結果が空の場合は失敗とし、応答の生データは出力しません。
 
 詳細:
 

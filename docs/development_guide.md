@@ -39,6 +39,9 @@ pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 # Live / E2E tests (requires FINVIZ_API_KEY; some require EDGAR_USER_AGENT)
 pytest --run-e2e -m e2e
 
+# Focused live provider smoke (same set used by .github/workflows/live-smoke.yml)
+pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
+
 # Generate/update the tool reference
 python scripts/generate_tools_reference.py
 ```
@@ -58,6 +61,10 @@ type-only guards and unimplemented stubs. Provider clients stay in scope.
 Prioritize offline tests for news, sector and SEC CSV parsing, then formatter
 edge cases and screener filters. Raise `fail_under` after both Python versions
 consistently clear the next threshold. Document any change to exclusions here.
+
+### Live provider smoke
+
+Run **Live provider smoke** manually from Actions or on its Monday–Friday schedule at 22:00 UTC. Configure repository secrets `FINVIZ_API_KEY` and `EDGAR_USER_AGENT` independently. Each missing credential skips only its own checks. The job summary lists each path, result, row or tool count and required fields. Empty responses for the broad screens and AAPL reference queries fail the check. Raw provider output is suppressed.
 
 ## Code Quality
 
