@@ -207,6 +207,9 @@ flake8 src/ tests/
 
 # Optional: live tests
 pytest --run-e2e -m e2e
+
+# Focused live provider smoke
+pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 ```
 
 More details:

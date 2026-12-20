@@ -4599,3 +4599,7 @@ def custom_screener(
     except Exception as e:
         logger.error(f"Error in custom_screener: {str(e)}")
         raise
+
+
+if __name__ == "__main__":
+    cli_main()

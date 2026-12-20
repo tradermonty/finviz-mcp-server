@@ -39,6 +39,9 @@ pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 # Live / E2E tests (requires FINVIZ_API_KEY; some require EDGAR_USER_AGENT)
 pytest --run-e2e -m e2e
 
+# Focused live provider smoke (same set used by .github/workflows/live-smoke.yml)
+pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
+
 # Generate/update the tool reference
 python scripts/generate_tools_reference.py
 ```

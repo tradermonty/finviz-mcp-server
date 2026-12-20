@@ -207,6 +207,9 @@ flake8 src/ tests/
 
 # 任意: ライブテスト
 pytest --run-e2e -m e2e
+
+# 主要プロバイダーのライブスモーク
+pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 ```
 
 詳細:
