@@ -13,12 +13,12 @@ python3 --version
 pip3 install -r requirements.txt
 ```
 
-## 3. 環境設定（オプション）
+## 3. 環境設定（必須）
 
-Finviz Elite APIキーを持っている場合:
+すべてのFinvizツールにはFinviz Elite APIキーが必要です（EDGARツールのみ `EDGAR_USER_AGENT` で利用可能）:
 ```bash
 cp .env.example .env
-# .envファイルを編集してAPIキーを追加
+# .envファイルを編集して FINVIZ_API_KEY を設定
 ```
 
 ## 4. 基本テストの実行
@@ -53,7 +53,9 @@ python3 -m src.server
     "finviz": {
       "command": "python3",
       "args": ["/path/to/finviz-mcp-server/run_server.py"],
-      "env": {}
+      "env": {
+        "FINVIZ_API_KEY": "your_finviz_elite_api_key"
+      }
     }
   }
 }

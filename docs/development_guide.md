@@ -140,7 +140,7 @@ def tool_name(param1: type, param2: Optional[type] = None) -> List[TextContent]:
 ## Configuration
 
 ### Environment Variables
-- `FINVIZ_API_KEY`: Finviz Elite API key (optional, improves rate limits)
+- `FINVIZ_API_KEY`: Finviz Elite API key (required for all Finviz tools; only EDGAR tools work without it, using `EDGAR_USER_AGENT`)
 - `LOG_LEVEL`: Logging level (INFO, DEBUG, WARNING, ERROR)
 - `RATE_LIMIT_REQUESTS_PER_MINUTE`: Rate limiting (default: 100)
 - `MCP_SERVER_PORT`: Server port (default: stdio mode)
@@ -196,13 +196,13 @@ RATE_LIMIT_REQUESTS_PER_MINUTE=100
 ```
 
 **Requirements:**
-- **Finviz Elite Subscription Required**: Full functionality requires Finviz Elite
+- **Finviz Elite Subscription Required**: All Finviz tools require Finviz Elite; only EDGAR tools work without a Finviz key
 
 ## Troubleshooting
 
 ### Common Issues
 1. **Import Errors**: Ensure all dependencies are installed with `pip install -e .`
-2. **Rate Limiting**: Add FINVIZ_API_KEY to environment variables
+2. **Authentication**: Set `FINVIZ_API_KEY` to a valid Finviz Elite API key; Finviz calls return an explicit authentication error when it is missing or rejected
 3. **Connection Issues**: Check network connectivity and Finviz server status
 4. **Data Parsing Errors**: Verify Finviz response format hasn't changed
 
@@ -213,7 +213,7 @@ python3 run_server.py
 ```
 
 ### Performance Optimization
-- Use Finviz Elite API key for higher rate limits
+- Configure a valid Finviz Elite API key (required for all Finviz tools)
 - Implement caching for frequently accessed data
 - Batch multiple stock requests when possible
 
