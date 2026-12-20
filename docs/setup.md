@@ -8,6 +8,16 @@
 
 ## 2. インストール
 
+Python 3.11以上、Git、[pipx](https://pipx.pypa.io/stable/installation/) を用意してください。PyPIでの初回公開までは、GitHubから直接インストールできます。
+
+```bash
+pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"
+```
+
+インストール後は3.5に進みます。コマンドが見つからない場合は `pipx ensurepath` を実行し、ターミナルを開き直してください。
+
+### ソースから導入する場合（開発用）
+
 ```bash
 git clone https://github.com/tradermonty/finviz-mcp-server.git
 cd finviz-mcp-server
@@ -19,7 +29,7 @@ source venv/bin/activate  # macOS/Linux
 pip install -e .
 ```
 
-## 3. 環境設定（必須）
+## 3. ソースから導入して手動設定する場合
 
 ```bash
 cp .env.example .env
@@ -47,7 +57,7 @@ finviz-mcp-server uninstall --client claude-desktop
 ## 4. 動作確認
 
 ```bash
-pytest tests/test_basic.py -q
+finviz-mcp-server doctor --client claude-desktop
 ```
 
 ## 5. サーバー起動
