@@ -9,7 +9,7 @@ finviz_screening_parameters.md に記載されている全パラメータの
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from src.finviz_client.base import FinvizClient  # noqa: E402
 from src.utils.validators import validate_parameter_combination  # noqa: E402

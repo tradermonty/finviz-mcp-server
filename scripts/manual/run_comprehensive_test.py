@@ -12,7 +12,7 @@ import traceback
 from unittest.mock import patch
 
 # プロジェクトルートをパスに追加
-project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, project_root)
 
 from src.finviz_client.screener import FinvizScreener  # noqa: E402
