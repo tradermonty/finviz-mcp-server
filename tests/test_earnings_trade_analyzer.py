@@ -127,7 +127,7 @@ async def test_earnings_trade_analyzer_mcp_tool(monkeypatch):
 
 
 async def test_earnings_trade_analyzer_rejects_invalid_params():
-    with pytest.raises(ToolError, match="lookback_days must be between 1 and 5"):
+    with pytest.raises(ToolError, match="lookback_days must be between 1 and 7"):
         await server_module.server.call_tool(
-            "earnings_trade_analyzer", {"lookback_days": 6}
+            "earnings_trade_analyzer", {"lookback_days": 8}
         )

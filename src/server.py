@@ -4250,7 +4250,7 @@ def earnings_trade_analyzer(
     columns. Grades A/B/C/D use the source thresholds 85/70/55.
 
     Args:
-        lookback_days: Earnings lookback calendar days (1-5, default 2).
+        lookback_days: Earnings lookback calendar days (1-7, default 2).
         market_cap: Finviz market-cap filter (default smallover).
         min_price: Minimum stock price (default 10).
         min_avg_volume: Finviz average-volume filter (default o500).
@@ -4264,8 +4264,8 @@ def earnings_trade_analyzer(
             raise ValueError(f"Invalid min_price: {min_price}")
         if not validate_volume(min_avg_volume):
             raise ValueError(f"Invalid min_avg_volume: {min_avg_volume}")
-        if not isinstance(lookback_days, int) or lookback_days < 1 or lookback_days > 5:
-            raise ValueError("lookback_days must be between 1 and 5")
+        if not isinstance(lookback_days, int) or lookback_days < 1 or lookback_days > 7:
+            raise ValueError("lookback_days must be between 1 and 7")
         if not isinstance(min_score, (int, float)) or min_score < 0 or min_score > 100:
             raise ValueError("min_score must be between 0 and 100")
         if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
