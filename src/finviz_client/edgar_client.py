@@ -6,6 +6,7 @@ using the official EDGAR API instead of web scraping.
 """
 
 import logging
+import re
 import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -178,6 +179,23 @@ class EdgarAPIClient:
         Returns:
             Dictionary with document content and metadata
         """
+        # SEC also returns primary documents under an XSL presentation folder.
+        if not (
+            isinstance(accession_number, str)
+            and re.fullmatch(r"[0-9]+(?:-[0-9]+)*", accession_number)
+            and isinstance(primary_document, str)
+            and re.fullmatch(
+                r"(?:xsl[A-Za-z0-9_-]+/)?[A-Za-z0-9_-][A-Za-z0-9_.-]*",
+                primary_document,
+            )
+        ):
+            return {
+                "content": "",
+                "metadata": {},
+                "status": "error",
+                "error": "Invalid SEC accession number or primary document",
+            }
+
         try:
             logger.info(
                 f"Fetching document content for {ticker}: {accession_number}/{primary_document}"
