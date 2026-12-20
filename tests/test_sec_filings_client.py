@@ -94,7 +94,27 @@ def test_parse_sec_filings_csv_handles_missing_and_invalid_rows(client):
 def test_parse_date_formats(client):
     assert client._parse_date("01/02/26").month == 1
     assert client._parse_date("2026-01-02").day == 2
-    assert client._parse_date("bad-date").year >= 2024
+    assert client._parse_date("1/2/2026") == datetime(2026, 1, 2)
+    assert client._parse_date("bad-date") == datetime.min
+
+
+def test_four_digit_dates_filter_before_limit_and_summary(client):
+    now = datetime.now()
+    recent = (now - timedelta(days=2)).strftime("%m/%d/%Y")
+    latest = now.strftime("%Y-%m-%d")
+    rows = [
+        "Filing Date,Report Date,Form,Description,Filing,Document",
+        "1/1/2010,1/1/2010,10-K,Old,f,d",
+        "2/30/2026,2/1/2026,10-Q,Invalid,f,d",
+        f"{recent},{recent},8-K,Recent,f,d",
+        f"{latest},{latest},10-Q,Latest,f,d",
+    ]
+    client._make_request = Mock(return_value=_response(_csv(rows)))
+    filings = client.get_sec_filings("AAPL", days_back=30, max_results=1)
+    assert [f.filing_date for f in filings] == [recent]
+    summary = client.get_filing_summary("AAPL", days_back=30)
+    assert summary["total_filings"] == 2
+    assert summary["latest_filing_date"] == latest
 
 
 def test_get_filing_summary_and_empty(client):

@@ -226,26 +226,14 @@ class FinvizSECFilingsClient(FinvizClient):
             return []
 
     def _parse_date(self, date_str: str) -> datetime:
-        """
-        日付文字列をdatetimeオブジェクトに変換
-
-        Args:
-            date_str: 日付文字列
-
-        Returns:
-            datetime オブジェクト
-        """
-        try:
-            # MM/DD/YY形式を想定
-            return datetime.strptime(date_str, "%m/%d/%y")
-        except ValueError:
+        """日付を変換し、解釈できない値は期間フィルタの対象外とする。"""
+        for fmt in ("%m/%d/%Y", "%m/%d/%y", "%Y-%m-%d"):
             try:
-                # YYYY-MM-DD形式も試す
-                return datetime.strptime(date_str, "%Y-%m-%d")
+                return datetime.strptime(date_str, fmt)
             except ValueError:
-                # パースできない場合は現在日時を返す
-                logger.warning(f"Could not parse date: {date_str}")
-                return datetime.now()
+                continue
+        logger.warning("Skipping SEC filing with an invalid filing date")
+        return datetime.min
 
     def get_filing_summary(self, ticker: str, days_back: int = 90) -> Dict[str, Any]:
         """
