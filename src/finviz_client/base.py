@@ -154,8 +154,9 @@ class FinvizClient(FinvizFilterBuilderMixin):
         ).strip()
         if not api_key:
             raise FinvizAuthenticationError(
-                "FINVIZ_API_KEY is required for all Finviz tools. "
-                "Set a valid Finviz Elite API key in your environment."
+                "FINVIZ_API_KEY is required for Finviz data. "
+                "Set a valid Finviz Elite API key in your environment. "
+                "For a free browser link use build_finviz_screener_url."
             )
         return api_key
 

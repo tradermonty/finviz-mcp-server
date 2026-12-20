@@ -20,7 +20,7 @@
 - Ask follow-up questions and dig deeper on results in the same conversation
 - Build reproducible workflows over the Model Context Protocol (MCP)
 
-> 💰 **Cost**: A Finviz Elite subscription is required ($24.96/mo billed annually, or $39.50/mo billed monthly — pricing may change, see the [official page](https://finviz.com/elite)). The free Finviz account does **not** work.
+> Fetching Finviz data requires Elite. Public screener links, field discovery and SEC EDGAR work without a Finviz key. Set EDGAR_USER_AGENT for EDGAR.
 
 ---
 
@@ -31,10 +31,10 @@
 | Item | Requirement | How to check |
 |------|-------------|--------------|
 | Python | 3.11 or higher | `python3 --version` |
-| Finviz Elite | Subscription required | [Finviz Elite](https://finviz.com/elite.ashx) |
+| Finviz Elite | Only for Finviz data retrieval | [Finviz Elite](https://finviz.com/elite.ashx) |
 | Claude Desktop | Latest version | [Official site](https://claude.ai/download) |
 
-> ⚠️ The current `finviz-mcp-server` **requires a Finviz Elite API key**. The free tier does not work.
+[pipx / Create a free screener link](../html/finviz-mcp-server-usage-guide-en.html#setup)
 
 ---
 
@@ -566,7 +566,7 @@ pip install -e . --force-reinstall
 
 If you see `API key required` or similar:
 
-1. Confirm your Finviz Elite subscription is active (the free tier does not work)
+1. Confirm your Finviz Elite subscription is active for Finviz data requests
 2. Verify the API key is valid (re-issue from the API Access page if unsure)
 3. Confirm `FINVIZ_API_KEY` is set correctly in `claude_desktop_config.json`
 4. Fully restart Claude Desktop

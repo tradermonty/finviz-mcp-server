@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlencode
 
 from .finviz_client.base import fundamental_column_name
 from .utils.formatters import format_field_value, format_large_number
+from .utils.validators import (
+    validate_and_normalize_raw_filters,
+    validate_raw_sort_order,
+)
 
 
 def _fundamental_coverage(
@@ -916,3 +921,49 @@ def _format_earnings_trading_list(results: List, params: Dict[str, Any]) -> List
         )
 
     return output_lines
+
+
+def public_screener_url(filters: str, view: str, order: Optional[str]) -> str:
+    """Build a public link without using credentials or making a request."""
+    errors, normalized = validate_and_normalize_raw_filters(filters)
+    prefixes = {
+        "an",
+        "cap",
+        "earningsdate",
+        "etf",
+        "exch",
+        "fa",
+        "geo",
+        "idx",
+        "ind",
+        "ipodate",
+        "news",
+        "sec",
+        "sh",
+        "subtheme",
+        "ta",
+        "targetprice",
+        "theme",
+    }
+    for token in normalized.split(","):
+        prefix, _, value = token.partition("_")
+        if errors or prefix not in prefixes or not all(value.split("|")):
+            raise ValueError(
+                "Provide valid comma-separated filters such as cap_small,fa_div_o3"
+            )
+    views = {
+        "overview": "111",
+        "valuation": "121",
+        "ownership": "131",
+        "performance": "141",
+        "financial": "161",
+        "technical": "171",
+    }
+    params = {"v": views[view], "f": normalized}
+    if order is not None:
+        if validate_raw_sort_order(order) or order != order.strip():
+            raise ValueError(
+                "Invalid sort order. Use price or -marketcap, for example."
+            )
+        params["o"] = order
+    return "https://finviz.com/screener/stocks?" + urlencode(params, safe=",")

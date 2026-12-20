@@ -6,7 +6,7 @@ A Model Context Protocol (MCP) server that provides stock and ETF screening, fun
 
 ## Features
 
-- **47 MCP tools** for stock/ETF screening, fundamentals, news, sector analysis, SEC/EDGAR filings, field discovery, and custom raw Finviz screens
+- **48 MCP tools** for stock/ETF screening, fundamentals, news, sector analysis, SEC/EDGAR filings, field discovery, and custom raw Finviz screens
 - **Finviz Elite integration** for CSV export and quote data
 - **Stock and ETF product routing** with explicit `type=stocks` / `type=etf` export requests
 - **Extended fundamental fields** for stocks and ETFs, including AUM, expense ratio, NAV, flows, and technical indicators
@@ -19,10 +19,10 @@ See [docs/tools_reference.md](https://github.com/tradermonty/finviz-mcp-server/b
 ## Requirements
 
 - Python 3.11 or higher
-- **Finviz Elite subscription and API key** (required for all Finviz tools)
+- **Finviz Elite subscription and API key** (required to fetch data from Finviz)
 - `EDGAR_USER_AGENT` for the five EDGAR API tools (for example `"Your Name your.email@example.com"`)
 
-EDGAR and field discovery work without a Finviz key. The server can start without `FINVIZ_API_KEY`, but Finviz calls return an explicit authentication error.
+Public links, EDGAR and field discovery work without a Finviz key. The server can start without `FINVIZ_API_KEY`, but Finviz calls return an explicit authentication error.
 
 ## Install with pipx
 
@@ -49,7 +49,20 @@ pip install -e .
 
 </details>
 
-## One-Command Setup
+## Create a free screener link
+
+No API key is needed. Run both commands and restart Claude Desktop.
+
+```bash
+finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop
+```
+
+> Use build_finviz_screener_url to link to small caps with a dividend yield over 3%.
+
+Open the link in your browser and check the active filters. Results stay in the browser. Some filters require Elite. Existing keys are preserved.
+
+## Elite setup
 
 ```bash
 finviz-mcp-server setup --client claude-desktop
@@ -88,7 +101,7 @@ FINVIZ_API_KEY=your_finviz_elite_api_key_here
 
 Environment variables:
 
-- `FINVIZ_API_KEY`: Finviz Elite API key (required for all Finviz tools)
+- `FINVIZ_API_KEY`: Finviz Elite API key (required to fetch data from Finviz)
 - `EDGAR_USER_AGENT`: SEC-required User-Agent for the EDGAR API tools (`get_edgar_filing_content`, `get_multiple_edgar_filing_contents`, `get_edgar_company_filings`, `get_edgar_company_facts`, `get_edgar_company_concept`)
 - `MCP_TRANSPORT`: Transport mode (`stdio` default, `sse`, or `streamable-http`)
 - `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)

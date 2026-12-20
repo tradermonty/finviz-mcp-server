@@ -323,7 +323,7 @@
         </ul>
 
         <div class="highlight-box">
-            <strong>💰 コスト:</strong> Finviz Elite サブスクリプション（年払いで $24.96/月、月払いで $39.50/月。価格は変更される可能性があるため <a href="https://finviz.com/elite">公式ページ</a> で要確認）の API キーが必須です。無料アカウントでは動作しません。
+            Finvizのデータ取得にはEliteが必要です。公開検索リンクの生成、フィールド探索、SEC EDGARにはFinvizキーは不要です。EDGARにはEDGAR_USER_AGENTを設定してください。
         </div>
 
         <hr>
@@ -337,23 +337,19 @@
             </thead>
             <tbody>
                 <tr><td>Python</td><td>3.11 以上</td><td><code>python3 --version</code></td></tr>
-                <tr><td>Finviz Elite</td><td>サブスクリプション必須</td><td><a href="https://finviz.com/elite.ashx">Finviz Elite</a></td></tr>
+                <tr><td>Finviz Elite</td><td>データ取得時のみ必要</td><td><a href="https://finviz.com/elite.ashx">Finviz Elite</a></td></tr>
                 <tr><td>Claude Desktop</td><td>最新版</td><td><a href="https://claude.ai/download">公式サイト</a></td></tr>
             </tbody>
         </table>
 
-        <div class="warning-box">
-            <strong>⚠️ 注意:</strong> 現在の finviz-mcp-server は <strong>Finviz Elite API キーが必須</strong>です。無料版では動作しません。
-        </div>
-
         <h3>クイックセットアップ（推奨）</h3>
-        <p>Step 1でpipxまたはソースからのインストールを選び、Step 3でClaude Desktopに登録します。</p>
-        <p><code>finviz-mcp-server setup --dry-run</code> で変更予定を確認できます。<code>--client</code> を省略すると Claude Desktop、Claude Code、Cursor、Windsurf を自動検出します。</p>
+        <p>インストール後、無料リンクかElite連携を選びます。</p>
+        <p><code>finviz-mcp-server setup --free --dry-run</code> で変更予定を確認できます。<code>--client</code> を省略すると Claude Desktop、Claude Code、Cursor、Windsurf を自動検出します。</p>
 
         <h3>Step 1: インストール</h3>
         <p>Python 3.11以上、Git、<a href="https://pipx.pypa.io/stable/installation/">pipx</a> を用意してください。PyPIでの初回公開までは、GitHubから直接インストールできます。</p>
 <pre><code>pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"</code></pre>
-        <p>コマンドが見つからなければ <code>pipx ensurepath</code> を実行してターミナルを開き直します。pipxを使った場合は次の開発用手順を飛ばしてStep 2へ進んでください。</p>
+        <p>コマンドが見つからなければ <code>pipx ensurepath</code> を実行してターミナルを開き直します。pipxを使った場合は次の開発用手順を飛ばしてください。</p>
         <details><summary>開発用にソースからインストールする場合</summary>
 <pre><code>mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
 git clone https://github.com/tradermonty/finviz-mcp-server.git
@@ -364,6 +360,13 @@ source venv/bin/activate  # macOS / Linux
 # Windows の場合は venv\Scripts\activate
 pip install -e .</code></pre>
         </details>
+
+        <h3 id="free">無料で検索リンクを作る</h3>
+        <p>APIキーは不要です。次の2行を実行してClaude Desktopを再起動します。</p>
+<pre><code>finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop</code></pre>
+        <blockquote>小型株で配当利回り3%超の銘柄を探したい。build_finviz_screener_url でFinvizのリンクを作って。</blockquote>
+        <p>返されたリンクをブラウザで開き、適用された条件を確認してください。検索結果はAIに送信されません。一部の条件はElite限定です。既存のAPIキーは保持されます。 無料で使う場合はここまでで完了です。</p>
 
         <h3>Step 2: Finviz Elite API キー取得</h3>
         <ol>
@@ -781,12 +784,12 @@ reit_results = custom_screener(
 
         <hr>
 
-<h3>Complete tool catalog (47 tools)</h3>
+<h3>Complete tool catalog (48 tools)</h3>
         <table>
             <thead><tr><th>カテゴリ</th><th>ツール</th><th>用途</th></tr></thead>
             <tbody>
                 <tr><td>Market overview</td><td><code>get_market_overview</code>, <code>get_sector_performance</code>, <code>get_industry_performance</code>, <code>get_country_performance</code>, <code>get_capitalization_performance</code>, <code>get_sector_specific_industry_performance</code></td><td>ワークフロー別のMCPツール</td></tr>
-                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>kanchi_dividend_screener</code></td><td>ワークフロー別のMCPツール</td></tr>
+                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>build_finviz_screener_url</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>kanchi_dividend_screener</code></td><td>ワークフロー別のMCPツール</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code>, <code>earnings_afterhours_screener</code>, <code>earnings_trading_screener</code>, <code>earnings_winners_screener</code>, <code>upcoming_earnings_screener</code></td><td>ワークフロー別のMCPツール</td></tr>
                 <tr><td>Fundamentals / technical</td><td><code>get_stock_fundamentals</code>, <code>get_multiple_stocks_fundamentals</code>, <code>get_moving_average_position</code></td><td>ワークフロー別のMCPツール</td></tr>
                 <tr><td>News</td><td><code>get_stock_news</code>, <code>get_market_news</code>, <code>get_sector_news</code></td><td>ワークフロー別のMCPツール</td></tr>
@@ -834,7 +837,7 @@ pip install -e . --force-reinstall</code></pre>
         <h3>API キーエラー</h3>
         <p><code>API key required</code> などが出る場合:</p>
         <ol>
-            <li>Finviz Elite サブスクリプション状況を確認（無料アカウントでは動作しません）</li>
+            <li>Finviz Elite サブスクリプション状況を確認（データ取得時）</li>
             <li>API Access ページで生成したキーが有効か確認</li>
             <li><code>claude_desktop_config.json</code> の <code>FINVIZ_API_KEY</code> が正しく設定されているか</li>
             <li>Claude Desktop を完全再起動</li>

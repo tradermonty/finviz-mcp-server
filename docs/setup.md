@@ -3,7 +3,7 @@
 ## 1. 前提条件
 
 - Python 3.11以上
-- Finviz Elite契約とAPIキー（すべてのFinvizツールで必須）
+- Finviz Elite契約とAPIキー（Finvizからのデータ取得に必要）
 - EDGAR APIツールを使う場合は `EDGAR_USER_AGENT`（SECが要求するUser-Agent）
 
 ## 2. インストール
@@ -14,7 +14,7 @@ Python 3.11以上、Git、[pipx](https://pipx.pypa.io/stable/installation/) を�
 pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"
 ```
 
-インストール後は3.5に進みます。コマンドが見つからない場合は `pipx ensurepath` を実行し、ターミナルを開き直してください。
+Eliteを使う場合は3.5に進みます。コマンドが見つからない場合は `pipx ensurepath` を実行し、ターミナルを開き直してください。
 
 ### ソースから導入する場合（開発用）
 
@@ -28,6 +28,19 @@ source venv/bin/activate  # macOS/Linux
 
 pip install -e .
 ```
+
+## 無料で検索リンクを作る
+
+APIキーは不要です。次の2行を実行してClaude Desktopを再起動します。
+
+```bash
+finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop
+```
+
+> 小型株で配当利回り3%超の銘柄を探したい。build_finviz_screener_url でFinvizのリンクを作って。
+
+返されたリンクをブラウザで開き、適用された条件を確認してください。検索結果はAIに送信されません。一部の条件はElite限定です。既存のAPIキーは保持されます。
 
 ## 3. ソースから導入して手動設定する場合
 

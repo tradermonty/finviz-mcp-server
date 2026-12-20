@@ -19,8 +19,8 @@ Visit the documentation at: [https://tradermonty.github.io/finviz-mcp-server/](h
 
 ### Setup & Usage Guides
 
-- **[Finviz MCP Server Usage Guide (EN)](html/finviz-mcp-server-usage-guide-en.html)** - This 47-tool guide covers setup, authentication, benchmark-relative screening, earnings, ETFs, fundamentals, news, sectors, SEC/EDGAR, field discovery, Docker/SSE security, troubleshooting, and prompts.
-- **[finviz-mcp-server 活用ガイド (JA)](html/finviz-mcp-server-usage-guide-ja.html)** - 全47ツールの活用ガイド。ソースからのセットアップ、認証、ベンチマークとの比較による銘柄抽出、Docker/SSE、セキュリティ、プロンプト集を解説。
+- **[Finviz MCP Server Usage Guide (EN)](html/finviz-mcp-server-usage-guide-en.html)** - This 48-tool guide covers setup, authentication, benchmark-relative screening, earnings, ETFs, fundamentals, news, sectors, SEC/EDGAR, field discovery, Docker/SSE security, troubleshooting, and prompts.
+- **[finviz-mcp-server 活用ガイド (JA)](html/finviz-mcp-server-usage-guide-ja.html)** - 全48ツールの活用ガイド。ソースからのセットアップ、認証、ベンチマークとの比較による銘柄抽出、Docker/SSE、セキュリティ、プロンプト集を解説。
 - **[How I Automated Stock Screening with AI and Finviz](html/how-i-automated-stock-screening-with-ai-and-finviz.html)** - Background story and intro to the Finviz MCP Server.
 
 ## Development
