@@ -11,6 +11,8 @@
 - ⚪ Deferred: 別途対応 / スコープ外
 - ⛔ Blocked: 他者 PR で要対応 / Request changes
 
+現在の状態は GitHub の Issues / PR / Actions を正とする。この表はレビュー時点の記録と対応履歴であり、マージ状況は各 PR を参照すること。
+
 ## Findings
 
 | # | Source | Priority | Finding | Issue | PR | Status | Notes |
@@ -42,13 +44,13 @@
 | 25 | pr-changes-review-last-5-days-2026-12-20.md (F-04) | P2 | PR #73 の別名マップに `pe_ratio` がなく `data_fields=["pe_ratio"]` が None | [#96](https://github.com/tradermonty/finviz-mcp-server/issues/96) | [#99](https://github.com/tradermonty/finviz-mcp-server/pull/99) | 🟢 Done | `pe_ratio -> p_e` を追加し、列名の完全一致選択に変更。 |
 | 26 | pr-changes-review-last-5-days-2026-12-20.md (F-05) | P3 | PR #72 の SEC サマリーが返却辞書に生の例外文字列を残す | [#97](https://github.com/tradermonty/finviz-mcp-server/issues/97) | [#99](https://github.com/tradermonty/finviz-mcp-server/pull/99) | 🟢 Done | 返却辞書も `_safe_error` に統一。 |
 | 27 | pr-changes-review-last-5-days-2026-12-20.md (F-06) | P2 | PR #92 / #94 が非 main ブランチを base にしており CI が未実行 | (マージ順序で解消) | [#119](https://github.com/tradermonty/finviz-mcp-server/pull/119) / [#120](https://github.com/tradermonty/finviz-mcp-server/pull/120) | 🟢 Done | スタックを main へ再統合し CI を実行。 |
-| 28 | audit 2026-12-20 (F-01) | P2 | EDGAR の `accession_number` / `primary_document` を未検証で URL パスに連結（sec.gov 内の任意パスへ GET） | (PR 内対応) | [#125](https://github.com/tradermonty/finviz-mcp-server/pull/125) | 🟢 Done | 数字/ハイフンの accession と `xsl.../` 付きファイル名のみ許可。 |
-| 29 | audit 2026-12-20 (F-02) | P2 | hosted `/connect` の鍵検証に回数制限がなく、未認証で外部 Finviz 呼び出しを無制限に発生可能 | (PR 内対応) | [#129](https://github.com/tradermonty/finviz-mcp-server/pull/129) | 🟢 Done | `FINVIZ_CLOUD_VERIFY_PER_MINUTE`（既定 10/分/IP）で制限し 429 を返す。 |
-| 30 | audit 2026-12-20 (F-03) | P3 | `get_sec_filings` が `days_back` / `max_results` を未検証（`max_results <= 0` で全件返却） | [#123](https://github.com/tradermonty/finviz-mcp-server/issues/123) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 正の整数のみ許可（bool 拒否）をクライアントと MCP 双方で検証。 |
-| 31 | audit 2026-12-20 (F-04) | P3 | hosted `PerUserRateLimiter._calls` がキーごとに増加し続ける | [#124](https://github.com/tradermonty/finviz-mcp-server/issues/124) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 期限切れウィンドウを定期クリーンアップ。 |
-| 32 | audit 2026-12-20 (F-05) | P2 | GARP が NaN / inf の必須指標をフィルタ通過させる | [#128](https://github.com/tradermonty/finviz-mcp-server/issues/128) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 必須指標の有限性を検証。 |
-| 33 | audit 2026-12-20 (F-06) | P3 | `institutional_flow_tracker(direction="all")` で distribution が結果上限に押し出される | [#127](https://github.com/tradermonty/finviz-mcp-server/issues/127) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | accumulation / distribution を交互に並べて採用。 |
-| 34 | audit 2026-12-20 (F-07) | P3 | MCPB 起動時の dotenv 無効化が古い python-dotenv で効かない | [#126](https://github.com/tradermonty/finviz-mcp-server/issues/126) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | `load_dotenv()` 前にフラグを明示確認。 |
+| 28 | audit 2026-12-20 (F-01) | P2 | EDGAR の `accession_number` / `primary_document` を未検証で URL パスに連結（sec.gov 内の任意パスへ GET） | (PR 内対応) | [#125](https://github.com/tradermonty/finviz-mcp-server/pull/125) | 🟢 Done | 数字/ハイフンの accession と `xsl.../` 付きファイル名のみ許可。PR #125 は main にマージ済み（`bd919d8`）。 |
+| 29 | audit 2026-12-20 (F-02) | P2 | hosted `/connect` の鍵検証に回数制限がなく、未認証で外部 Finviz 呼び出しを無制限に発生可能 | (PR 内対応) | [#129](https://github.com/tradermonty/finviz-mcp-server/pull/129) | 🟢 Done | `FINVIZ_CLOUD_VERIFY_PER_MINUTE`（既定 10/分/IP）で制限し 429 を返す。PR #129 は main にマージ済み（`19e082c`）。 |
+| 30 | audit 2026-12-20 (F-03) | P3 | `get_sec_filings` が `days_back` / `max_results` を未検証（`max_results <= 0` で全件返却） | [#123](https://github.com/tradermonty/finviz-mcp-server/issues/123) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 正の整数のみ許可（bool 拒否）をクライアントと MCP 双方で検証。issue #123 は PR #130 で解消（マージ済み `ccd8ff5`）。 |
+| 31 | audit 2026-12-20 (F-04) | P3 | hosted `PerUserRateLimiter._calls` がキーごとに増加し続ける | [#124](https://github.com/tradermonty/finviz-mcp-server/issues/124) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 期限切れウィンドウを定期クリーンアップ。issue #124 は PR #130 で解消（マージ済み `ccd8ff5`）。 |
+| 32 | audit 2026-12-20 (F-05) | P2 | GARP が NaN / inf の必須指標をフィルタ通過させる | [#128](https://github.com/tradermonty/finviz-mcp-server/issues/128) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 必須指標の有限性を検証。issue #128 は PR #130 で解消（マージ済み `ccd8ff5`）。 |
+| 33 | audit 2026-12-20 (F-06) | P3 | `institutional_flow_tracker(direction="all")` で distribution が結果上限に押し出される | [#127](https://github.com/tradermonty/finviz-mcp-server/issues/127) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | accumulation / distribution を交互に並べて採用。issue #127 は PR #130 で解消（マージ済み `ccd8ff5`）。 |
+| 34 | audit 2026-12-20 (F-07) | P3 | MCPB 起動時の dotenv 無効化が古い python-dotenv で効かない | [#126](https://github.com/tradermonty/finviz-mcp-server/issues/126) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | `load_dotenv()` 前にフラグを明示確認。issue #126 は PR #130 で解消（マージ済み `ccd8ff5`）。 |
 | 35 | pr-changes-review-last-5-days-2026-12-20-v2.md | P2 | SEC ファイリング日付が M/D/YYYY を解釈できず古いファイリングが期間フィルタを素通り | (PR 内対応) | [#119](https://github.com/tradermonty/finviz-mcp-server/pull/119) | 🟢 Done | `%m/%d/%Y` を追加し、解釈不能日付は `datetime.min` として除外。 |
 | 36 | pr-changes-review-last-5-days-2026-12-20-v2.md | P2 | `validate_ticker` が BRK-B 等の株式クラス表記を拒否 | (PR 内対応) | [#120](https://github.com/tradermonty/finviz-mcp-server/pull/120) | 🟢 Done | `^[A-Z]{1,5}(?:-[A-Z])?$` に拡張。 |
 
@@ -77,6 +79,18 @@ PR #30 のフォローアップ完了状況:
 2. ~~Marker separation (Deferred Risk R2)~~ → **PR #45 で完了**（`pytest -m "not e2e"` を CI test gate に）
 3. **mypy strictness 調整** → 残課題（85+ phase で対応）
 
+## Deployment and Distribution Status (2026-12-20)
+
+マージ（main への反映）と、配布・デプロイは別の状態として扱う。
+
+| 対象 | マージ | 配布・デプロイ（2026-12-20 時点） |
+|---|---|---|
+| Python パッケージ | main にマージ済み | PyPI `finviz-mcp-server` 1.0.1 を公開（PyPI メタデータで確認） |
+| Claude Desktop 拡張 (MCPB) | main にマージ済み | GitHub Release `mcpb-v1.0.1` を公開（`gh release list` で確認） |
+| MCP Registry メタデータ | main にマージ済み | `publish.yml` の Registry ジョブが承認済み PyPI リリース後に公開（本表では公開状況を未確認） |
+| GitHub Pages 利用ガイド | main にマージ済み | `deploy-pages.yml` により `articles/` を公開（デプロイ状況は未確認） |
+| ホスト版サーバ (`deploy/cloud/`) | main にマージ済み | **未デプロイ**（PoC。ステージング検証チェックリストは issue #139 で管理） |
+
 ## Snapshot (2026-12-20)
 
 | 観点 | 値 |
@@ -89,7 +103,7 @@ PR #30 のフォローアップ完了状況:
 | `pytest -m "not e2e" --cov=src` | **82.82%**（ゲート 75%） |
 | `black --check` / `isort --check-only` / `flake8` / `mypy src/` | 全て **0 findings** |
 | 登録 MCP ツール | 48 |
-| CI ジョブ | lint / typecheck / test (3.11, 3.12) / package / mcpb / cloud / live-smoke / publish / release-mcpb / deploy-pages |
+| CI ジョブ | lint / typecheck / test (3.11, 3.12) / desktop (macOS, Windows) / package / mcpb / cloud / live-smoke / publish / release-mcpb / deploy-pages |
 | Hosted cloud | `deploy/cloud/` に OAuth + per-request キー実装（PoC、`mcp==1.30.0` 固定） |
 | Score | **87 / 100**（`reviews/project-completeness-review-2026-12-20.md`） |
 
@@ -137,3 +151,4 @@ PR #30 のフォローアップ完了状況:
 - 2026-05-09: Issue #42 final batch として `tests/test_financial_parameters.py` の module-level skip（実効 15 tests）を復帰。P/E・PEG・P/B・Debt/Equity・ROE/ROA・margin・ownership・short/option・target price の各 financial filter coverage を `custom_screener` + `screen_stocks_raw` forwarding の strict assertion に置換し、旧 `earnings_screener` unknown args false-pass を除去。`pytest tests/test_financial_parameters.py -q` は **15 passed / 0 skipped / 0 failed**、default pytest は **261 passed / 79 skipped / 0 failed**。#42 quarantine は **0 marker occurrences / 実効 0 tests** に到達。
 - 2026-05-09: PR #59 merge と Issue #42 close 後の final cleanup。PR #3 由来の blocked findings (#6 / #7 / #8) は、該当 PR が main に取り込まれず Open PR も 0 になったため解消扱いに更新。BOM なし (`run_server.py` / `run_release_tests.py` / `src/server.py` 先頭 bytes `23 21 2f`)、churn 文字列なし、HTTP/SSE default `127.0.0.1` を確認。Snapshot を Open PR 0 / Open Issues 0 / Findings 21 Done / Score 91 に更新。
 - 2026-12-20: 5 日間 PR レビュー（#72〜#130）とコード監査を反映。Findings #22〜#36 を追加（すべて 🟢 Done、PR #94 / #99 / #119 / #120 / #125 / #129 / #130）。Snapshot を 2026-12-20 時点へ更新し、完了度評価 87/100（`reviews/project-completeness-review-2026-12-20.md`）を記録。
+- 2026-12-20: issue #138 対応として `docs/dev/module-architecture.md` のサイズ目標・完了済み抽出・残タスクを現状（`server.py` 4,647 行 / `base.py` 1,494 行）へ更新。`REVIEW_TRACKING.md` に GitHub を現在状態の正とする注記、#125/#129 のマージ記録、#123/#124/#126/#127/#128 → #130 の対応、Deployment and Distribution Status を追加。

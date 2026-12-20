@@ -191,8 +191,11 @@ def test_setup_writes_config_backup_and_permissions(tmp_path, monkeypatch, capsy
     assert entry["command"] == "/bin/server"
     backups = list(tmp_path.glob("claude_desktop_config.json.bak-*"))
     assert len(backups) == 1
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert stat.S_IMODE(backups[0].stat().st_mode) == 0o600
+    if os.name != "nt":
+        # Windows chmod only toggles the read-only bit; POSIX modes are
+        # verified on Linux and macOS.
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert stat.S_IMODE(backups[0].stat().st_mode) == 0o600
 
 
 def test_setup_dry_run_does_not_write_or_validate(tmp_path, monkeypatch, capsys):
@@ -578,7 +581,10 @@ def test_setup_and_uninstall_preserve_config_symlink(tmp_path, monkeypatch):
     target.parent.mkdir()
     target.write_text('{"other": true}', encoding="utf-8")
     link = tmp_path / "config.json"
-    link.symlink_to(target.relative_to(tmp_path))
+    try:
+        link.symlink_to(target.relative_to(tmp_path))
+    except OSError:
+        pytest.skip("Platform does not allow symlinks")
     monkeypatch.setattr(cli, "resolve_server_command", lambda: ("/bin/server", []))
     args = ["--client", "cursor", "--config-path", str(link)]
 
@@ -599,7 +605,10 @@ def test_setup_and_uninstall_preserve_config_symlink(tmp_path, monkeypatch):
 @pytest.mark.parametrize("command", [["setup", "--skip-validation"], ["uninstall"]])
 def test_reject_dangling_config_symlink(tmp_path, monkeypatch, command):
     link = tmp_path / "config.json"
-    link.symlink_to("missing.json")
+    try:
+        link.symlink_to("missing.json")
+    except OSError:
+        pytest.skip("Platform does not allow symlinks")
     monkeypatch.setenv("FINVIZ_API_KEY", "test")
     assert cli.main([*command, "--client", "cursor", "--config-path", str(link)]) == 1
     assert link.is_symlink()

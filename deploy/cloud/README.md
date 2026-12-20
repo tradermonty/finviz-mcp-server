@@ -38,6 +38,14 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 - The app attaches auth to FastMCP internals; `mcp` is pinned in
   `requirements.txt` and the tests fail if an SDK upgrade breaks this.
 
+## Staging verification
+
+Before a production rollout, complete the owner-approved checklist in
+[STAGING_VERIFICATION.md](STAGING_VERIFICATION.md) against a staging deployment.
+It covers real Claude/ChatGPT sign-in, token refresh and reconnect, independent
+users, the trusted proxy chain, request limits, key rotation, rollback and
+Redis outage recovery, and records only redacted evidence.
+
 ## Configuration
 
 | Variable | Required | Meaning |

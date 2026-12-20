@@ -302,7 +302,21 @@ pytest --run-e2e -m e2e
 pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 ```
 
-Run **Live provider smoke** manually from Actions or on its Monday–Friday schedule at 22:00 UTC. Configure repository secrets `FINVIZ_API_KEY` and `EDGAR_USER_AGENT` independently. Each missing credential skips only its own checks. The job summary lists each path, result, row or tool count and required fields. Empty responses for the broad screens and AAPL reference queries fail the check. Raw provider output is suppressed.
+### CI and live provider checks
+
+- [CI workflow history](https://github.com/tradermonty/finviz-mcp-server/actions/workflows/ci.yml) — lint, type check, offline tests on Python 3.11/3.12 and macOS/Windows, packaging, desktop bundle and hosted-server jobs. Open the latest `Test (Python 3.11)` job and download the `coverage-xml` artifact to inspect the coverage report.
+- [Live provider smoke history](https://github.com/tradermonty/finviz-mcp-server/actions/workflows/live-smoke.yml) — runs manually or Monday–Friday at 22:00 UTC. Configure repository secrets `FINVIZ_API_KEY` and `EDGAR_USER_AGENT` independently. Open a run and read its job summary table (`Provider path | Result | Rows or tools | Required fields`). Empty responses for the broad screens and AAPL reference queries fail the check, and raw provider output is suppressed.
+
+How to read the live smoke summary:
+
+| Summary state | Meaning |
+|---|---|
+| `Passed` | The check returned the required fields for the configured provider. |
+| `Skipped (missing FINVIZ_API_KEY)` / `Skipped (missing EDGAR_USER_AGENT)` | The credential is not configured. This is not a pass; configure the repository secret to cover the path. |
+| Failure text (e.g. `Missing or invalid required fields`) | The check ran and failed. |
+| No run in the workflow history | The workflow has never run (or no run is visible); provider health is unknown. |
+
+A successful workflow exit means only that no configured check failed. Skipped or never-run checks do not show green provider health.
 
 More details:
 

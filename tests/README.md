@@ -25,6 +25,19 @@ Key files:
 - `test_runtime_config.py`, `test_provider_contracts.py`, `test_live_mcp_smoke.py`
 - `field_discovery/`
 
+### Desktop OS subset (macOS / Windows)
+
+CI also runs a portable offline subset on macOS and Windows:
+
+```bash
+pytest -q tests/test_cli_setup.py tests/test_skill_install.py \
+  tests/test_stdio_hygiene.py tests/test_free_screener.py
+```
+
+POSIX permission assertions are skipped on Windows (`chmod` only toggles the
+read-only bit), and symlink tests skip where the platform cannot create
+symlinks.
+
 ### Live / E2E suite (opt-in)
 
 ```bash

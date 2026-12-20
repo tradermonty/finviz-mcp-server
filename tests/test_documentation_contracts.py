@@ -15,6 +15,7 @@ DOCS = [
     ROOT / "docs" / "development_guide.md",
     ROOT / "docs" / "setup.md",
     ROOT / "tests" / "README.md",
+    ROOT / "deploy" / "cloud" / "README.md",
 ]
 LEGACY_STRINGS = (
     "finviz_get_",
@@ -88,3 +89,50 @@ def test_install_guides_start_with_pypi():
         assert text.split("```bash", 1)[1].strip().splitlines()[0] == (
             "pipx install finviz-mcp-server"
         ), name
+
+
+def test_readmes_link_ci_and_live_provider_workflows():
+    expectations = {
+        "README.md": (
+            "Passed",
+            "Skipped",
+            "Failure text",
+            "No run in the workflow history",
+        ),
+        "README_ja.md": (
+            "Passed",
+            "Skipped",
+            "失敗の文言",
+            "ワークフロー履歴に実行がない",
+        ),
+    }
+    for name, states in expectations.items():
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert "actions/workflows/ci.yml" in text
+        assert "actions/workflows/live-smoke.yml" in text
+        assert "coverage-xml" in text
+        for state in states:
+            assert state in text, f"{name} missing state: {state}"
+
+
+def test_hosted_staging_checklist_covers_required_scenarios():
+    checklist = (ROOT / "deploy" / "cloud" / "STAGING_VERIFICATION.md").read_text(
+        encoding="utf-8"
+    )
+    for topic in (
+        "Claude",
+        "ChatGPT",
+        "token",
+        "Refresh",
+        "reconnect",
+        "independent users",
+        "proxy",
+        "rate",
+        "Key rotation",
+        "Rollback",
+        "Redis outage",
+        "revocation",
+        "SDK version",
+        "redacted",
+    ):
+        assert topic.lower() in checklist.lower(), f"checklist missing: {topic}"
