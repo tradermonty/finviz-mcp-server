@@ -15,23 +15,23 @@ def client():
     return FinvizNewsClient(api_key="synthetic-news-key")
 
 
-def _news_frame(rows=None):
-    if rows is None:
-        rows = [
+def _news_frame(url_column="URL"):
+    return pd.DataFrame(
+        [
             {
                 "Title": "Company earnings beat estimates",
                 "Source": "Example Wire",
-                "URL": "https://example.test/earnings",
+                url_column: "https://example.test/earnings",
                 "Date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             },
             {
                 "Title": "Analyst upgrade after guidance",
                 "Source": "Example Analyst",
-                "Url": "https://example.test/upgrade",
+                url_column: "https://example.test/upgrade",
                 "Date": datetime.now().strftime("%Y-%m-%d"),
             },
         ]
-    return pd.DataFrame(rows)
+    )
 
 
 def test_parse_news_date_formats(client):
@@ -121,11 +121,15 @@ def test_parse_news_row_filters_old_items(client):
     assert client._parse_news_from_csv(bad, "AAPL", datetime.now()) is None
 
 
-def test_get_stock_news_parses_and_forwards_filter(client):
-    fetch = Mock(return_value=_news_frame())
+@pytest.mark.parametrize("url_column", ["URL", "Url", "Link"])
+def test_get_stock_news_parses_and_forwards_filter(client, url_column):
+    fetch = Mock(return_value=_news_frame(url_column))
     client._fetch_csv_from_url = fetch
     results = client.get_stock_news(["AAPL", "MSFT"], days_back=7, news_type="earnings")
-    assert len(results) == 2
+    assert [item.url for item in results] == [
+        "https://example.test/earnings",
+        "https://example.test/upgrade",
+    ]
     assert results[0].ticker == "AAPL,MSFT"
     args = fetch.call_args.args
     assert args[0] == client.NEWS_EXPORT_URL
@@ -133,10 +137,12 @@ def test_get_stock_news_parses_and_forwards_filter(client):
     assert args[1]["filter"] == "earnings"
 
 
-def test_get_stock_news_empty_invalid_and_auth_error(client, monkeypatch):
+def test_get_stock_news_empty_invalid_and_auth_error(client):
     client._fetch_csv_from_url = Mock(return_value=pd.DataFrame())
     assert client.get_stock_news("AAPL") == []
+    client._fetch_csv_from_url.reset_mock()
     assert client.get_stock_news("bad!") == []
+    client._fetch_csv_from_url.assert_not_called()
     client._fetch_csv_from_url = Mock(side_effect=FinvizAuthenticationError("auth"))
     with pytest.raises(FinvizAuthenticationError):
         client.get_stock_news("AAPL")

@@ -210,3 +210,77 @@ def test_csv_field_containing_html_is_not_a_login_page(monkeypatch):
     )
     result = client._fetch_csv_from_url(client.NEWS_EXPORT_URL)
     assert len(result) == 1
+
+
+REMAINING_MCP_TOOLS = [
+    (server.earnings_screener, ("today_after",)),
+    (server.trend_reversion_screener, ()),
+    (server.uptrend_screener, ()),
+    (server.dividend_growth_screener, ()),
+    (server.etf_screener, ()),
+    (server.earnings_premarket_screener, ()),
+    (server.earnings_afterhours_screener, ()),
+    (server.earnings_trading_screener, ()),
+    (server.get_sector_news, ("Technology",)),
+    (server.get_industry_performance, ()),
+    (server.get_country_performance, ()),
+    (server.get_sector_specific_industry_performance, ("Technology",)),
+    (server.get_capitalization_performance, ()),
+    (server.technical_analysis_screener, ()),
+    (server.get_major_sec_filings, ("AAPL",)),
+    (server.get_insider_sec_filings, ("AAPL",)),
+    (server.get_sec_filing_summary, ("AAPL",)),
+    (server.custom_screener, ("cap_large",)),
+]
+
+
+@pytest.mark.parametrize("tool,args", REMAINING_MCP_TOOLS)
+@pytest.mark.parametrize("key", [None, "rejected-test-key"])
+async def test_remaining_mcp_tools_report_actionable_auth_errors(
+    monkeypatch, tool, args, key
+):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    clients = {
+        "finviz_client": FinvizClient,
+        "finviz_screener": FinvizScreener,
+        "finviz_news": FinvizNewsClient,
+        "finviz_sector": FinvizSectorAnalysisClient,
+        "finviz_sec": FinvizSECFilingsClient,
+    }
+    for name, cls in clients.items():
+        client = cls(api_key=key)
+        client.rate_limit_delay = 0
+        client.session.get = Mock(return_value=response("<html>Login</html>"))
+        monkeypatch.setattr(server, name, client)
+    arguments = dict(inspect.signature(tool).bind(*args).arguments)
+    with pytest.raises(McpToolError) as exc:
+        await server.server.call_tool(tool.__name__, arguments)
+    text = str(exc.value)
+    assert "FINVIZ_API_KEY" in text
+    assert "No stocks found" not in text
+    assert "No data found" not in text
+    assert "rejected-test-key" not in text
+
+
+def test_auth_error_messages_distinguish_missing_rejected_and_login_page(monkeypatch):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    client = FinvizClient(api_key=None)
+    with pytest.raises(FinvizAuthenticationError) as missing:
+        client._require_api_key()
+    with pytest.raises(FinvizAuthenticationError) as rejected:
+        FinvizClient._check_export_response(response("", 403))
+    with pytest.raises(FinvizAuthenticationError) as login_page:
+        FinvizClient._check_export_response(response("<html>Login</html>"))
+    assert "required" in str(missing.value)
+    assert "rejected" in str(rejected.value)
+    assert "login page" in str(login_page.value)
+    assert "required" not in str(rejected.value)
+    assert "required" not in str(login_page.value)
+
+
+def test_whitespace_api_key_falls_back_to_environment(monkeypatch):
+    monkeypatch.setenv("FINVIZ_API_KEY", "synthetic-env-key")
+    assert FinvizClient(api_key="   ")._require_api_key() == "synthetic-env-key"
+    monkeypatch.setenv("FINVIZ_API_KEY", "   ")
+    with pytest.raises(FinvizAuthenticationError, match="required"):
+        FinvizClient(api_key=None)._require_api_key()

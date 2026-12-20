@@ -89,7 +89,7 @@ Environment variables:
 - `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)
 - `MCP_PORT`: HTTP/SSE port (default `8000`)
 - `LOG_LEVEL`: Logging level (`INFO`, `DEBUG`, `WARNING`, `ERROR`; default `INFO`)
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finviz request rate limit (default `100` requests/minute)
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Delay each request attempt by 60 divided by this value in seconds (default 100, or 0.6 seconds). Concurrent requests do not share a global quota.
 
 Finviz SEC listing tools (`get_sec_filings`, `get_major_sec_filings`, `get_insider_sec_filings`, `get_sec_filing_summary`) use the Finviz key and do not require `EDGAR_USER_AGENT`.
 
@@ -243,6 +243,8 @@ pytest --run-e2e -m e2e
 # Focused live provider smoke
 pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 ```
+
+Run **Live provider smoke** manually from Actions or on its Monday–Friday schedule at 22:00 UTC. Configure repository secrets `FINVIZ_API_KEY` and `EDGAR_USER_AGENT` independently. Each missing credential skips only its own checks. The job summary lists each path, result, row or tool count and required fields. Empty responses for the broad screens and AAPL reference queries fail the check. Raw provider output is suppressed.
 
 More details:
 

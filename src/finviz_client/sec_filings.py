@@ -83,7 +83,9 @@ class FinvizSECFilingsClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving SEC filings for {ticker}: {e}")
+            logger.error(
+                f"Error retrieving SEC filings for {ticker}: {self._safe_error(e)}"
+            )
             return []
 
     def get_recent_filings_by_form(
@@ -208,14 +210,16 @@ class FinvizSECFilingsClient(FinvizClient):
                     filings.append(filing)
 
                 except Exception as e:
-                    logger.warning(f"Failed to parse filing row {idx}: {e}")
+                    logger.warning(
+                        f"Failed to parse filing row {idx}: {self._safe_error(e)}"
+                    )
                     continue
 
             logger.info(f"Successfully parsed {len(filings)} filings for {ticker}")
             return filings
 
         except Exception as e:
-            logger.error(f"Error parsing SEC filings CSV: {e}")
+            logger.error(f"Error parsing SEC filings CSV: {self._safe_error(e)}")
             # デバッグ用にCSVテキストの最初の部分をログ出力
             csv_preview = csv_text[:500] if csv_text else "Empty CSV"
             logger.debug(f"CSV preview: {csv_preview}")
@@ -291,5 +295,7 @@ class FinvizSECFilingsClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error generating filing summary for {ticker}: {e}")
+            logger.error(
+                f"Error generating filing summary for {ticker}: {self._safe_error(e)}"
+            )
             return {"ticker": ticker, "error": str(e)}
