@@ -2,7 +2,7 @@
 # the repository root by the Dockerfile).
 # The app attaches auth to FastMCP's internals; upgrade the SDK only together
 # with a passing `pytest deploy/cloud`.
-mcp==1.30.0
-cryptography>=44
-redis>=5,<7
-uvicorn[standard]>=0.30
+mcp==2.3.0
+cryptography>=51.0.1
+redis>=8.2.1,<9
+uvicorn[standard]>=0.58.0
