@@ -14,6 +14,7 @@ def _cells(row):
 def test_generated_tool_tables_have_four_cells_and_escaped_unions(
     tmp_path, monkeypatch
 ):
+    checked_in = generator.ROOT / "docs" / "tools_reference.md"
     monkeypatch.setattr(generator, "ROOT", tmp_path)
     (tmp_path / "docs").mkdir()
     asyncio.run(generator.main())
@@ -21,6 +22,9 @@ def test_generated_tool_tables_have_four_cells_and_escaped_unions(
     asyncio.run(generator.main())
     second = (tmp_path / "docs" / "tools_reference.md").read_text(encoding="utf-8")
     assert first == second
+    assert first == checked_in.read_text(
+        encoding="utf-8"
+    ), "Run python scripts/generate_tools_reference.py and commit docs/tools_reference.md"
     assert "Total tools: 48" in first
     assert first.count("## `") == 48
 
