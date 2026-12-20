@@ -32,6 +32,7 @@ bundle `mcpb-v1.0.1` (`fd29234`). These are prepared for the next patch release
 - Pin GitHub Actions to release commit SHAs and add grouped Dependabot updates for Actions and Python manifests. (#135)
 - Raise the offline coverage gate to 90%; Python 3.11 and 3.12 both measure 92.44%. (#155)
 - Run portable CLI and stdio tests on macOS and Windows, refresh architecture and review tracking, add the hosted staging checklist and link CI/live-provider history from both READMEs. (#137, #138, #139, #140)
+- Document the MCP Python SDK 2.x compatibility assessment and keep the 1.x constraints; Dependabot ignores `mcp` major updates (see `docs/dev/mcp-sdk-2-migration.md`). (#154)
 - Add a CLI reference, mark commands that require 1.0.2 or later, and add a documented-CLI release check. (#131)
 
 ### Claude Desktop bundle (next release: MCPB v1.0.2)
