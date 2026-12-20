@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, List, Sequence, Tuple
+from datetime import date, datetime
+from typing import Iterable, List, Optional, Sequence, Tuple
 
 from .models import StockData
 
@@ -17,6 +18,7 @@ class InstitutionalFlowRow:
     composite: float
     signal: str
     flags: Tuple[str, ...]
+    ipo_age_days: Optional[int]
 
 
 def _format_filter_number(value: float) -> str:
@@ -37,6 +39,30 @@ def build_institutional_flow_filters(
             "geo_usa",
         ]
     )
+
+
+def parse_ipo_date(value: Optional[str]) -> Optional[date]:
+    """Parse Finviz IPO date text."""
+    if not value:
+        return None
+    text = value.strip().split()[0]
+    for fmt in ("%m/%d/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def calculate_ipo_age_days(
+    stock: StockData,
+    as_of: date,
+) -> Optional[int]:
+    """Return calendar days since IPO, or None when the date is unavailable."""
+    ipo_date = parse_ipo_date(stock.ipo_date)
+    if ipo_date is None:
+        return None
+    return (as_of - ipo_date).days
 
 
 def _flow_score(transaction_percent: float) -> float:
@@ -91,7 +117,10 @@ def _signal(transaction_percent: float, composite: float) -> str:
     return "NEUTRAL"
 
 
-def _flags_for(stock: StockData) -> Tuple[str, ...]:
+def _flags_for(
+    stock: StockData,
+    ipo_age_days: Optional[int] = None,
+) -> Tuple[str, ...]:
     flags: List[str] = []
     ownership = stock.institutional_ownership
     if ownership is not None and ownership >= 80:
@@ -104,6 +133,8 @@ def _flags_for(stock: StockData) -> Tuple[str, ...]:
         flags.append("INSIDER-SELLING")
     if stock.performance_3m is not None and stock.performance_3m >= 30:
         flags.append("EXTENDED")
+    if ipo_age_days is not None and ipo_age_days < 365:
+        flags.append("RECENT-IPO")
     return tuple(flags)
 
 
@@ -115,9 +146,12 @@ def rank_institutional_flows(
     min_ownership: float,
     max_ownership: float,
     max_results: int,
+    min_ipo_age_days: int = 0,
+    as_of: Optional[date] = None,
 ) -> List[InstitutionalFlowRow]:
     """Filter and rank stocks by Finviz institutional-flow snapshot."""
     rows: List[InstitutionalFlowRow] = []
+    as_of = as_of or date.today()
     for stock in candidates:
         if (
             stock.institutional_transactions is None
@@ -127,6 +161,9 @@ def rank_institutional_flows(
         transaction = stock.institutional_transactions
         ownership = stock.institutional_ownership
         if ownership < min_ownership or ownership > max_ownership:
+            continue
+        ipo_age = calculate_ipo_age_days(stock, as_of)
+        if min_ipo_age_days > 0 and (ipo_age is None or ipo_age < min_ipo_age_days):
             continue
         if direction == "accumulation" and transaction < min_change_percent:
             continue
@@ -146,7 +183,8 @@ def rank_institutional_flows(
                 insider_score=insider,
                 composite=composite,
                 signal=_signal(transaction, composite),
-                flags=_flags_for(stock),
+                flags=_flags_for(stock, ipo_age),
+                ipo_age_days=ipo_age,
             )
         )
     if direction == "distribution":
@@ -164,6 +202,7 @@ def format_institutional_flow_report(
     min_change_percent: float,
     min_ownership: float,
     max_ownership: float,
+    min_ipo_age_days: int = 0,
 ) -> List[str]:
     """Format institutional-flow screening results for MCP output."""
     lines = [
@@ -171,12 +210,13 @@ def format_institutional_flow_report(
         "=" * 120,
         f"Finviz filters: {filters}",
         f"Direction: {direction} | minimum transaction change: {min_change_percent:g}% | "
-        f"ownership range: {min_ownership:g}-{max_ownership:g}%",
+        f"ownership range: {min_ownership:g}-{max_ownership:g}% | "
+        f"minimum IPO age: {min_ipo_age_days} days",
         "Note: Finviz Institutional Transactions is a snapshot metric, not a 13F quarter-over-quarter flow.",
         f"Selected: {len(rows)}",
         "",
-        "| # | Ticker | Company | Sector | Price | Score | Signal | InstOwn | InstTrans | InsiderTrans | 3M Perf | Flags |",
-        "|---:|---|---|---|---:|---:|---|---:|---:|---:|---:|---|",
+        "| # | Ticker | Company | Sector | Price | Score | Signal | InstOwn | InstTrans | InsiderTrans | 3M Perf | IPO Date | Flags |",
+        "|---:|---|---|---|---:|---:|---|---:|---:|---:|---:|---|---|",
     ]
     for index, row in enumerate(rows, 1):
         stock = row.stock
@@ -201,11 +241,12 @@ def format_institutional_flow_report(
             if stock.performance_3m is not None
             else "N/A"
         )
+        ipo_date = stock.ipo_date or "N/A"
         flags = ", ".join(row.flags) if row.flags else "-"
         lines.append(
             f"| {index} | {stock.ticker} | {stock.company_name} | {stock.sector} | "
             f"{price} | {row.composite:.1f} | {row.signal} | {ownership} | "
-            f"{transaction} | {insider} | {perf} | {flags} |"
+            f"{transaction} | {insider} | {perf} | {ipo_date} | {flags} |"
         )
     if rows:
         tickers = ",".join(row.stock.ticker for row in rows)

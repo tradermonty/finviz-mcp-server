@@ -1,5 +1,6 @@
 """Tests for institutional-flow tracker helpers and tool."""
 
+from datetime import datetime
 from unittest.mock import Mock
 
 import pytest
@@ -13,7 +14,9 @@ from src.institutional_flow import (
     _ownership_score,
     _signal,
     build_institutional_flow_filters,
+    calculate_ipo_age_days,
     format_institutional_flow_report,
+    parse_ipo_date,
     rank_institutional_flows,
 )
 from tests.factories import make_stock_data
@@ -78,6 +81,49 @@ def test_rank_institutional_flows_accumulation_and_distribution():
     assert "INSIDER-BUYING" in _flags_for(accumulating)
 
 
+def test_ipo_age_parsing_and_recent_ipo_exclusion():
+    as_of = datetime(2026, 12, 20).date()
+    recent = make_stock_data(
+        "NEW",
+        ipo_date="04/16/2026",
+        institutional_ownership=30.0,
+        institutional_transactions=20.0,
+    )
+    old = make_stock_data(
+        "OLD",
+        ipo_date="03/01/2020",
+        institutional_ownership=45.0,
+        institutional_transactions=12.0,
+    )
+    assert parse_ipo_date("04/16/2026") == datetime(2026, 4, 16).date()
+    assert calculate_ipo_age_days(recent, as_of) == 248
+    excluded = rank_institutional_flows(
+        [recent, old],
+        direction="accumulation",
+        min_change_percent=5,
+        min_ownership=10,
+        max_ownership=90,
+        max_results=10,
+        min_ipo_age_days=365,
+        as_of=as_of,
+    )
+    assert [row.stock.ticker for row in excluded] == ["OLD"]
+    included = rank_institutional_flows(
+        [recent, old],
+        direction="accumulation",
+        min_change_percent=5,
+        min_ownership=10,
+        max_ownership=90,
+        max_results=10,
+        min_ipo_age_days=0,
+        as_of=as_of,
+    )
+    assert {row.stock.ticker for row in included} == {"NEW", "OLD"}
+    new_row = next(row for row in included if row.stock.ticker == "NEW")
+    assert new_row.ipo_age_days == 248
+    assert "RECENT-IPO" in new_row.flags
+
+
 def test_format_institutional_flow_report():
     stock = make_stock_data(
         "ACC",
@@ -112,10 +158,17 @@ async def test_institutional_flow_tracker_mcp_tool(monkeypatch):
     rows = [
         make_stock_data(
             "ACC",
+            ipo_date="03/01/2020",
             institutional_ownership=45.0,
             institutional_transactions=12.0,
             insider_transactions=2.0,
-        )
+        ),
+        make_stock_data(
+            "NEW",
+            ipo_date="04/16/2026",
+            institutional_ownership=30.0,
+            institutional_transactions=40.0,
+        ),
     ]
     screener = Mock()
     screener.screen_stocks_raw.return_value = rows
@@ -125,12 +178,24 @@ async def test_institutional_flow_tracker_mcp_tool(monkeypatch):
     )
     text = str(result)
     assert "ACC" in text
+    assert "NEW" not in text
     assert "Institutional Flow Screening" in text
     assert screener.screen_stocks_raw.call_args.kwargs["max_results"] == 500
+    with_recent = await server_module.server.call_tool(
+        "institutional_flow_tracker",
+        {"max_results": 5, "min_ipo_age_days": 0},
+    )
+    recent_text = str(with_recent)
+    assert "NEW" in recent_text
+    assert "RECENT-IPO" in recent_text
 
 
 async def test_institutional_flow_tracker_rejects_invalid_params():
     with pytest.raises(ToolError, match="direction must be"):
         await server_module.server.call_tool(
             "institutional_flow_tracker", {"direction": "sideways"}
+        )
+    with pytest.raises(ToolError, match="min_ipo_age_days must be"):
+        await server_module.server.call_tool(
+            "institutional_flow_tracker", {"min_ipo_age_days": -1}
         )

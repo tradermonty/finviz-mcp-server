@@ -4428,6 +4428,7 @@ def institutional_flow_tracker(
     min_change_percent: float = 5.0,
     min_ownership: float = 10.0,
     max_ownership: float = 90.0,
+    min_ipo_age_days: int = 365,
     max_results: int = 20,
 ) -> List[TextContent]:
     """Screen stocks by Finviz institutional-ownership flow snapshot.
@@ -4445,6 +4446,7 @@ def institutional_flow_tracker(
         min_change_percent: Minimum absolute institutional transaction percent (default 5).
         min_ownership: Minimum institutional ownership percent (default 10).
         max_ownership: Maximum institutional ownership percent (default 90).
+        min_ipo_age_days: Minimum IPO age in calendar days (default 365; use 0 to include recent IPOs).
         max_results: Maximum results (1-100, default 20).
     """
     try:
@@ -4465,6 +4467,12 @@ def institutional_flow_tracker(
                 raise ValueError(f"Invalid {name}: {value}")
         if min_ownership >= max_ownership:
             raise ValueError("min_ownership must be less than max_ownership")
+        if (
+            not isinstance(min_ipo_age_days, int)
+            or min_ipo_age_days < 0
+            or min_ipo_age_days > 3650
+        ):
+            raise ValueError("min_ipo_age_days must be between 0 and 3650")
         if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
             raise ValueError("max_results must be between 1 and 100")
 
@@ -4489,6 +4497,8 @@ def institutional_flow_tracker(
             min_ownership=float(min_ownership),
             max_ownership=float(max_ownership),
             max_results=max_results,
+            min_ipo_age_days=min_ipo_age_days,
+            as_of=datetime.now(ZoneInfo("America/New_York")).date(),
         )
         lines = format_institutional_flow_report(
             ranked,
@@ -4497,6 +4507,7 @@ def institutional_flow_tracker(
             min_change_percent=float(min_change_percent),
             min_ownership=float(min_ownership),
             max_ownership=float(max_ownership),
+            min_ipo_age_days=min_ipo_age_days,
         )
         return [TextContent(type="text", text="\n".join(lines))]
     except FinvizError:

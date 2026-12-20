@@ -666,5 +666,6 @@ Screen stocks by Finviz institutional-ownership flow snapshot.
 | `min_change_percent` | `number` | no | `5.0` |
 | `min_ownership` | `number` | no | `10.0` |
 | `max_ownership` | `number` | no | `90.0` |
+| `min_ipo_age_days` | `integer` | no | `365` |
 | `max_results` | `integer` | no | `20` |
 
