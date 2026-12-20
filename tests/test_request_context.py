@@ -11,6 +11,7 @@ from typing import Any, Optional
 
 import pytest
 
+from mcp.server.mcpserver.exceptions import ToolError
 from src.finviz_client.base import FinvizAuthenticationError, FinvizClient
 from src.request_context import (
     get_request_api_key,
@@ -158,3 +159,29 @@ def test_concurrent_calls_keep_their_own_keys() -> None:
         )
 
     assert asyncio.run(main()) == ["key-user-a", "key-user-b", "key-user-c"]
+
+
+def test_unexpected_tool_errors_are_sanitized_inside_request_context() -> None:
+    server = FinvizFastMCP("test")
+    secret = "request-secret-123"
+
+    @server.tool()
+    def leak() -> str:
+        raise ValueError(f"provider failed with {secret}")
+
+    @server.tool()
+    def explode() -> str:
+        raise RuntimeError(f"raw runtime {secret}")
+
+    async def resolver(_ctx: Any) -> Optional[str]:
+        return secret
+
+    server.api_key_resolver = resolver
+    with pytest.raises(ToolError) as leaked:
+        asyncio.run(server.call_tool("leak", {}))
+    assert secret not in str(leaked.value)
+    assert "[REDACTED]" in str(leaked.value)
+
+    with pytest.raises(ToolError, match="Tool execution failed") as unexpected:
+        asyncio.run(server.call_tool("explode", {}))
+    assert secret not in str(unexpected.value)

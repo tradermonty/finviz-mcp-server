@@ -142,6 +142,17 @@ class TestMCPServerIntegration:
         assert not missing, f"Expected tools not registered: {missing}"
 
     @pytest.mark.asyncio
+    async def test_all_tools_keep_structured_output_schema(self):
+        tools = await server.list_tools()
+        assert len(tools) == 48
+        assert all(tool.output_schema for tool in tools)
+        result = await server.call_tool(
+            "build_finviz_screener_url", {"filters": "cap_small,fa_div_o3"}
+        )
+        assert result.structured_content
+        assert "finviz.com/screener/stocks" in str(result.structured_content)
+
+    @pytest.mark.asyncio
     async def test_tool_metadata(self):
         """Test that tools have proper metadata."""
         tools = await server.list_tools()

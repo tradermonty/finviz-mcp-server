@@ -117,26 +117,33 @@ class FinvizFastMCP(MCPServer):
 
     api_key_resolver: Optional[ApiKeyResolver] = None
 
+    @staticmethod
+    def _unexpected_error_message(error: UnexpectedToolError) -> str:
+        cause = error.__cause__
+        if isinstance(cause, (ValueError, TypeError, FinvizError)):
+            return _safe_error_text(cause)
+        return "Tool execution failed"
+
     async def call_tool(
         self,
         name: str,
         arguments: dict[str, Any],
         context: Optional[Context[Any, Any]] = None,
     ) -> Any:
-        try:
-            resolver = self.api_key_resolver
-            if resolver is None:
+        resolver = self.api_key_resolver
+        if resolver is None:
+            try:
                 return await super().call_tool(name, arguments, context=context)
-            if context is None:
-                context = Context(mcp_server=self, subscriptions=self._subscriptions)
-            api_key = await resolver(context)
-            with use_request_api_key(api_key):
+            except UnexpectedToolError as exc:
+                raise ToolError(self._unexpected_error_message(exc)) from None
+        if context is None:
+            context = Context(mcp_server=self, subscriptions=self._subscriptions)
+        api_key = await resolver(context)
+        with use_request_api_key(api_key):
+            try:
                 return await super().call_tool(name, arguments, context=context)
-        except UnexpectedToolError as exc:
-            cause = exc.__cause__
-            if cause is not None and str(cause):
-                raise ToolError(str(cause)) from None
-            raise
+            except UnexpectedToolError as exc:
+                raise ToolError(self._unexpected_error_message(exc)) from None
 
 
 server = FinvizFastMCP("Finviz MCP Server", instructions=server_instructions())
@@ -216,7 +223,7 @@ def _get_edgar_client() -> Any:
     return _edgar_client
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def earnings_screener(
     earnings_date: str,
     market_cap: Optional[str] = None,
@@ -343,7 +350,7 @@ def earnings_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def volume_surge_screener() -> List[TextContent]:
     """
     出来高急増を伴う上昇銘柄のスクリーニング（固定条件）
@@ -430,7 +437,7 @@ def _etf_fundamental_lines(data: Dict[str, Any]) -> List[str]:
     return lines
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_stock_fundamentals(
     ticker: str, data_fields: Optional[List[str]] = None
 ) -> List[TextContent]:
@@ -647,7 +654,7 @@ def get_stock_fundamentals(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_multiple_stocks_fundamentals(
     tickers: List[str], data_fields: Optional[List[str]] = None
 ) -> List[TextContent]:
@@ -882,7 +889,7 @@ def get_multiple_stocks_fundamentals(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def trend_reversion_screener(
     market_cap: Optional[str] = "mid_large",
     eps_growth_qoq: Optional[float] = None,
@@ -961,7 +968,7 @@ def trend_reversion_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def uptrend_screener() -> List[TextContent]:
     """
     上昇トレンド銘柄のスクリーニング（固定条件）
@@ -1033,7 +1040,7 @@ def uptrend_screener() -> List[TextContent]:
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def dividend_growth_screener(
     market_cap: Optional[str] = "midover",
     min_dividend_yield: Optional[float] = 2.0,
@@ -1194,7 +1201,7 @@ def dividend_growth_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def etf_screener(
     strategy_type: Optional[str] = "long",
     asset_class: Optional[str] = "equity",
@@ -1254,7 +1261,7 @@ def etf_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def earnings_premarket_screener() -> List[TextContent]:
     """
     寄り付き前決算発表で上昇している銘柄のスクリーニング（固定条件）
@@ -1312,7 +1319,7 @@ def earnings_premarket_screener() -> List[TextContent]:
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def earnings_afterhours_screener() -> List[TextContent]:
     """
     引け後決算発表で時間外取引上昇銘柄のスクリーニング（固定条件）
@@ -1372,7 +1379,7 @@ def earnings_afterhours_screener() -> List[TextContent]:
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def earnings_trading_screener() -> List[TextContent]:
     """
     決算トレード対象銘柄のスクリーニング（固定条件）
@@ -1447,7 +1454,7 @@ def earnings_trading_screener() -> List[TextContent]:
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_stock_news(
     tickers: Union[str, List[str]], days_back: int = 7, news_type: Optional[str] = "all"
 ) -> List[TextContent]:
@@ -1520,7 +1527,7 @@ def get_stock_news(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_market_news(days_back: int = 3, max_items: int = 20) -> List[TextContent]:
     """
     市場全体のニュースを取得
@@ -1565,7 +1572,7 @@ def get_market_news(days_back: int = 3, max_items: int = 20) -> List[TextContent
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_sector_news(
     sector: str, days_back: int = 5, max_items: int = 15
 ) -> List[TextContent]:
@@ -1613,7 +1620,7 @@ def get_sector_news(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_sector_performance(sectors: Optional[List[str]] = None) -> List[TextContent]:
     """
     セクター別パフォーマンス分析
@@ -1658,7 +1665,7 @@ def get_sector_performance(sectors: Optional[List[str]] = None) -> List[TextCont
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_industry_performance(
     industries: Optional[List[str]] = None,
 ) -> List[TextContent]:
@@ -1706,7 +1713,7 @@ def get_industry_performance(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_country_performance(countries: Optional[List[str]] = None) -> List[TextContent]:
     """
     国別市場パフォーマンス分析
@@ -1750,7 +1757,7 @@ def get_country_performance(countries: Optional[List[str]] = None) -> List[TextC
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_sector_specific_industry_performance(sector: str) -> List[TextContent]:
     """
     特定セクター内の業界別パフォーマンス分析
@@ -1818,7 +1825,7 @@ def get_sector_specific_industry_performance(sector: str) -> List[TextContent]:
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_capitalization_performance() -> List[TextContent]:
     """
     時価総額別パフォーマンス分析
@@ -1863,7 +1870,7 @@ def get_capitalization_performance() -> List[TextContent]:
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_market_overview() -> List[TextContent]:
     """
     市場全体の概要を取得（実際のデータ）
@@ -2284,7 +2291,7 @@ def get_market_overview() -> List[TextContent]:
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_relative_volume_stocks(
     min_relative_volume: Any,
     min_price: Optional[Union[int, float, str]] = None,
@@ -2386,7 +2393,7 @@ def get_relative_volume_stocks(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def technical_analysis_screener(
     rsi_min: Optional[Union[int, float, str]] = None,
     rsi_max: Optional[Union[int, float, str]] = None,
@@ -2552,7 +2559,7 @@ def cli_main() -> None:
         server.run(transport="stdio")
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def earnings_winners_screener(
     earnings_period: Optional[str] = "this_week",
     market_cap: Optional[str] = "smallover",
@@ -2684,7 +2691,7 @@ def earnings_winners_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def upcoming_earnings_screener(
     earnings_period: Optional[str] = "next_week",
     market_cap: Optional[str] = "smallover",
@@ -2846,7 +2853,7 @@ def upcoming_earnings_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_sec_filings(
     ticker: str,
     form_types: Optional[List[str]] = None,
@@ -2935,7 +2942,7 @@ def get_sec_filings(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_major_sec_filings(ticker: str, days_back: StrictInt = 90) -> List[TextContent]:
     """
     主要なSECファイリング（10-K, 10-Q, 8-K等）を取得
@@ -3016,7 +3023,7 @@ def get_major_sec_filings(ticker: str, days_back: StrictInt = 90) -> List[TextCo
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_insider_sec_filings(
     ticker: str, days_back: StrictInt = 30
 ) -> List[TextContent]:
@@ -3098,7 +3105,7 @@ def get_insider_sec_filings(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_sec_filing_summary(ticker: str, days_back: StrictInt = 90) -> List[TextContent]:
     """
     指定期間のSECファイリング概要とサマリーを取得
@@ -3188,7 +3195,7 @@ def get_sec_filing_summary(ticker: str, days_back: StrictInt = 90) -> List[TextC
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_edgar_filing_content(
     ticker: str, accession_number: str, primary_document: str, max_length: int = 50000
 ) -> List[TextContent]:
@@ -3261,7 +3268,7 @@ def get_edgar_filing_content(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_multiple_edgar_filing_contents(
     ticker: str, filings_data: List[Dict[str, str]], max_length: int = 20000
 ) -> List[TextContent]:
@@ -3367,7 +3374,7 @@ def get_multiple_edgar_filing_contents(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_edgar_company_filings(
     ticker: str,
     form_types: Optional[List[str]] = None,
@@ -3475,7 +3482,7 @@ def get_edgar_company_filings(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_edgar_company_facts(ticker: str) -> List[TextContent]:
     """
     EDGAR API経由で企業の基本情報とファクトデータを取得
@@ -3578,7 +3585,7 @@ def get_edgar_company_facts(ticker: str) -> List[TextContent]:
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_edgar_company_concept(
     ticker: str, concept: str, taxonomy: str = "us-gaap"
 ) -> List[TextContent]:
@@ -3704,7 +3711,7 @@ logger.info("Field Discovery tools registered successfully")
 # ---------------------------------------------------------------------------
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def get_moving_average_position(ticker: str) -> List[TextContent]:
     """Return current price and its percentage distance to 20-, 50-, and 200-day SMAs.
 
@@ -3850,7 +3857,7 @@ def get_moving_average_position(ticker: str) -> List[TextContent]:
 # ---------------------------------------------------------------------------
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def build_finviz_screener_url(
     filters: str,
     view: Literal[
@@ -3877,7 +3884,7 @@ def build_finviz_screener_url(
     return [TextContent(type="text", text=url)]
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def custom_screener(
     filters: str,
     signal: Optional[str] = None,
@@ -4035,7 +4042,7 @@ def custom_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def relative_strength_screener(
     benchmark_ticker: str = "SPY",
     market_cap: str = "smallover",
@@ -4108,7 +4115,7 @@ def relative_strength_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def kanchi_dividend_screener(
     yield_floor: float = 3.5,
     max_pe: float = 20.0,
@@ -4196,7 +4203,7 @@ def kanchi_dividend_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def dividend_growth_pullback_screener(
     min_yield: float = 1.5,
     max_yield: float = 3.0,
@@ -4276,7 +4283,7 @@ def dividend_growth_pullback_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def canslim_screener(
     market_cap: str = "smallover",
     min_price: float = 10.0,
@@ -4378,7 +4385,7 @@ def canslim_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def earnings_trade_analyzer(
     lookback_days: int = 2,
     market_cap: str = "smallover",
@@ -4453,7 +4460,7 @@ def earnings_trade_analyzer(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def garp_screener(
     market_cap: str = "midover",
     min_price: float = 10.0,
@@ -4563,7 +4570,7 @@ def garp_screener(
         raise
 
 
-@server.tool()
+@server.tool(structured_output=True)
 def institutional_flow_tracker(
     direction: str = "accumulation",
     market_cap: str = "midover",

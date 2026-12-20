@@ -780,8 +780,8 @@ def validate_fields(field_names: List[str]) -> List[TextContent]:
 
 def register_field_discovery_tools(server: Any) -> None:
     """Register all field discovery tools with the MCP server"""
-    server.tool()(list_available_fields)
-    server.tool()(get_field_categories)
-    server.tool()(describe_field)
-    server.tool()(search_fields)
-    server.tool()(validate_fields)
+    server.tool(structured_output=True)(list_available_fields)
+    server.tool(structured_output=True)(get_field_categories)
+    server.tool(structured_output=True)(describe_field)
+    server.tool(structured_output=True)(search_fields)
+    server.tool(structured_output=True)(validate_fields)
