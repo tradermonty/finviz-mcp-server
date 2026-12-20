@@ -11,6 +11,10 @@ sys.path.insert(0, str(ROOT))
 from src import server as server_module  # noqa: E402
 
 
+def _escape_cell(value):
+    return str(value).replace("|", "\\|").replace("\n", " ")
+
+
 def _format_type(prop):
     if "anyOf" in prop:
         types = []
@@ -22,7 +26,7 @@ def _format_type(prop):
                 types.append(f"list[{option.get('items', {}).get('type', 'any')}]")
             else:
                 types.append(item_type or "any")
-        return " | ".join(types) or "any"
+        return " | ".join(sorted(types)) or "any"
     item_type = prop.get("type", "any")
     if item_type == "array":
         return f"list[{prop.get('items', {}).get('type', 'any')}]"
@@ -72,8 +76,8 @@ async def main():
                 else:
                     default = str(default)
                 lines.append(
-                    f"| `{name}` | `{_format_type(prop)}` | "
-                    f"{'yes' if name in required else 'no'} | `{default}` |"
+                    f"| `{_escape_cell(name)}` | `{_escape_cell(_format_type(prop))}` | "
+                    f"{'yes' if name in required else 'no'} | `{_escape_cell(default)}` |"
                 )
             lines.append("")
         else:

@@ -70,13 +70,22 @@ def test_stock_fundamentals_full_report_dict(monkeypatch):
         assert expected in text
 
 
-@pytest.mark.parametrize("market_cap", [1500000.0, 50000.0, 500.0, 0.5])
-def test_stock_fundamentals_market_cap_formats(monkeypatch, market_cap):
+@pytest.mark.parametrize(
+    "market_cap,expected",
+    [
+        (1500000.0, "$1.50T"),
+        (50000.0, "$50.00B"),
+        (500.0, "$500.00M"),
+        (0.5, "$500,000"),
+    ],
+)
+def test_stock_fundamentals_market_cap_formats(monkeypatch, market_cap, expected):
     client = Mock()
     client.get_stock_fundamentals.return_value = dict(FULL_DICT, market_cap=market_cap)
     monkeypatch.setattr(server_module, "finviz_client", client)
     text = _text(server_module.get_stock_fundamentals("AAPL"))
     assert "Market Cap" in text
+    assert expected in text
 
 
 def test_stock_fundamentals_non_numeric_values(monkeypatch):

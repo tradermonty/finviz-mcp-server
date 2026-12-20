@@ -29,13 +29,13 @@ python run_server.py
 
 ```bash
 # --dry-run skips live validation and only reports planned changes
-finviz-mcp-server setup --dry-run
+finviz-mcp-server setup --free --dry-run
 finviz-mcp-server setup --client cursor
 finviz-mcp-server doctor
 finviz-mcp-server uninstall --client claude-desktop
 ```
 
-The `finviz-mcp-server` entry point defaults to the stdio MCP server when run without arguments; subcommands handle client configuration and diagnostics.
+The `finviz-mcp-server` entry point defaults to the stdio MCP server when run without arguments; subcommands handle client configuration and diagnostics. See [the CLI reference](cli.md) for all commands, flags and environment variables. `install-skill` and `setup --with-skill` require 1.0.2 or later.
 
 ## Claude Desktop bundle
 

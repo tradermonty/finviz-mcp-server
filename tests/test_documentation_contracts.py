@@ -18,6 +18,8 @@ DOCS = [
     ROOT / "deploy" / "cloud" / "README.md",
     ROOT / "CONTRIBUTING.md",
     ROOT / "SECURITY.md",
+    ROOT / "docs" / "cli.md",
+    ROOT / "docs" / "dev" / "release-readiness-1.0.2.md",
 ]
 LEGACY_STRINGS = (
     "finviz_get_",

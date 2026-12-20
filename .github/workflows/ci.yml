@@ -35,13 +35,13 @@ jobs:
           pip install "black>=24.0.0" "flake8>=7.0.0" "isort>=5.13.0"
 
       - name: Run black (check only)
-        run: black --check --line-length=88 src/ tests/ desktop/ scripts/*mcpb.py
+        run: black --check --line-length=88 src/ tests/ desktop/ scripts/*mcpb.py scripts/check_documented_cli.py
 
       - name: Run isort (check only)
-        run: isort --check-only --profile=black --line-length=88 src/ tests/ desktop/ scripts/*mcpb.py
+        run: isort --check-only --profile=black --line-length=88 src/ tests/ desktop/ scripts/*mcpb.py scripts/check_documented_cli.py
 
       - name: Run flake8
-        run: flake8 src/ tests/ desktop/ scripts/*mcpb.py
+        run: flake8 src/ tests/ desktop/ scripts/*mcpb.py scripts/check_documented_cli.py
 
   typecheck:
     name: Type check (mypy)
@@ -98,6 +98,11 @@ jobs:
           --cov=src
           --cov-report=term-missing
           --cov-report=xml
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
+      - name: Verify documented CLI commands match --help
+        run: python scripts/check_documented_cli.py
         env:
           PYTHONPATH: ${{ github.workspace }}
 

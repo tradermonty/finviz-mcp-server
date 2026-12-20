@@ -72,7 +72,9 @@ finviz-mcp-server doctor --free --client claude-desktop
 
 ## AIエージェント向けスキルとMCPプロンプト
 
-接続時に、サーバーがツールの選び方をクライアントに伝えます。[finviz-mcp スキル](skills/finviz-mcp/SKILL.md)を追加すると、検索条件の指定例、複数のツールを使った分析手順、結果を読む際の注意点も参照できます。
+> **バージョン注意:** `install-skill`、`setup --with-skill`、接続時のツール案内、以下のMCPプロンプトは **1.0.2 以降**が必要です。PyPI 1.0.1 には `setup`、`doctor`、`serve`/`run`、`uninstall` のみ含まれます。1.0.1 では、リポジトリの [`skills/finviz-mcp`](https://github.com/tradermonty/finviz-mcp-server/tree/main/skills/finviz-mcp) フォルダを `~/.claude/skills/finviz-mcp`（Claude Code）または `~/.agents/skills/finviz-mcp`（Codex）へコピーして導入し、MCPプロンプトの代わりにツールを直接依頼してください（例: `build_finviz_screener_url`）。
+
+接続時に、サーバーがツールの選び方をクライアントに伝えます（1.0.2+）。[finviz-mcp スキル](skills/finviz-mcp/SKILL.md)を追加すると、検索条件の指定例、複数のツールを使った分析手順、結果を読む際の注意点も参照できます。
 
 **Claude Code** では、次のコマンドでローカルサーバーの登録とスキルの導入ができます。Eliteを使う場合は `--free` を外してください。
 
@@ -96,7 +98,7 @@ Claude Codeでサーバーを登録済みなら、`finviz-mcp-server install-ski
 
 同じ内容なら再実行しても変わりません。差分があると上書きせずに停止します。更新時は既存のフォルダをスキルの検索先から退避して再実行してください。スキルだけを削除するには同フォルダを移動します。`uninstall` はMCP登録だけを解除します。
 
-MCPプロンプトに対応するクライアントでは、スキルを導入しなくても、無料検索リンク作成用の `free_screener_link(criteria)`、決算後の分析用の `post_earnings_review()`、増配株の押し目分析用の `dividend_pullback_review()` を選択できます。プロンプトは分析手順を提供します。Finvizのデータ取得にはEliteが必要です。
+MCPプロンプトに対応するクライアントでは、スキルを導入しなくても、無料検索リンク作成用の `free_screener_link(criteria)`、決算後の分析用の `post_earnings_review()`、増配株の押し目分析用の `dividend_pullback_review()` を選択できます（1.0.2+）。プロンプトは分析手順を提供します。Finvizのデータ取得にはEliteが必要です。
 
 ## Elite用セットアップ
 
@@ -106,6 +108,8 @@ finviz-mcp-server doctor --client claude-desktop
 ```
 
 `setup` はFinviz Elite APIキーを入力（または `FINVIZ_API_KEY` を読み取り）して検証し、Claude Desktop / Claude Code / Cursor / Windsurf の既存設定を検出して、バックアップを作成したうえで `finviz` エントリを書き込みます。
+
+コマンド・フラグ・環境変数の一覧は [docs/cli.md](docs/cli.md) を参照してください。ホスト版サーバーの設定は別です（[deploy/cloud/README.md](deploy/cloud/README.md)）。
 
 便利なコマンド:
 
