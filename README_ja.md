@@ -22,9 +22,19 @@
 - **Finviz Elite契約とAPIキー**（すべてのFinvizツールで必須）
 - EDGAR APIツール5個には `EDGAR_USER_AGENT` が必要（例: `"Your Name your.email@example.com"`）
 
-Finvizキーなしで動作するのはEDGAR APIツールのみです。キー未設定でもサーバーは起動できますが、Finviz呼び出しは明確な認証エラーを返します。
+EDGAR APIとフィールド探索はFinvizキーなしで使えます。キー未設定でもサーバーは起動できますが、Finviz呼び出しは明確な認証エラーを返します。
 
-## インストール
+## pipxでインストール
+
+Python 3.11以上、Git、[pipx](https://pipx.pypa.io/stable/installation/) を用意してください。PyPIでの初回公開までは、GitHubから直接インストールできます。
+
+```bash
+pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"
+```
+
+コマンドが見つからない場合は `pipx ensurepath` を実行してターミナルを開き直してください。更新には `pipx upgrade finviz-mcp-server` を使います。
+
+<details><summary>開発用にソースからインストールする場合</summary>
 
 ```bash
 git clone https://github.com/tradermonty/finviz-mcp-server.git
@@ -37,18 +47,13 @@ source venv/bin/activate  # macOS/Linux
 pip install -e .
 ```
 
+</details>
+
 ## ワンコマンドセットアップ
 
-MCPクライアントの設定ファイルを自動検出して書き込むCLIを用意しています。
-
 ```bash
-# 公開パッケージ / pipx の場合
-pipx install finviz-mcp-server
-finviz-mcp-server setup
-
-# ソースチェックアウトの場合
-pip install -e .
-finviz-mcp-server setup
+finviz-mcp-server setup --client claude-desktop
+finviz-mcp-server doctor --client claude-desktop
 ```
 
 `setup` はFinviz Elite APIキーを入力（または `FINVIZ_API_KEY` を読み取り）して検証し、Claude Desktop / Claude Code / Cursor / Windsurf の既存設定を検出して、バックアップを作成したうえで `finviz` エントリを書き込みます。
@@ -69,7 +74,7 @@ finviz-mcp-server uninstall --client claude-desktop
 - `doctor` は環境変数を優先します。`doctor --client cursor` のように対象を指定すると、環境変数にキーがあっても対象の設定を直接検査します。`--config-path` はクライアントを1つ指定して使用してください。
 - `setup` と `uninstall` はシンボリックリンクを維持して参照先を更新します。リンク切れの場合は書き込みません。参照先と同じディレクトリに日時付きのバックアップを5世代保持します。バックアップには以前のAPIキーが残る場合があります。
 
-## 設定
+## ソースから導入する場合の手動設定
 
 `.env.example` を `.env` にコピーし、Finviz Elite APIキーを設定します。
 

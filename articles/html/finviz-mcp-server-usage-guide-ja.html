@@ -347,10 +347,14 @@
         </div>
 
         <h3>クイックセットアップ（推奨）</h3>
-        <p>ソースからインストールし、Finviz Elite の API キーを取得します。Step 3 で Claude Desktop への登録方法を選びます。コマンドでの自動登録と手動設定に対応しています。</p>
+        <p>Step 1でpipxまたはソースからのインストールを選び、Step 3でClaude Desktopに登録します。</p>
         <p><code>finviz-mcp-server setup --dry-run</code> で変更予定を確認できます。<code>--client</code> を省略すると Claude Desktop、Claude Code、Cursor、Windsurf を自動検出します。</p>
 
-        <h3>Step 1: プロジェクト環境構築</h3>
+        <h3>Step 1: インストール</h3>
+        <p>Python 3.11以上、Git、<a href="https://pipx.pypa.io/stable/installation/">pipx</a> を用意してください。PyPIでの初回公開までは、GitHubから直接インストールできます。</p>
+<pre><code>pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"</code></pre>
+        <p>コマンドが見つからなければ <code>pipx ensurepath</code> を実行してターミナルを開き直します。pipxを使った場合は次の開発用手順を飛ばしてStep 2へ進んでください。</p>
+        <details><summary>開発用にソースからインストールする場合</summary>
 <pre><code>mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
 git clone https://github.com/tradermonty/finviz-mcp-server.git
 cd finviz-mcp-server
@@ -359,6 +363,7 @@ python3.11 -m venv venv
 source venv/bin/activate  # macOS / Linux
 # Windows の場合は venv\Scripts\activate
 pip install -e .</code></pre>
+        </details>
 
         <h3>Step 2: Finviz Elite API キー取得</h3>
         <ol>
@@ -370,12 +375,12 @@ pip install -e .</code></pre>
 
         <h3>Step 3: Claude Desktop の MCP 設定</h3>
 
-        <p>仮想環境を有効にしたまま次のコマンドを実行し、入力を求められたら API キーを入力します。最初のコマンドはキーを検証し、既存の設定ファイルがあればバックアップしてから Finviz の設定を更新します。次のコマンドで保存した設定と接続を確認します。</p>
+        <p>次のコマンドを実行し、入力を求められたら API キーを入力します。最初のコマンドはキーを検証し、既存の設定ファイルがあればバックアップしてから Finviz の設定を更新します。次のコマンドで保存した設定と接続を確認します。</p>
 <pre><code>finviz-mcp-server setup --client claude-desktop
 finviz-mcp-server doctor --client claude-desktop</code></pre>
         <p>確認が成功したら、手動設定を飛ばして Claude Desktop を再起動します。</p>
 
-        <h4>手動設定（任意）</h4>
+        <h4>手動設定（ソースから導入した場合の例）</h4>
         <ul>
             <li><strong>macOS</strong>: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code></li>
             <li><strong>Windows</strong>: <code>%APPDATA%\Claude\claude_desktop_config.json</code></li>

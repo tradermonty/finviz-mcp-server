@@ -347,10 +347,14 @@
         </div>
 
         <h3>Quick setup (recommended)</h3>
-        <p>Install from source and get your Finviz Elite API key. In Step 3, use the setup command to configure Claude Desktop or follow the manual instructions.</p>
+        <p>Choose pipx or a source checkout in Step 1, then register Claude Desktop in Step 3.</p>
         <p>Run <code>finviz-mcp-server setup --dry-run</code> to preview changes. Without <code>--client</code>, setup detects Claude Desktop, Claude Code, Cursor and Windsurf.</p>
 
-        <h3>Step 1: Set up the project environment</h3>
+        <h3>Step 1: Installation</h3>
+        <p>Use Python 3.11+, Git and <a href="https://pipx.pypa.io/stable/installation/">pipx</a>. Until the first PyPI release, install directly from GitHub.</p>
+<pre><code>pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"</code></pre>
+        <p>If the command is missing, run <code>pipx ensurepath</code> and reopen your terminal. After pipx installation skip the developer instructions and continue to Step 2.</p>
+        <details><summary>Alternative for developers using a checkout</summary>
 <pre><code>mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
 git clone https://github.com/tradermonty/finviz-mcp-server.git
 cd finviz-mcp-server
@@ -359,6 +363,7 @@ python3.11 -m venv venv
 source venv/bin/activate  # macOS / Linux
 # Windows: venv\Scripts\activate
 pip install -e .</code></pre>
+        </details>
 
         <h3>Step 2: Get a Finviz Elite API key</h3>
         <ol>
@@ -370,12 +375,12 @@ pip install -e .</code></pre>
 
         <h3>Step 3: Configure Claude Desktop's MCP</h3>
 
-        <p>With the virtual environment active, run these commands. Enter your key when prompted. The first command validates the key, backs up any existing configuration and updates the Finviz entry. The second checks the saved configuration and connectivity.</p>
+        <p>Run these commands. Enter your key when prompted. The first command validates the key, backs up any existing configuration and updates the Finviz entry. The second checks the saved configuration and connectivity.</p>
 <pre><code>finviz-mcp-server setup --client claude-desktop
 finviz-mcp-server doctor --client claude-desktop</code></pre>
         <p>After a successful check, skip the manual configuration and restart Claude Desktop.</p>
 
-        <h4>Manual configuration (optional)</h4>
+        <h4>Manual configuration (source checkout example)</h4>
         <ul>
             <li><strong>macOS</strong>: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code></li>
             <li><strong>Windows</strong>: <code>%APPDATA%\Claude\claude_desktop_config.json</code></li>

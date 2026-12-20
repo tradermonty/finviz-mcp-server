@@ -1,6 +1,6 @@
 # Finviz MCP Server
 
-**English** | [日本語](README_ja.md)
+**English** | [日本語](https://github.com/tradermonty/finviz-mcp-server/blob/main/README_ja.md)
 
 A Model Context Protocol (MCP) server that provides stock and ETF screening, fundamental analysis, news, sector analysis, SEC filings, and EDGAR data for AI assistants.
 
@@ -14,7 +14,7 @@ A Model Context Protocol (MCP) server that provides stock and ETF screening, fun
 - **Flexible custom screens** using raw Finviz filter codes
 - **Safe diagnostics** that keep credentials out of MCP responses and logs
 
-See [docs/tools_reference.md](docs/tools_reference.md) for the complete generated tool reference.
+See [docs/tools_reference.md](https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/tools_reference.md) for the complete generated tool reference.
 
 ## Requirements
 
@@ -22,9 +22,19 @@ See [docs/tools_reference.md](docs/tools_reference.md) for the complete generate
 - **Finviz Elite subscription and API key** (required for all Finviz tools)
 - `EDGAR_USER_AGENT` for the five EDGAR API tools (for example `"Your Name your.email@example.com"`)
 
-Only the EDGAR API tools work without a Finviz key. The server can start without `FINVIZ_API_KEY`, but Finviz calls return an explicit authentication error.
+EDGAR and field discovery work without a Finviz key. The server can start without `FINVIZ_API_KEY`, but Finviz calls return an explicit authentication error.
 
-## Installation
+## Install with pipx
+
+Use Python 3.11+, Git and [pipx](https://pipx.pypa.io/stable/installation/). Until the first PyPI release, install directly from GitHub.
+
+```bash
+pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"
+```
+
+If the command is missing, run `pipx ensurepath` and reopen your terminal. Use `pipx upgrade finviz-mcp-server` to update.
+
+<details><summary>Alternative for developers working from source</summary>
 
 ```bash
 git clone https://github.com/tradermonty/finviz-mcp-server.git
@@ -37,18 +47,13 @@ source venv/bin/activate  # macOS/Linux
 pip install -e .
 ```
 
+</details>
+
 ## One-Command Setup
 
-For a faster setup, let the CLI detect your MCP client and write the configuration for you:
-
 ```bash
-# From a published/pipx install
-pipx install finviz-mcp-server
-finviz-mcp-server setup
-
-# Or from a source checkout
-pip install -e .
-finviz-mcp-server setup
+finviz-mcp-server setup --client claude-desktop
+finviz-mcp-server doctor --client claude-desktop
 ```
 
 `setup` prompts for your Finviz Elite API key (or reads `FINVIZ_API_KEY`), validates it, detects existing Claude Desktop / Claude Code / Cursor / Windsurf configurations, backs up existing files, and writes the `finviz` server entry.
@@ -69,7 +74,7 @@ The generated configuration stores `FINVIZ_API_KEY` in the client config file wi
 - `doctor` checks the environment first. Use `doctor --client cursor` to check Cursor's configuration directly, even if a key is set in your shell. Pair `--config-path` with a single client.
 - `setup` and `uninstall` follow existing config symlinks and reject broken links. They keep the five most recent timestamped backups next to the target file. Backups may contain previous API keys.
 
-## Configuration
+## Manual configuration for source installs
 
 Copy `.env.example` to `.env` and set your Finviz Elite API key:
 
@@ -250,12 +255,12 @@ Run **Live provider smoke** manually from Actions or on its Monday–Friday sche
 
 More details:
 
-- [Developer Guide](docs/development_guide.md)
-- [Setup Guide](docs/setup.md)
-- [Tools Reference](docs/tools_reference.md)
-- [Finviz Export Migration Notes](docs/dev/finviz-export-migration.md)
+- [Developer Guide](https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/development_guide.md)
+- [Setup Guide](https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/setup.md)
+- [Tools Reference](https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/tools_reference.md)
+- [Finviz Export Migration Notes](https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/dev/finviz-export-migration.md)
 - [GitHub Pages Usage Guide](https://tradermonty.github.io/finviz-mcp-server/)
-- [Changelog](CHANGELOG.md)
+- [Changelog](https://github.com/tradermonty/finviz-mcp-server/blob/main/CHANGELOG.md)
 
 ## Error Handling and Security
 
@@ -266,7 +271,7 @@ More details:
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+MIT License. See [LICENSE](https://github.com/tradermonty/finviz-mcp-server/blob/main/LICENSE).
 
 ## Disclaimer
 
