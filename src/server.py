@@ -27,7 +27,12 @@ from .utils.validators import (
 )
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
+def _resolve_log_level(level_name: Optional[str]) -> int:
+    level = getattr(logging, str(level_name or "INFO").strip().upper(), None)
+    return level if isinstance(level, int) else logging.INFO
+
+
+logging.basicConfig(level=_resolve_log_level(os.getenv("LOG_LEVEL", "INFO")))
 logger = logging.getLogger(__name__)
 
 server = FastMCP("Finviz MCP Server")

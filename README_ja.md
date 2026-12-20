@@ -534,9 +534,11 @@ finviz-mcp-server
 サーバーは環境変数で設定できます：
 
 - `FINVIZ_API_KEY`: Finviz Elite APIキー（すべてのFinvizツールに必須）
-- `MCP_SERVER_PORT`: サーバーポート（デフォルト: 8080）
-- `LOG_LEVEL`: ログレベル（デフォルト: INFO）
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: レート制限（デフォルト: 100）
+- `MCP_TRANSPORT`: トランスポート（デフォルト: `stdio`、`sse`、`streamable-http`）
+- `MCP_HOST`: HTTP/SSEバインドホスト（デフォルト: `127.0.0.1`）
+- `MCP_PORT`: HTTP/SSEポート（デフォルト: `8000`）
+- `LOG_LEVEL`: ログレベル（デフォルト: `INFO`）
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finvizリクエストレート上限（デフォルト: 100リクエスト/分）
 
 > **注意**: スクリーナー、ファンダメンタル、ニュース、セクター分析、Finviz SEC一覧を含むすべてのFinvizツールに、有効なFinviz Elite契約と `FINVIZ_API_KEY` が必要です。Finvizキーなしで利用できるのはEDGAR APIツールのみで、`EDGAR_USER_AGENT` が必要です。サーバーはキー未設定でも起動できますが、Finvizの呼び出しは明確な認証エラーを返します。
 

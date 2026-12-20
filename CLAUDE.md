@@ -143,8 +143,10 @@ def tool_name(param1: type, param2: Optional[type] = None) -> List[TextContent]:
 ### Environment Variables
 - `FINVIZ_API_KEY`: Finviz Elite API key (optional, improves rate limits)
 - `LOG_LEVEL`: Logging level (INFO, DEBUG, WARNING, ERROR)
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Rate limiting (default: 100)
-- `MCP_SERVER_PORT`: Server port (default: stdio mode)
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finviz request rate limit (default: 100)
+- `MCP_TRANSPORT`: Transport mode (`stdio` default, `sse`, `streamable-http`)
+- `MCP_HOST`: HTTP/SSE bind host (default: 127.0.0.1)
+- `MCP_PORT`: HTTP/SSE port (default: 8000)
 
 ### MCP Integration
 

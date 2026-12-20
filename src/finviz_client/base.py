@@ -38,6 +38,7 @@ class FinvizAuthenticationError(FinvizError):
 class FinvizClient:
     """Finviz APIクライアントの基本クラス"""
 
+    DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE = 100
     BASE_URL = "https://elite.finviz.com"
     EXPORT_URL = f"{BASE_URL}/export/screener"
     GROUPS_EXPORT_URL = f"{BASE_URL}/grp_export.ashx"
@@ -53,13 +54,32 @@ class FinvizClient:
         """
         self.api_key = api_key or os.getenv("FINVIZ_API_KEY")
         self.session = requests.Session()
-        self.rate_limit_delay = 1.0  # 1秒のデフォルト遅延
+        self.rate_limit_delay = self._rate_limit_delay_from_env()
 
         # ヘッダーの設定
         self.headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
         }
         self.session.headers.update(self.headers)
+
+    @classmethod
+    def _rate_limit_delay_from_env(cls) -> float:
+        raw = (os.getenv("RATE_LIMIT_REQUESTS_PER_MINUTE") or "").strip()
+        if not raw:
+            return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
+        try:
+            requests_per_minute = float(raw)
+        except ValueError:
+            logger.warning(
+                "Invalid RATE_LIMIT_REQUESTS_PER_MINUTE=%r; using default", raw
+            )
+            return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
+        if requests_per_minute <= 0:
+            logger.warning(
+                "RATE_LIMIT_REQUESTS_PER_MINUTE must be positive; using default"
+            )
+            return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
+        return 60.0 / requests_per_minute
 
     def _require_api_key(self) -> str:
         # Check at request time so EDGAR and server startup remain independent.

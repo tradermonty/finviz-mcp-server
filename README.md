@@ -92,9 +92,11 @@ finviz-mcp-server
 The server can be configured using environment variables:
 
 - `FINVIZ_API_KEY`: Your Finviz Elite API key (required for all Finviz tools)
-- `MCP_SERVER_PORT`: Server port (default: 8080)
-- `LOG_LEVEL`: Logging level (default: INFO)
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Rate limiting (default: 100)
+- `MCP_TRANSPORT`: Transport mode (`stdio` default, `sse`, or `streamable-http`)
+- `MCP_HOST`: HTTP/SSE bind host (default: `127.0.0.1`)
+- `MCP_PORT`: HTTP/SSE port (default: `8000`)
+- `LOG_LEVEL`: Logging level (default: `INFO`)
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finviz request rate limit (default: `100` requests/minute)
 - `EDGAR_USER_AGENT`: Required only for the EDGAR API tools (`get_edgar_filing_content`,
   `get_multiple_edgar_filing_contents`, `get_edgar_company_filings`,
   `get_edgar_company_facts`, `get_edgar_company_concept`). SEC requires a non-empty
