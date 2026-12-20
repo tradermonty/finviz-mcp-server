@@ -64,6 +64,34 @@ finviz-mcp-server doctor --free --client claude-desktop
 
 返されたリンクをブラウザで開き、適用された条件を確認してください。検索結果はAIに送信されません。一部の条件はElite限定です。既存のAPIキーは保持されます。
 
+## AIエージェント向けスキルとMCPプロンプト
+
+接続時に、サーバーがツールの選び方をクライアントに伝えます。[finviz-mcp スキル](skills/finviz-mcp/SKILL.md)を追加すると、検索条件の指定例、複数のツールを使った分析手順、結果を読む際の注意点も参照できます。
+
+**Claude Code** では、次のコマンドでローカルサーバーの登録とスキルの導入ができます。Eliteを使う場合は `--free` を外してください。
+
+```bash
+finviz-mcp-server setup --client claude-code --with-skill --free
+```
+
+**Codex CLI** では、サーバーが未登録の場合のみ1行目を実行し、2行目でスキルを導入します。
+
+```bash
+codex mcp add finviz -- finviz-mcp-server
+finviz-mcp-server install-skill --client codex
+```
+
+Claude Codeでサーバーを登録済みなら、`finviz-mcp-server install-skill --client claude-code` だけで導入できます。`install-skill` はMCP設定を変更せず、APIキーの入力も不要です。`--dry-run` を付けると書き込む前に導入先を確認できます。
+
+| クライアント | ユーザー別の導入先 | 新しいセッションで試す例 |
+| --- | --- | --- |
+| Claude Code | `~/.claude/skills/finviz-mcp` | `/finviz-mcp 配当利回り3%超の小型株を探すリンクを作って` |
+| Codex | `~/.agents/skills/finviz-mcp` | `$finviz-mcp 配当利回り3%超の小型株を探すリンクを作って` |
+
+同じ内容なら再実行しても変わりません。差分があると上書きせずに停止します。更新時は既存のフォルダをスキルの検索先から退避して再実行してください。スキルだけを削除するには同フォルダを移動します。`uninstall` はMCP登録だけを解除します。
+
+MCPプロンプトに対応するクライアントでは、スキルを導入しなくても、無料検索リンク作成用の `free_screener_link(criteria)`、決算後の分析用の `post_earnings_review()`、増配株の押し目分析用の `dividend_pullback_review()` を選択できます。プロンプトは分析手順を提供します。Finvizのデータ取得にはEliteが必要です。
+
 ## Elite用セットアップ
 
 ```bash

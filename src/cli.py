@@ -1,4 +1,4 @@
-"""One-command setup, diagnostics, and uninstall CLI for Finviz MCP Server."""
+"""Configure clients, install the skill, or run Finviz MCP Server."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typing import Any, Dict, List, NoReturn, Optional, Sequence, Tuple
 
 from dotenv import load_dotenv
 
-from .finviz_client.base import FinvizClient
+from .skill_installer import SKILL_CLIENTS, install_skill
 from .utils.diagnostics import sanitize_diagnostics
 
 CLIENT_NAMES = ("claude-desktop", "claude-code", "cursor", "windsurf")
@@ -217,6 +217,10 @@ def remove_mcp_server_config(
 
 def validate_finviz_key(api_key: str) -> Tuple[bool, str]:
     """Validate a Finviz Elite key with a live fundamentals request."""
+    # The provider module loads .env at import. Keep install-skill offline
+    # and independent of provider settings.
+    from .finviz_client.base import FinvizClient
+
     try:
         client = FinvizClient(api_key=api_key)
         client.rate_limit_delay = 0
@@ -287,6 +291,9 @@ def _resolve_setup_api_key(args: argparse.Namespace) -> Optional[str]:
 
 def run_setup(args: argparse.Namespace) -> int:
     """Implement the `setup` subcommand."""
+    if args.with_skill and args.client.strip().lower() != "claude-code":
+        print("Error: --with-skill requires --client claude-code", file=sys.stderr)
+        return 1
     load_dotenv()
     try:
         targets = _target_config_paths(args.client, args.config_path)
@@ -321,9 +328,17 @@ def run_setup(args: argparse.Namespace) -> int:
     exit_code = 0
     for client_name, path in targets:
         try:
-            _, backup, entry = merge_mcp_server_config(
-                path, api_key, dry_run=args.dry_run
+            # Validate the config first. A conflicting skill must not cause a
+            # config rewrite, API key change, or backup rotation.
+            data, backup, entry = merge_mcp_server_config(
+                path, api_key, dry_run=args.dry_run or args.with_skill
             )
+            if args.with_skill:
+                print(
+                    install_skill(client_name, dry_run=args.dry_run, config_path=path)
+                )
+                if not args.dry_run:
+                    backup = _write_json_config(_config_target(path), data)
             if args.dry_run:
                 print(f"[DRY-RUN] Would update {client_name} config: {path}")
                 continue
@@ -338,7 +353,7 @@ def run_setup(args: argparse.Namespace) -> int:
         except (OSError, ValueError) as exc:
             print(f"[FAIL] {client_name} ({path}): {exc}", file=sys.stderr)
             exit_code = 1
-    if not args.dry_run:
+    if not args.dry_run and not exit_code:
         print("Restart your MCP client to load the updated configuration.")
     return exit_code
 
@@ -514,6 +529,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="show changes without writing files"
     )
 
+    setup_parser.add_argument(
+        "--with-skill",
+        action="store_true",
+        help="also install the user skill (requires --client claude-code)",
+    )
+
+    skill_parser = subparsers.add_parser(
+        "install-skill",
+        help="install the finviz-mcp skill without changing MCP settings",
+    )
+    skill_parser.add_argument("--client", choices=tuple(SKILL_CLIENTS), required=True)
+    skill_parser.add_argument(
+        "--dry-run", action="store_true", help="check destination without writing files"
+    )
+
     doctor_parser = subparsers.add_parser(
         "doctor", help="check Python, credentials, and Finviz connectivity"
     )
@@ -553,7 +583,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    """Entry point: default to MCP server, dispatch setup/doctor/uninstall."""
+    """Run the MCP server by default or dispatch a CLI subcommand."""
     args_list = list(sys.argv[1:] if argv is None else argv)
     if not args_list:
         from .server import cli_main
@@ -569,6 +599,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
     if parsed.command == "setup":
         return run_setup(parsed)
+    if parsed.command == "install-skill":
+        try:
+            print(install_skill(parsed.client, dry_run=parsed.dry_run))
+        except (OSError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        return 0
     if parsed.command == "doctor":
         return run_doctor(parsed)
     if parsed.command == "uninstall":

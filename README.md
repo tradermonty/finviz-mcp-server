@@ -64,6 +64,34 @@ finviz-mcp-server doctor --free --client claude-desktop
 
 Open the link in your browser and check the active filters. Results stay in the browser. Some filters require Elite. Existing keys are preserved.
 
+## Agent skill and MCP prompts
+
+The server sends tool selection guidance at connection time. The optional [finviz-mcp skill](https://github.com/tradermonty/finviz-mcp-server/blob/main/skills/finviz-mcp/SKILL.md) adds filter examples, multi-step workflows and guidance on interpreting results.
+
+**Claude Code** — register the local server and install the skill in one step. Omit `--free` for Elite setup.
+
+```bash
+finviz-mcp-server setup --client claude-code --with-skill --free
+```
+
+**Codex CLI** — register the local server if needed, then install the skill.
+
+```bash
+codex mcp add finviz -- finviz-mcp-server
+finviz-mcp-server install-skill --client codex
+```
+
+Already connected? Use `finviz-mcp-server install-skill --client claude-code` or the Codex install command alone. Neither changes MCP settings or requests a key. Add `--dry-run` to preview the destination.
+
+| Client | User skill directory | Try in a new session |
+| --- | --- | --- |
+| Claude Code | `~/.claude/skills/finviz-mcp` | `/finviz-mcp Link to small caps yielding over 3%.` |
+| Codex | `~/.agents/skills/finviz-mcp` | `$finviz-mcp Link to small caps yielding over 3%.` |
+
+The installer leaves identical files alone and refuses to overwrite differences. To update, move the old folder outside the skills directory and reinstall. To remove only the skill, move that folder out. `uninstall` only removes the MCP entry.
+
+Clients that support MCP prompts can also request `free_screener_link(criteria)`, `post_earnings_review()` and `dividend_pullback_review()` without installing the skill. Prompts provide instructions. Retrieving Finviz data requires Elite, while a public link only opens the screen in your browser.
+
 ## Elite setup
 
 ```bash

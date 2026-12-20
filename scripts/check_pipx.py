@@ -69,7 +69,20 @@ def check(wheel: Path) -> None:
         run(app, "uninstall", *target)
         if "finviz" in json.loads(config.read_text())["mcpServers"]:
             raise RuntimeError("Uninstall failed")
-        print("pipx install, setup, doctor and uninstall passed")
+        # Isolate both clients from the runner's real home. The installed
+        # command must find the skill in the wheel without a source checkout.
+        home = {"HOME": str(root), "USERPROFILE": str(root)}
+        run(app, "install-skill", "--client", "codex", **home)
+        run(app, "setup", "--client", "claude-code", "--with-skill", "--free", **home)
+        run(app, "doctor", "--client", "claude-code", "--free", **home)
+        source = Path(__file__).resolve().parents[1] / "skills" / "finviz-mcp"
+        for client in (".agents", ".claude"):
+            installed = root / client / "skills" / "finviz-mcp"
+            for path in source.rglob("*.md"):
+                copy = installed / path.relative_to(source)
+                if copy.read_bytes() != path.read_bytes():
+                    raise RuntimeError(f"Incorrect installed skill file: {path.name}")
+        print("pipx install, setup, doctor, uninstall and skill installation passed")
 
 
 if __name__ == "__main__":

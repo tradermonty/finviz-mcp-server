@@ -2,3 +2,4 @@
 global-exclude *
 include LICENSE README.md README_ja.md pyproject.toml MANIFEST.in
 recursive-include src *.py
+include skills/finviz-mcp/SKILL.md skills/finviz-mcp/references/*.md

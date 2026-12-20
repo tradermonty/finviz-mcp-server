@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Add MCP tool selection guidance, three research prompts and an optional
+  `finviz-mcp` skill for Claude Code and Codex. Install it with `install-skill`
+  or add `--with-skill` to Claude Code setup.
+
 - Add public Finviz screener links and keyless setup and diagnostics with `--free`.
 
 - Test pipx installation and client configuration in CI and prepare manual PyPI releases.

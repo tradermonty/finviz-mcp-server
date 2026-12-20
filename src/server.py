@@ -59,6 +59,7 @@ from .server_formatters import (
     _requested_fundamental_lines,
     public_screener_url,
 )
+from .server_instructions import register_prompts, server_instructions
 from .transport_security import build_transport_security_settings
 from .utils.diagnostics import (
     RequestLogFilter,
@@ -89,7 +90,8 @@ def _resolve_log_level(level_name: Optional[str]) -> int:
 logging.basicConfig(level=_resolve_log_level(os.getenv("LOG_LEVEL", "INFO")))
 logger = logging.getLogger(__name__)
 
-server = FastMCP("Finviz MCP Server")
+server = FastMCP("Finviz MCP Server", instructions=server_instructions())
+register_prompts(server)
 
 # Initialize Finviz clients
 finviz_api_key = os.getenv("FINVIZ_API_KEY")
