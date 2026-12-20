@@ -2,7 +2,7 @@
 
 Generated from the registered FastMCP tools by `scripts/generate_tools_reference.py`.
 
-Total tools: 40
+Total tools: 41
 
 ## `earnings_screener`
 
@@ -356,7 +356,7 @@ No parameters.
 | `earnings_period` | `string` | no | `next_week` |
 | `market_cap` | `string` | no | `smallover` |
 | `min_price` | `integer | number | string` | no | `10` |
-| `min_avg_volume` | `string` | no | `o500` |
+| `min_avg_volume` | `integer | number | string` | no | `o500` |
 | `target_sectors` | `list[string]` | no | `null` |
 | `pre_earnings_analysis` | `object` | no | `null` |
 | `risk_assessment` | `object` | no | `null` |
@@ -526,4 +526,20 @@ Screen stocks using raw FinViz filter codes for maximum flexibility.
 | `signal` | `string` | no | `null` |
 | `order` | `string` | no | `null` |
 | `max_results` | `integer` | no | `50` |
+
+## `relative_strength_screener`
+
+Select stocks beating a benchmark on both 3-month and 6-month performance.
+
+    The candidate universe is the union of Finviz's top 500 stocks by 3M
+    performance and top 500 by 6M performance under the supplied liquidity
+    filters. Results are ranked by average excess return versus the benchmark.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `benchmark_ticker` | `string` | no | `SPY` |
+| `market_cap` | `string` | no | `smallover` |
+| `min_price` | `integer | number | string` | no | `10` |
+| `min_avg_volume` | `string | integer | number` | no | `o500` |
+| `max_results` | `integer` | no | `30` |
 

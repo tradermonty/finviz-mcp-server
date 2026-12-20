@@ -8,6 +8,7 @@
 | `src/server_formatters.py` | Earnings/screening text formatting and browser URL generation | Formatting-only, independently testable |
 | `src/finviz_client/base.py` | HTTP session, retries, rate limiting, CSV fetch/parse, field mapping | Transport and data-contract owner |
 | `src/finviz_client/filter_builder.py` | Filter dictionary to Finviz parameter conversion | Pure conversion mixin; no network I/O |
+| `src/relative_strength.py` | Benchmark-relative 3M/6M ranking and report formatting | Pure ranking logic, no network I/O |
 | `src/transport_security.py` | HTTP/SSE Host/Origin validation settings | Security policy, no tool logic |
 | `src/utils/` | Validation, formatting, credential-safe diagnostics | Shared utilities |
 
