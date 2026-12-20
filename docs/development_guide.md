@@ -33,7 +33,7 @@ The default test suite is offline-safe; live/E2E tests are auto-marked and skipp
 # Offline tests
 pytest -q
 
-# Offline tests with coverage (baseline gate: 58%)
+# Offline tests with coverage (baseline gate: 75%)
 pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
 # Live / E2E tests (requires FINVIZ_API_KEY; some require EDGAR_USER_AGENT)
