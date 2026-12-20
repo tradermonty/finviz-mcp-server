@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Add `finviz-mcp-server setup`, `doctor`, and `uninstall` commands for automatic MCP client configuration.
 - Keep MCP stdio stdout clean by moving entry-point/debug output to logging.
 - Honor documented `LOG_LEVEL` and `RATE_LIMIT_REQUESTS_PER_MINUTE` environment variables.
 - Align transport environment variables on `MCP_TRANSPORT`, `MCP_HOST`, and `MCP_PORT`.

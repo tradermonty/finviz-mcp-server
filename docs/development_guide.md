@@ -25,6 +25,18 @@ python -m src.server
 python run_server.py
 ```
 
+## Setup and Diagnostics CLI
+
+```bash
+# --dry-run skips live validation and only reports planned changes
+finviz-mcp-server setup --dry-run
+finviz-mcp-server setup --client cursor
+finviz-mcp-server doctor
+finviz-mcp-server uninstall --client claude-desktop
+```
+
+The `finviz-mcp-server` entry point defaults to the stdio MCP server when run without arguments; subcommands handle client configuration and diagnostics.
+
 ## Testing
 
 The default test suite is offline-safe; live/E2E tests are auto-marked and skipped.
