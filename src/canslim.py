@@ -63,7 +63,7 @@ def build_canslim_filters(
             f"cap_{market_cap}",
             f"sh_price_o{_format_filter_number(min_price)}",
             f"sh_avgvol_{min_avg_volume}",
-            f"fa_epsyoy_o{_format_filter_number(min_eps_growth_qtr)}",
+            f"fa_epsqoq_o{_format_filter_number(min_eps_growth_qtr)}",
             f"fa_eps5years_o{_format_filter_number(min_eps_growth_annual)}",
             "fa_sales5years_pos",
             "geo_usa",

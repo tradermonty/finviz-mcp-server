@@ -141,7 +141,15 @@ def test_format_kanchi_dividend_report_includes_chart_url():
     assert "https://finviz.com/screener.ashx?v=111&t=CLEAN" in text
 
 
-async def test_kanchi_dividend_screener_mcp_tool(monkeypatch):
+@pytest.mark.parametrize(
+    "sector,excluded",
+    [
+        ("Financial", "Financial"),
+        ("Real Estate", "realestate"),
+        ("Basic Materials", "basicmaterials"),
+    ],
+)
+async def test_kanchi_dividend_screener_mcp_tool(monkeypatch, sector, excluded):
     rows = [
         make_stock_data(
             "CLEAN",
@@ -161,14 +169,14 @@ async def test_kanchi_dividend_screener_mcp_tool(monkeypatch):
             payout_ratio=35.0,
             roe=12.0,
             debt_to_equity=0.4,
-            sector="Financial",
+            sector=sector,
         ),
     ]
     screener = Mock()
     screener.screen_stocks_raw.return_value = rows
     monkeypatch.setattr(server_module, "finviz_screener", screener)
     result = await server_module.server.call_tool(
-        "kanchi_dividend_screener", {"max_results": 1, "exclude_sectors": ["Financial"]}
+        "kanchi_dividend_screener", {"max_results": 1, "exclude_sectors": [excluded]}
     )
     text = str(result)
     assert "Kanchi-style High Dividend Screening" in text

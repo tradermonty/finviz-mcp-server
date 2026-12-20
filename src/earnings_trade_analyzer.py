@@ -60,12 +60,16 @@ def build_earnings_trade_filters(
     market_cap: str,
     min_price: float,
     min_avg_volume: str,
+    *,
+    as_of: date,
+    lookback_days: int,
 ) -> str:
     """Build raw Finviz filters for recent post-earnings stocks."""
+    cutoff = as_of - timedelta(days=lookback_days)
     return ",".join(
         [
             f"cap_{market_cap}",
-            "earningsdate_prevdays5",
+            f"earningsdate_{cutoff:%m-%d-%Y}x{as_of:%m-%d-%Y}",
             f"sh_price_o{_format_filter_number(min_price)}",
             f"sh_avgvol_{min_avg_volume}",
             "geo_usa",

@@ -27,7 +27,7 @@ from tests.factories import make_stock_data
 
 def test_build_canslim_filters():
     assert build_canslim_filters("smallover", 10, "o500", 18, 25) == (
-        "cap_smallover,sh_price_o10,sh_avgvol_o500,fa_epsyoy_o18,"
+        "cap_smallover,sh_price_o10,sh_avgvol_o500,fa_epsqoq_o18,"
         "fa_eps5years_o25,fa_sales5years_pos,geo_usa"
     )
 
@@ -175,6 +175,7 @@ async def test_canslim_mcp_tool(monkeypatch):
     text = str(result)
     assert "ANET" in text
     assert "CANSLIM Screening" in text
+    assert screener.screen_stocks_raw.call_args.kwargs["order"] == "-epsqoq"
     assert screener.screen_stocks_raw.call_args.kwargs["max_results"] == 500
 
 

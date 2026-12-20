@@ -4,8 +4,8 @@ The ``e2e`` marker covers two related categories of tests that we want
 opt-in by default:
 
 * **Live API tests** — call real Finviz / SEC EDGAR endpoints
-  (``test_e2e_screener_invariants.py``, ``test_volume_surge_screener.py``,
-  ``test_edgar_api.py``, ...).
+  (``test_e2e_screener_invariants.py``, ``test_edgar_api.py``,
+  ``test_live_mcp_smoke.py``, ...).
 * **Slow integration tests** — extended async/MCP server suites that,
   while sometimes mocked at the screener layer, are by team convention
   excluded from quick CI cycles (``test_e2e_screeners.py``,
@@ -69,10 +69,6 @@ LIVE_TEST_FILENAME_PATTERNS: tuple[str, ...] = (
     # Live API suites (verified to instantiate FinvizClient/Screener
     # or EdgarAPIClient and call real endpoints):
     "test_edgar_api",
-    "test_volume_surge_screener",
-    "test_uptrend_screener",
-    "test_comprehensive_finviz_parameters",
-    "test_analysis",
 )
 
 # Detect "e2e" / "e2e_invariant" / etc. used as a positive marker

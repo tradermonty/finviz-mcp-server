@@ -625,7 +625,7 @@ stock_fundamentals = get_stock_fundamentals(
             <strong>ℹ️</strong> <code>data_fields</code> は <strong>内部キー（snake_case）</strong>で指定します。利用可能なキーの一覧は <code>mcp__finviz__list_available_fields</code> または <code>mcp__finviz__search_fields</code> で取得できます。
         </div>
 
-                <h3>4.3 REIT への絞り込み</h3>
+        <h3>4.3 REIT への絞り込み</h3>
         <p><code>custom_screener</code> で不動産セクターの銘柄を抽出します。不動産セクターには一般の不動産会社も含まれるため、各銘柄の業種を確認して REIT に絞り込みます。</p>
 
 <pre><code># 不動産セクター、配当利回り 4～12%、時価総額 mid 以上
@@ -682,7 +682,8 @@ reit_results = custom_screener(
             <strong>ℹ️</strong> <code>etf_screener</code> は <code>data_fields</code> パラメータを取りません。出力フォーマットは固定です。
         </div>
 
-        <h3>5.4 相対強度でベンチマークを上回る銘柄</h3>
+        <h3>5.4 SPY と比較して相対的に強い銘柄を探す</h3>
+        <p>時価総額・株価・平均出来高の条件を満たす銘柄から、3カ月リターン上位500銘柄と6カ月リターン上位500銘柄を集め、重複を除きます。両期間で SPY を上回った銘柄を、各期間の超過リターン（パーセントポイント）の平均が高い順に表示します。</p>
 <pre><code>leaders = relative_strength_screener(
     benchmark_ticker="SPY",
     market_cap="smallover",
@@ -691,7 +692,6 @@ reit_results = custom_screener(
     max_results=30,
 )</code></pre>
 
-        <hr>
         <hr>
 
         <h2 id="portfolio">6. ポートフォリオ確認</h2>
@@ -764,8 +764,8 @@ reit_results = custom_screener(
                 <tr><td>スクリーニング</td><td><code>technical_analysis_screener</code></td><td>テクニカル条件指定</td></tr>
                 <tr><td>スクリーニング</td><td><code>dividend_growth_screener</code></td><td>配当成長株</td></tr>
                 <tr><td>スクリーニング</td><td><code>etf_screener</code></td><td>ETF</td></tr>
+                <tr><td>スクリーニング</td><td><code>custom_screener</code></td><td>Finviz のフィルタコードで条件を指定</td></tr>
                 <tr><td>スクリーニング</td><td><code>relative_strength_screener</code></td><td>3カ月・6カ月ともにベンチマークを上回る銘柄の順位</td></tr>
-                <tr><td>スクリーニング</td><td><code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code></td><td>任意条件のカスタム</td></tr>
                 <tr><td>決算</td><td><code>upcoming_earnings_screener</code></td><td>決算カレンダー</td></tr>
                 <tr><td>決算</td><td><code>earnings_premarket_screener</code></td><td>寄り付き前決算反応</td></tr>
                 <tr><td>決算</td><td><code>earnings_afterhours_screener</code></td><td>引け後決算反応</td></tr>

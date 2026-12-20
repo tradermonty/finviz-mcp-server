@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, List, Sequence, Tuple
 
+from .constants import SECTOR_VALUES
 from .models import StockData
 from .utils.formatters import format_large_number
 
@@ -70,7 +71,7 @@ def rank_kanchi_dividends(
     max_results: int,
 ) -> List[KanchiDividendRow]:
     """Filter and rank Kanchi-style dividend candidates."""
-    excluded = {sector.lower() for sector in exclude_sectors}
+    excluded = {SECTOR_VALUES.get(sector, sector).lower() for sector in exclude_sectors}
     ranked: List[KanchiDividendRow] = []
     for stock in candidates:
         if (

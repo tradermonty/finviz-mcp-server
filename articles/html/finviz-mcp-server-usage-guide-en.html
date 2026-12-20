@@ -347,7 +347,7 @@
         </div>
 
         <h3>Quick setup (recommended)</h3>
-        <p>After installing from source (Steps 1-3 below), run <code>finviz-mcp-server setup</code> to validate your Finviz Elite API key and write the <code>finviz</code> entry into your MCP client configuration. It detects Claude Desktop / Claude Code / Cursor / Windsurf, backs up existing files, and supports <code>--dry-run</code> previews. A PyPI release is pending, so install from a checkout first.</p>
+        <p>After installing from source (Steps 1-3 below), run <code>finviz-mcp-server setup</code> to validate your Finviz Elite API key and write the <code>finviz</code> entry into your MCP client configuration. It detects Claude Desktop / Claude Code / Cursor / Windsurf, backs up existing files, and supports <code>--dry-run</code> previews. A PyPI release is pending; install from a checkout first.</p>
 <pre><code># Install from the repository checkout
 pip install -e .
 
@@ -623,7 +623,7 @@ stock_fundamentals = get_stock_fundamentals(
             <strong>ℹ️</strong> <code>data_fields</code> takes <strong>internal keys (snake_case)</strong>, not display names. To discover available keys, use <code>mcp__finviz__list_available_fields</code> or <code>mcp__finviz__search_fields</code>.
         </div>
 
-                <h3>4.3 Filtering for REITs</h3>
+        <h3>4.3 Filtering for REITs</h3>
         <p>Use <code>custom_screener</code> to find real estate stocks, then check the industry of each result to identify REITs. The sector also includes other real estate companies.</p>
 
 <pre><code># Real Estate sector, dividend yield 4-12%, mid-cap or larger
@@ -680,7 +680,8 @@ Sort by yield. If consecutive-dividend-increase years are available, include tha
             <strong>ℹ️</strong> <code>etf_screener</code> does not accept a <code>data_fields</code> argument; the output schema is fixed.
         </div>
 
-        <h3>5.4 Relative strength leaders</h3>
+        <h3>5.4 Relative strength against SPY</h3>
+        <p>After applying the market cap, price and average volume criteria, the tool combines the top 500 stocks by three-month return with the top 500 by six-month return. It keeps stocks that beat SPY over both periods and ranks them by the mean of their two excess returns in percentage points.</p>
 <pre><code>leaders = relative_strength_screener(
     benchmark_ticker="SPY",
     market_cap="smallover",
@@ -689,7 +690,6 @@ Sort by yield. If consecutive-dividend-increase years are available, include tha
     max_results=30,
 )</code></pre>
 
-        <hr>
         <hr>
 
         <h2 id="portfolio">6. Portfolio Checks</h2>
@@ -762,8 +762,8 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
                 <tr><td>Screening</td><td><code>technical_analysis_screener</code></td><td>Technical filters</td></tr>
                 <tr><td>Screening</td><td><code>dividend_growth_screener</code></td><td>Dividend growers</td></tr>
                 <tr><td>Screening</td><td><code>etf_screener</code></td><td>ETFs</td></tr>
+                <tr><td>Screening</td><td><code>custom_screener</code></td><td>Raw Finviz filters</td></tr>
                 <tr><td>Screening</td><td><code>relative_strength_screener</code></td><td>Rank stocks beating a benchmark over both 3 and 6 months</td></tr>
-                <tr><td>Screening</td><td><code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code></td><td>Arbitrary custom filters</td></tr>
                 <tr><td>Earnings</td><td><code>upcoming_earnings_screener</code></td><td>Earnings calendar</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code></td><td>Pre-market earnings reactions</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_afterhours_screener</code></td><td>After-hours earnings reactions</td></tr>

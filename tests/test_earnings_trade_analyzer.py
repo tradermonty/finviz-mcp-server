@@ -1,6 +1,6 @@
 """Tests for earnings trade analyzer helpers and tool."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
@@ -26,8 +26,10 @@ from tests.factories import make_stock_data
 
 
 def test_build_earnings_trade_filters():
-    assert build_earnings_trade_filters("smallover", 10, "o500") == (
-        "cap_smallover,earningsdate_prevdays5,sh_price_o10,sh_avgvol_o500,geo_usa"
+    assert build_earnings_trade_filters(
+        "smallover", 10, "o500", as_of=date(2027, 1, 3), lookback_days=7
+    ) == (
+        "cap_smallover,earningsdate_12-27-2026x01-03-2027,sh_price_o10,sh_avgvol_o500,geo_usa"
     )
 
 
@@ -94,9 +96,11 @@ def test_rank_earnings_trades_and_report():
     assert "https://finviz.com/screener.ashx?v=111&t=KMX" in text
 
 
-async def test_earnings_trade_analyzer_mcp_tool(monkeypatch):
+@pytest.mark.parametrize("days", [1, 2, 6, 7])
+async def test_earnings_trade_analyzer_mcp_tool(monkeypatch, days):
     today = datetime.now(ZoneInfo("America/New_York")).date()
-    recent_date = today.strftime("%m/%d/%Y") + " 8:30:00 AM"
+    cutoff = today - timedelta(days=days)
+    recent_date = cutoff.strftime("%m/%d/%Y") + " 8:30:00 AM"
     rows = [
         make_stock_data(
             "KMX",
@@ -109,7 +113,7 @@ async def test_earnings_trade_analyzer_mcp_tool(monkeypatch):
         ),
         make_stock_data(
             "OLD",
-            earnings_date=(today - timedelta(days=30)).strftime("%m/%d/%Y")
+            earnings_date=(today - timedelta(days=days + 1)).strftime("%m/%d/%Y")
             + " 8:30:00 AM",
             gap=4.0,
         ),
@@ -118,7 +122,11 @@ async def test_earnings_trade_analyzer_mcp_tool(monkeypatch):
     screener.screen_stocks_raw.return_value = rows
     monkeypatch.setattr(server_module, "finviz_screener", screener)
     result = await server_module.server.call_tool(
-        "earnings_trade_analyzer", {"lookback_days": 2, "max_results": 5}
+        "earnings_trade_analyzer", {"lookback_days": days, "max_results": 5}
+    )
+    assert (
+        f"earningsdate_{cutoff:%m-%d-%Y}x{today:%m-%d-%Y}"
+        in screener.screen_stocks_raw.call_args.args[0]
     )
     text = str(result)
     assert "KMX" in text

@@ -2660,14 +2660,9 @@ def upcoming_earnings_screener(
             "sort_order": sort_order,
         }
 
-        # 出来高パラメータの正規化 - 数値と文字列両方をサポート
+        # The screener converts numeric share counts and Finviz presets to sh_avgvol.
         if min_avg_volume is not None:
-            if isinstance(min_avg_volume, (int, float)):
-                # 数値の場合はそのまま使用
-                params["avg_volume_min"] = min_avg_volume
-            elif isinstance(min_avg_volume, str):
-                # 文字列の場合はフィルター値として使用
-                params["average_volume"] = min_avg_volume
+            params["min_avg_volume"] = min_avg_volume
 
         # セクターの正規化 - upcoming_earnings_screenで使用されるパラメータ名に合わせる
         if target_sectors:
@@ -4162,7 +4157,7 @@ def canslim_screener(
         market_cap: Finviz market-cap filter (default smallover).
         min_price: Minimum stock price (default 10).
         min_avg_volume: Finviz average-volume filter (default o500).
-        min_eps_growth_qtr: Minimum EPS growth filter percent (default 18).
+        min_eps_growth_qtr: Minimum quarterly EPS growth filter percent (default 18).
         min_eps_growth_annual: Minimum 5Y EPS growth filter percent (default 25).
         min_score: Minimum composite score (default 50).
         benchmark_ticker: Benchmark ticker for L and M components (default SPY).
@@ -4218,7 +4213,7 @@ def canslim_screener(
             float(min_eps_growth_annual),
         )
         rows = finviz_screener.screen_stocks_raw(
-            filters, order="-epsyoy", max_results=500
+            filters, order="-epsqoq", max_results=500
         )
         ranked = rank_canslim(
             rows,
@@ -4281,15 +4276,17 @@ def earnings_trade_analyzer(
         if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
             raise ValueError("max_results must be between 1 and 100")
 
+        as_of = datetime.now(ZoneInfo("America/New_York")).date()
         filters = build_earnings_trade_filters(
             market_cap,
             float(min_price),
             min_avg_volume,
+            as_of=as_of,
+            lookback_days=lookback_days,
         )
         rows = finviz_screener.screen_stocks_raw(
             filters, order="-change", max_results=500
         )
-        as_of = datetime.now(ZoneInfo("America/New_York")).date()
         recent = filter_recent_earnings(
             rows,
             as_of=as_of,

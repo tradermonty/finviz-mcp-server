@@ -25,6 +25,18 @@ python -m src.server
 python run_server.py
 ```
 
+## Setup and Diagnostics CLI
+
+```bash
+# --dry-run skips live validation and only reports planned changes
+finviz-mcp-server setup --dry-run
+finviz-mcp-server setup --client cursor
+finviz-mcp-server doctor
+finviz-mcp-server uninstall --client claude-desktop
+```
+
+The `finviz-mcp-server` entry point defaults to the stdio MCP server when run without arguments; subcommands handle client configuration and diagnostics.
+
 ## Testing
 
 The default test suite is offline-safe; live/E2E tests are auto-marked and skipped.
@@ -33,7 +45,7 @@ The default test suite is offline-safe; live/E2E tests are auto-marked and skipp
 # Offline tests
 pytest -q
 
-# Offline tests with coverage (baseline gate: 58%)
+# Offline tests with coverage (baseline gate: 75%)
 pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
 # Live / E2E tests (requires FINVIZ_API_KEY; some require EDGAR_USER_AGENT)
@@ -48,7 +60,7 @@ python scripts/generate_tools_reference.py
 
 ### Offline coverage policy
 
-Both CI Python versions must reach 58% line coverage across `src/`. The
+Both CI Python versions must reach 75% line coverage across `src/`. The
 initial offline measurement was 59.28%. Coverage is evaluated to two decimal
 places. The Python 3.11 job publishes `coverage.xml` as `coverage-xml` even
 when tests or the threshold fail, provided the report was generated.
