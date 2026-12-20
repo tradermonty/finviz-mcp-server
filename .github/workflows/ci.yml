@@ -128,6 +128,7 @@ jobs:
           python -m pip install build twine pipx
           python -m build
           python -m twine check --strict dist/*
+          python scripts/build_registry_manifest.py
 
       - name: Verify pipx setup outside the checkout
         run: python scripts/check_pipx.py dist/*.whl
