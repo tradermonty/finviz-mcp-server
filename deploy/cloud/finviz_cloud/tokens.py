@@ -3,7 +3,7 @@
 Every OAuth artifact this server hands out (the pending sign-in request, the
 authorization code, access and refresh tokens) is a Fernet token: AES-128-CBC
 with an HMAC-SHA256 tag. Its payload carries the user's Finviz key, so the
-server keeps no database. Only someone holding ``FINVIZ_CLOUD_TOKEN_KEYS``
+server stores no API keys in Redis. Only someone holding ``FINVIZ_CLOUD_TOKEN_KEYS``
 can read or forge one.
 
 Rotate keys by putting a new key first and keeping the old one second until

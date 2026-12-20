@@ -17,7 +17,7 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 ```
 
 - **No key storage.** The key lives only inside encrypted tokens (Fernet:
-  AES-128-CBC + HMAC-SHA256) held by the AI app. The server has no database.
+  AES-128-CBC + HMAC-SHA256) held by the AI app. Redis stores only random spent-code IDs.
 - **One key per call.** Each tool call runs with only the caller's key, via
   `src.request_context`. An operator `FINVIZ_API_KEY` is refused at startup,
   so a missing key can never fall back to someone else's.
@@ -31,7 +31,6 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 
 - Tokens cannot be revoked one by one. Access tokens last 1 hour; rotating
   `FINVIZ_CLOUD_TOKEN_KEYS` revokes everything.
-- Authorization codes are short-lived (5 min) but not strictly single-use.
 - The per-user rate limit is per instance, not global.
 - Changing your Finviz key means reconnecting the connector.
 - The app attaches auth to FastMCP internals; `mcp` is pinned in
@@ -43,6 +42,7 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 |---|---|---|
 | `FINVIZ_CLOUD_BASE_URL` | yes | Public https origin, e.g. `https://finviz.mcp.example.com` |
 | `FINVIZ_CLOUD_TOKEN_KEYS` | yes | Comma-separated Fernet keys, newest first. Keep in Secret Manager. |
+| `FINVIZ_CLOUD_REDIS_URL` | yes | Shared Redis URL for spent code IDs. Use a secret and TLS (`rediss://`) in production. |
 | `FINVIZ_CLOUD_REDIRECT_URIS` | no | Callback allowlist (defaults: Claude and ChatGPT) |
 | `FINVIZ_CLOUD_CALLS_PER_MINUTE` | no | Per-user tool calls per minute (default 30) |
 | `FINVIZ_CLOUD_ACCESS_TTL` / `FINVIZ_CLOUD_REFRESH_TTL` | no | Token lifetimes in seconds |
@@ -58,7 +58,15 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 ## Deploy to Cloud Run
 
-Run from the repository root.
+Run from the repository root. Provision a reachable Redis primary and store
+its URL in Secret Manager as `finviz-cloud-redis-url`. Give the runtime service
+account access to both secrets. Configure VPC egress for private addresses.
+All replicas and revisions must share the same durable, non-evicting store.
+After PKCE validation, a single atomic SET NX claims the code ID until a minute
+past its five-minute lifetime. Duplicate exchanges and store errors fail closed.
+If markers are lost, suspend exchanges until outstanding codes expire or
+invalidate the old token keys before resuming. Drain old revisions that do
+not enforce single use before enabling the new endpoint.
 
 ```bash
 PROJECT=your-project REGION=us-west1 SERVICE=finviz-mcp
@@ -79,7 +87,7 @@ gcloud builds submit --project "$PROJECT" --config /tmp/cloudbuild.yaml .
 gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
   --image "$REGION-docker.pkg.dev/$PROJECT/containers/$SERVICE" \
   --allow-unauthenticated \
-  --set-secrets FINVIZ_CLOUD_TOKEN_KEYS=finviz-cloud-token-keys:latest \
+  --set-secrets FINVIZ_CLOUD_TOKEN_KEYS=finviz-cloud-token-keys:latest,FINVIZ_CLOUD_REDIS_URL=finviz-cloud-redis-url:latest \
   --set-env-vars FINVIZ_CLOUD_BASE_URL=https://YOUR-DOMAIN
 ```
 
@@ -94,14 +102,20 @@ OAuth protects `/mcp`. Map your domain and set `FINVIZ_CLOUD_BASE_URL` to it.
 
 ## Run locally
 
+Start a local Redis server bound to loopback on port 6379 first.
+
 ```bash
 pip install -e . -r deploy/cloud/requirements.txt
+export FINVIZ_CLOUD_REDIS_URL=redis://127.0.0.1:6379/0
 export FINVIZ_CLOUD_BASE_URL=http://127.0.0.1:8080
 export FINVIZ_CLOUD_TOKEN_KEYS=$(python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
 cd deploy/cloud && uvicorn --factory finviz_cloud.app:create_app --port 8080
 ```
 
 ## Tests
+
+Use a disposable Redis instance. Tests default to database 15 on localhost
+port 6379. Set `TEST_REDIS_URL` to override it.
 
 ```bash
 cd deploy/cloud && pytest

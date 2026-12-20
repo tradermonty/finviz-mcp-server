@@ -4,4 +4,5 @@
 # with a passing `pytest deploy/cloud`.
 mcp==1.30.0
 cryptography>=44
+redis>=5,<7
 uvicorn[standard]>=0.30

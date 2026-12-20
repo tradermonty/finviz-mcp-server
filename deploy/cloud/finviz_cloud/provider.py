@@ -10,7 +10,7 @@ routes plus our /connect page):
 5. The SDK checks PKCE and calls ``exchange_authorization_code``; the access
    and refresh tokens we return also hold the key, encrypted.
 
-Nothing is stored server-side. Redirect URIs are limited to an allowlist of
+Only spent code IDs are stored in Redis. Redirect URIs are limited to an allowlist of
 known AI clients, so a code can only ever be delivered to them.
 """
 
@@ -32,6 +32,8 @@ from mcp.server.auth.provider import (
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyUrl, SecretStr
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from .tokens import ACCESS, CODE, PENDING, REFRESH, TokenCodec
 
@@ -45,6 +47,7 @@ DEFAULT_REDIRECT_URIS = (
 
 
 class FinvizAuthorizationCode(AuthorizationCode):
+    code_id: str
     finviz_key: SecretStr
 
 
@@ -67,12 +70,14 @@ class FinvizOAuthProvider(
         self,
         codec: TokenCodec,
         base_url: str,
+        redis_url: str,
         allowed_redirect_uris: tuple[str, ...] = DEFAULT_REDIRECT_URIS,
         access_ttl: int = 3600,
         refresh_ttl: int = 30 * 24 * 3600,
         code_ttl: int = 300,
         pending_ttl: int = 900,
     ) -> None:
+        self.redis_url = redis_url
         self.codec = codec
         self.base_url = base_url.rstrip("/")
         self.allowed_redirect_uris = tuple(allowed_redirect_uris)
@@ -145,6 +150,7 @@ class FinvizOAuthProvider(
             return None
         return FinvizAuthorizationCode(
             code=authorization_code,
+            code_id=body["jti"],
             scopes=body["scopes"],
             expires_at=float(body["exp"]),
             client_id=body["client_id"],
@@ -160,6 +166,27 @@ class FinvizOAuthProvider(
         client: OAuthClientInformationFull,
         authorization_code: FinvizAuthorizationCode,
     ) -> OAuthToken:
+        # Only claim after the SDK verifies PKCE. Use the sealed ID, independent
+        # of token serialization. Keep the marker past expiry for clock skew.
+        if authorization_code.expires_at <= time.time():
+            raise TokenError(error="invalid_grant")
+        try:
+            async with Redis.from_url(
+                self.redis_url, socket_connect_timeout=3, socket_timeout=3
+            ) as store:
+                claimed = await store.set(
+                    f"finviz:spent:{authorization_code.code_id}",
+                    "1",
+                    nx=True,
+                    ex=max(1, int(authorization_code.expires_at - time.time()) + 61),
+                )
+        except (RedisError, OSError, ValueError):
+            raise TokenError(
+                error="invalid_grant",
+                error_description="Cannot confirm code use. Please sign in again.",
+            ) from None
+        if not claimed or authorization_code.expires_at <= time.time():
+            raise TokenError(error="invalid_grant")
         return self._issue_tokens(
             authorization_code.client_id,
             authorization_code.scopes,

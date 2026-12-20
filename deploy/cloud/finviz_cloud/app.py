@@ -7,6 +7,7 @@ their encrypted OAuth tokens and is used for the duration of one tool call.
 Environment:
   FINVIZ_CLOUD_BASE_URL          public https origin, e.g. https://finviz.example.com
   FINVIZ_CLOUD_TOKEN_KEYS        comma-separated Fernet keys (Secret Manager)
+  FINVIZ_CLOUD_REDIS_URL         shared Redis for spent code IDs
   FINVIZ_CLOUD_REDIRECT_URIS     optional comma-separated callback allowlist
   FINVIZ_CLOUD_CALLS_PER_MINUTE  optional per-user tool-call limit (default 30)
   FINVIZ_CLOUD_ACCESS_TTL        optional access-token lifetime in seconds
@@ -22,7 +23,7 @@ import logging
 import os
 import time
 from collections import defaultdict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Optional, cast
 from urllib.parse import urlparse
 
@@ -35,6 +36,7 @@ from src.finviz_client.base import FinvizAuthenticationError, FinvizClient
 from src.request_context import use_request_api_key
 from src.server import FinvizFastMCP
 from src.server import server as finviz_server
+from src.server_instructions import server_instructions
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -55,7 +57,8 @@ KeyVerifier = Callable[[str], Awaitable[bool]]
 @dataclass(frozen=True)
 class CloudSettings:
     base_url: str
-    token_keys: str
+    token_keys: str = field(repr=False)
+    redis_url: str = field(repr=False)
     redirect_uris: tuple[str, ...] = DEFAULT_REDIRECT_URIS
     calls_per_minute: int = 30
     access_ttl: int = 3600
@@ -72,6 +75,7 @@ class CloudSettings:
         uris = os.getenv("FINVIZ_CLOUD_REDIRECT_URIS", "").strip()
         return cls(
             base_url=required("FINVIZ_CLOUD_BASE_URL").rstrip("/"),
+            redis_url=required("FINVIZ_CLOUD_REDIS_URL"),
             token_keys=required("FINVIZ_CLOUD_TOKEN_KEYS"),
             redirect_uris=(
                 tuple(u.strip() for u in uris.split(",") if u.strip())
@@ -183,6 +187,7 @@ def build_app(
     provider = FinvizOAuthProvider(
         codec,
         settings.base_url,
+        settings.redis_url,
         settings.redirect_uris,
         access_ttl=settings.access_ttl,
         refresh_ttl=settings.refresh_ttl,
@@ -221,6 +226,7 @@ def build_app(
         limiter.check(_user_id(key))
         return key
 
+    server._mcp_server.instructions = server_instructions(hosted=True)
     server.api_key_resolver = resolve_key
     offload_sync_tools(server)
 

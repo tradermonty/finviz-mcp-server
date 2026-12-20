@@ -8,7 +8,10 @@ import base64
 import hashlib
 import json
 import logging
+import os
 import secrets
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -21,6 +24,7 @@ from starlette.testclient import TestClient
 from finviz_cloud.app import CloudSettings, build_app, offload_sync_tools
 from finviz_cloud.tokens import TokenCodec
 
+REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
 BASE = "https://finviz.test"
 CALLBACK = "https://claude.ai/api/mcp/auth_callback"
 KEY_A = "finviz-key-user-a-0001"
@@ -53,6 +57,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Any:
     settings = CloudSettings(
         base_url=BASE,
         token_keys=TokenCodec.generate_key(),
+        redis_url=REDIS_URL,
         calls_per_minute=5,
     )
     app = build_app(settings, server=make_server(), verify_key=fake_verify)
@@ -79,7 +84,7 @@ def register(c: TestClient, redirect: str = CALLBACK) -> Any:
     )
 
 
-def sign_in(c: TestClient, finviz_key: str) -> tuple[str, dict[str, Any]]:
+def grant(c: TestClient, finviz_key: str) -> dict[str, str]:
     client_id = register(c).json()["client_id"]
     verifier, challenge = pkce()
     r = c.get(
@@ -110,18 +115,20 @@ def sign_in(c: TestClient, finviz_key: str) -> tuple[str, dict[str, Any]]:
     query = parse_qs(back.query)
     assert query["state"] == ["st-123"]
 
-    r = c.post(
-        "/token",
-        data={
-            "grant_type": "authorization_code",
-            "code": query["code"][0],
-            "redirect_uri": CALLBACK,
-            "client_id": client_id,
-            "code_verifier": verifier,
-        },
-    )
+    return {
+        "grant_type": "authorization_code",
+        "code": query["code"][0],
+        "redirect_uri": CALLBACK,
+        "client_id": client_id,
+        "code_verifier": verifier,
+    }
+
+
+def sign_in(c: TestClient, finviz_key: str) -> tuple[str, dict[str, Any]]:
+    data = grant(c, finviz_key)
+    r = c.post("/token", data=data)
     assert r.status_code == 200, r.text
-    return client_id, r.json()
+    return data["client_id"], r.json()
 
 
 def call_tool(c: TestClient, token: Optional[str], name: str) -> Any:
@@ -246,7 +253,9 @@ def test_refuses_to_start_with_an_operator_key(
     monkeypatch.setenv("FINVIZ_API_KEY", "operator-key")
     with pytest.raises(RuntimeError, match="FINVIZ_API_KEY"):
         build_app(
-            CloudSettings(base_url=BASE, token_keys=TokenCodec.generate_key()),
+            CloudSettings(
+                base_url=BASE, token_keys=TokenCodec.generate_key(), redis_url=REDIS_URL
+            ),
             server=make_server(),
             verify_key=fake_verify,
         )
@@ -259,3 +268,71 @@ def test_every_package_tool_runs_off_the_event_loop() -> None:
     tools = package_server._tool_manager.list_tools()
     assert len(tools) >= 40
     assert all(t.is_async for t in tools)
+
+
+def test_code_claim_across_instances(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    settings = CloudSettings(BASE, TokenCodec.generate_key(), REDIS_URL)
+
+    def instance() -> TestClient:
+        app = build_app(settings, server=make_server(), verify_key=fake_verify)
+        return TestClient(app, base_url=BASE, follow_redirects=False)
+
+    with instance() as first, instance() as second:
+        data = grant(first, KEY_A)
+        bad = dict(data, code_verifier=pkce()[0])
+        assert first.post("/token", data=bad).status_code == 400
+        ready = Barrier(2, timeout=10)
+
+        def exchange(c: TestClient) -> int:
+            ready.wait()
+            return c.post("/token", data=data).status_code
+
+        with ThreadPoolExecutor(2) as pool:
+            assert sorted(pool.map(exchange, [first, second])) == [200, 400]
+        for c in (first, second):
+            rejected = c.post("/token", data=data)
+            assert rejected.status_code == 400
+            assert rejected.json()["error"] == "invalid_grant"
+
+
+def test_store_failure_denies_exchange(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    settings = CloudSettings(
+        BASE, TokenCodec.generate_key(), "unix:///missing/redis.sock"
+    )
+    app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        response = c.post("/token", data=grant(c, KEY_A))
+        assert response.status_code == 400
+        assert response.json()["error"] == "invalid_grant"
+        assert KEY_A not in response.text
+
+
+def test_hosted_instructions(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    settings = CloudSettings(BASE, TokenCodec.generate_key(), REDIS_URL)
+    app = build_app(settings, verify_key=fake_verify)
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        _, tokens = sign_in(c, KEY_A)
+        response = c.post(
+            "/mcp",
+            headers={
+                "Authorization": "Bearer " + tokens["access_token"],
+                "Accept": "application/json, text/event-stream",
+            },
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "test", "version": "1"},
+                },
+            },
+        )
+        instructions = response.json()["result"]["instructions"]
+        assert "provided per user through OAuth" in instructions
+        assert "Elite API key is missing" not in instructions
+        assert KEY_A not in instructions

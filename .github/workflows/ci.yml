@@ -203,6 +203,11 @@ jobs:
 
   cloud:
     name: Hosted server (deploy/cloud)
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

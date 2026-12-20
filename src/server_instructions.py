@@ -8,13 +8,15 @@ from mcp.server.fastmcp import FastMCP
 from .utils.diagnostics import sanitize_diagnostics
 
 
-def server_instructions() -> str:
+def server_instructions(*, hosted: bool = False) -> str:
     """Advertise configuration presence at startup without credentials or API calls."""
     finviz = (
         "configured, unverified"
         if os.getenv("FINVIZ_API_KEY", "").strip()
         else "missing"
     )
+    if hosted:
+        finviz = "provided per user through OAuth"
     edgar = "configured" if os.getenv("EDGAR_USER_AGENT", "").strip() else "missing"
     return f"""Finviz Elite API key is {finviz}. EDGAR_USER_AGENT is {edgar}.
 - For a public stock screen use `build_finviz_screener_url`. It returns a link
