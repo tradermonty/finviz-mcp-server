@@ -4334,8 +4334,9 @@ def garp_screener(
     This is a Finviz approximation of the us-undervalued-growth-screener:
     it scores growth, valuation, and financial quality from the Finviz
     snapshot. It does not perform FMP forward-estimate, SEC, SBC, or
-    cycle-normalization deep dives. Candidates require a finite, positive
-    P/FCF at or below max_pfcf.
+    cycle-normalization deep dives. Missing P/FCF is flagged and omitted
+    from valuation scoring. Reported P/FCF must be finite, positive and
+    at or below max_pfcf.
 
     Args:
         market_cap: Finviz market-cap filter (default midover).
