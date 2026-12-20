@@ -30,7 +30,7 @@ async def check(root: Path) -> None:
         async with ClientSession(read, write) as session:
             hello = await session.initialize()
             names = {tool.name for tool in (await session.list_tools()).tools}
-            print(f"Initialized {hello.serverInfo.name} with {len(names)} tools")
+            print(f"Initialized {hello.server_info.name} with {len(names)} tools")
             if not {"build_finviz_screener_url", "list_available_fields"} <= names:
                 raise RuntimeError("Missing free tools")
             fields = await session.call_tool("list_available_fields", arguments={})
