@@ -64,7 +64,8 @@ def test_bundle_tracks_runtime_metadata_and_sources(tmp_path):
         )
 
 
-def test_only_tracked_python_sources_and_explicit_assets(tmp_path, monkeypatch):
+@pytest.fixture
+def bundle_checkout(tmp_path):
     shutil.copytree(ROOT / "desktop", tmp_path / "desktop")
     for name in ("pyproject.toml", "LICENSE"):
         shutil.copy(ROOT / name, tmp_path)
@@ -75,6 +76,11 @@ def test_only_tracked_python_sources_and_explicit_assets(tmp_path, monkeypatch):
     (src / "notes.txt").write_text("synthetic-private-value")
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     subprocess.run(["git", "add", "src"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def test_only_tracked_python_sources_and_explicit_assets(bundle_checkout, monkeypatch):
+    tmp_path = bundle_checkout
     for name in ("src/local.py", "src/.env", ".env", "desktop/.env"):
         (tmp_path / name).write_text("synthetic-private-value")
     monkeypatch.setenv("FINVIZ_API_KEY", "synthetic-private-value")
@@ -90,10 +96,21 @@ def test_only_tracked_python_sources_and_explicit_assets(tmp_path, monkeypatch):
         }
         for name in archive.namelist():
             assert b"synthetic-private-value" not in archive.read(name)
-    (src / "server.py").unlink()
-    (src / "server.py").symlink_to(tmp_path / ".env")
+
+
+def test_rejects_tracked_symlink(bundle_checkout):
+    source = bundle_checkout / "src/server.py"
+    secret = bundle_checkout / ".env"
+    secret.write_text("synthetic-private-value")
+    source.unlink()
+    try:
+        source.symlink_to(secret)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("This Windows account cannot create symlinks")
+        raise
     with pytest.raises(ValueError, match="symlink"):
-        build_bundle(tmp_path, tmp_path / "out")
+        build_bundle(bundle_checkout, bundle_checkout / "out")
 
 
 @pytest.mark.parametrize(
