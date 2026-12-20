@@ -200,3 +200,43 @@ jobs:
         run: |
           python -m pip install uv "mcp>=1.10,<2"
           python scripts/check_mcpb.py build/mcpb/*.mcpb
+
+  cloud:
+    name: Hosted server (deploy/cloud)
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" -r deploy/cloud/requirements.txt
+
+      - name: Lint and type-check hosted server
+        working-directory: deploy/cloud
+        run: |
+          black --check --line-length=88 .
+          isort --check-only --profile=black .
+          flake8 --max-line-length=88 .
+          mypy --ignore-missing-imports finviz_cloud
+
+      # End-to-end OAuth flow, per-user key isolation and log redaction.
+      # Also guards the FastMCP internals the hosted app attaches auth to.
+      - name: Run hosted-server tests
+        working-directory: deploy/cloud
+        run: pytest
+
+      - name: Build hosted-server image
+        run: docker build -f deploy/cloud/Dockerfile -t finviz-mcp-cloud:ci .

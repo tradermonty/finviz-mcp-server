@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 
 from ..constants import FINVIZ_COMPREHENSIVE_FIELD_MAPPING
 from ..models import StockData
+from ..request_context import get_request_api_key, request_api_key_active
 from ..utils.diagnostics import (
     credential_values,
     sanitize_diagnostics,
@@ -147,11 +148,24 @@ class FinvizClient(FinvizFilterBuilderMixin):
             return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
         return delay
 
+    def _effective_api_key(self) -> Optional[str]:
+        """Key for this call: the hosted request's key wins over the client's.
+
+        While a hosted request is active, its key (possibly none) is used and
+        the client's own key / ``FINVIZ_API_KEY`` are never consulted.
+        """
+        if request_api_key_active():
+            return get_request_api_key()
+        return (self.api_key or "").strip() or None
+
     def _require_api_key(self) -> str:
         # Check at request time so EDGAR and server startup remain independent.
-        api_key = (self.api_key or "").strip() or (
-            os.getenv("FINVIZ_API_KEY") or ""
-        ).strip()
+        if request_api_key_active():
+            api_key = get_request_api_key() or ""
+        else:
+            api_key = (self.api_key or "").strip() or (
+                os.getenv("FINVIZ_API_KEY") or ""
+            ).strip()
         if not api_key:
             raise FinvizAuthenticationError(
                 "FINVIZ_API_KEY is required for Finviz data. "
@@ -161,7 +175,7 @@ class FinvizClient(FinvizFilterBuilderMixin):
         return api_key
 
     def _safe_error(self, error: BaseException) -> str:
-        return sanitize_exception(error, (self.api_key or "",))
+        return sanitize_exception(error, (self._effective_api_key() or "",))
 
     @staticmethod
     def _check_export_response(response: requests.Response) -> None:
@@ -198,7 +212,9 @@ class FinvizClient(FinvizFilterBuilderMixin):
         Returns:
             Response オブジェクト
         """
-        secrets = tuple(s for s in (self.api_key, *credential_values(params)) if s)
+        secrets = tuple(
+            s for s in (self._effective_api_key(), *credential_values(params)) if s
+        )
         diagnostic = sanitize_diagnostics({"endpoint": url, "params": params}, secrets)
         for attempt in range(retries):
             try:
@@ -634,7 +650,7 @@ class FinvizClient(FinvizFilterBuilderMixin):
             # CSV データを取得
             logger.info(
                 f"Finviz CSV export URL: "
-                f"{sanitize_diagnostics(self.EXPORT_URL, (self.api_key or '',))}"
+                f"{sanitize_diagnostics(self.EXPORT_URL, (self._effective_api_key() or '',))}"
             )
             response = self._make_request(self.EXPORT_URL, finviz_params)
 
@@ -1062,7 +1078,7 @@ class FinvizClient(FinvizFilterBuilderMixin):
             if not response.text.strip():
                 logger.error(
                     f"Empty response from "
-                    f"{sanitize_diagnostics(export_url, (self.api_key or '',))}"
+                    f"{sanitize_diagnostics(export_url, (self._effective_api_key() or '',))}"
                 )
                 return pd.DataFrame()
 
@@ -1079,7 +1095,7 @@ class FinvizClient(FinvizFilterBuilderMixin):
         except Exception as e:
             logger.error(
                 f"Error fetching CSV data from "
-                f"{sanitize_diagnostics(export_url, (self.api_key or '',))}: "
+                f"{sanitize_diagnostics(export_url, (self._effective_api_key() or '',))}: "
                 f"{self._safe_error(e)}"
             )
             return pd.DataFrame()
@@ -1110,8 +1126,9 @@ class FinvizClient(FinvizFilterBuilderMixin):
             }
 
             # APIキーがある場合は追加
-            if self.api_key:
-                params["auth"] = self.api_key
+            api_key = self._effective_api_key()
+            if api_key:
+                params["auth"] = api_key
 
             # Resolve the ticker against both stock and ETF products.
             df = self._fetch_ticker_fundamentals(params)
@@ -1243,8 +1260,9 @@ class FinvizClient(FinvizFilterBuilderMixin):
             }
 
             # APIキーがある場合は追加
-            if self.api_key:
-                params["auth"] = self.api_key
+            api_key = self._effective_api_key()
+            if api_key:
+                params["auth"] = api_key
 
             # 一括取得を実行
             df = self._fetch_ticker_fundamentals(params)

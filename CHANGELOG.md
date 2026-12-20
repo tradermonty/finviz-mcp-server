@@ -7,6 +7,8 @@ All notable changes to this project are documented in this file.
 - Add MCP tool selection guidance, three research prompts and an optional
   `finviz-mcp` skill for Claude Code and Codex. Install it with `install-skill`
   or add `--with-skill` to Claude Code setup.
+- Add per-request Finviz keys for hosted servers (`src.request_context`, `FinvizFastMCP.api_key_resolver`). Local use is unchanged; a hosted request's key always wins, never falls back to `FINVIZ_API_KEY`, and is redacted from logs and errors.
+- Add `deploy/cloud/`: a multi-user hosted server for Claude and ChatGPT connectors with OAuth sign-in, keys sealed in encrypted tokens (no server-side storage), a callback allowlist and per-user rate limits. Not part of the PyPI package.
 
 - Add public Finviz screener links and keyless setup and diagnostics with `--free`.
 

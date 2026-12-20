@@ -5,6 +5,8 @@ import os
 import re
 from typing import Any, Callable, Iterable, Mapping, Optional
 
+from ..request_context import get_request_api_key
+
 _SENSITIVE = re.compile(
     r"^(?:auth|authorization|api[_-]?key|token|access_token)$", re.I
 )
@@ -70,6 +72,8 @@ def sanitize_diagnostics(value: Any, secrets: Iterable[str] = ()) -> str:
             *secrets,
             *credential_values(value),
             os.getenv("FINVIZ_API_KEY", ""),
+            # A hosted request's key is redacted wherever text is sanitized.
+            get_request_api_key() or "",
         )
         if secret
     }
