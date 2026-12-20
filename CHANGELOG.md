@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 - Add `SECURITY.md` and `CONTRIBUTING.md`, and document GitHub private vulnerability reporting.
+- Document the MCP Python SDK 2.x compatibility assessment and keep the 1.x constraints; Dependabot ignores `mcp` major updates (see `docs/dev/mcp-sdk-2-migration.md`).
 - Pin GitHub Actions to release commit SHAs and add grouped Dependabot updates for Actions and Python manifests.
 - Raise the offline coverage gate to 85%; Python 3.11 and 3.12 both measure 85.89%.
 - Add MCP tool selection guidance, three research prompts and an optional
