@@ -34,7 +34,7 @@
             "name": "TraderMonty"
         },
         "datePublished": "2026-05-10",
-        "dateModified": "2026-05-10",
+        "dateModified": "2026-12-20",
         "inLanguage": "ja",
         "publisher": {
             "@type": "Organization",
@@ -345,6 +345,17 @@
         <div class="warning-box">
             <strong>⚠️ 注意:</strong> 現在の finviz-mcp-server は <strong>Finviz Elite API キーが必須</strong>です。無料版では動作しません。
         </div>
+
+                <h3>簡単セットアップ（推奨）</h3>
+<pre><code># pipx でインストール（チェックアウトからは pip install -e .）
+pipx install finviz-mcp-server
+
+# APIキーを検証してMCPクライアント設定を書き込む
+finviz-mcp-server setup
+
+# 後から認証情報と接続を診断
+finviz-mcp-server doctor</code></pre>
+        <p><code>setup</code> はFinviz Elite APIキーを入力（または環境変数から読み取り）して検証し、Claude Desktop / Claude Code / Cursor / Windsurf の設定パスを検出して既存ファイルをバックアップし、<code>finviz</code> エントリをマージします。<code>finviz-mcp-server setup --dry-run</code> は書き込みと検証を行わず変更予定だけを表示します。</p>
 
         <h3>Step 1: プロジェクト環境構築</h3>
 <pre><code># プロジェクトディレクトリ作成
@@ -764,6 +775,28 @@ reit_results = custom_screener(
         <p>各ツールの引数の詳細は、Claude 上で「この finviz-mcp-server のツール XXX のパラメータを教えて」と聞くか、リポジトリの <code>src/server.py</code> を参照してください。</p>
 
         <hr>
+
+<h3>Complete tool catalog (40 tools)</h3>
+        <table>
+            <thead><tr><th>カテゴリ</th><th>ツール</th><th>用途</th></tr></thead>
+            <tbody>
+                <tr><td>Market overview</td><td><code>get_market_overview</code>, <code>get_sector_performance</code>, <code>get_industry_performance</code>, <code>get_country_performance</code>, <code>get_capitalization_performance</code>, <code>get_sector_specific_industry_performance</code></td><td>ワークフロー別のMCPツール</td></tr>
+                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code></td><td>ワークフロー別のMCPツール</td></tr>
+                <tr><td>Earnings</td><td><code>earnings_premarket_screener</code>, <code>earnings_afterhours_screener</code>, <code>earnings_trading_screener</code>, <code>earnings_winners_screener</code>, <code>upcoming_earnings_screener</code></td><td>ワークフロー別のMCPツール</td></tr>
+                <tr><td>Fundamentals / technical</td><td><code>get_stock_fundamentals</code>, <code>get_multiple_stocks_fundamentals</code>, <code>get_moving_average_position</code></td><td>ワークフロー別のMCPツール</td></tr>
+                <tr><td>News</td><td><code>get_stock_news</code>, <code>get_market_news</code>, <code>get_sector_news</code></td><td>ワークフロー別のMCPツール</td></tr>
+                <tr><td>SEC / EDGAR</td><td><code>get_sec_filings</code>, <code>get_major_sec_filings</code>, <code>get_insider_sec_filings</code>, <code>get_sec_filing_summary</code>, <code>get_edgar_filing_content</code>, <code>get_multiple_edgar_filing_contents</code>, <code>get_edgar_company_filings</code>, <code>get_edgar_company_facts</code>, <code>get_edgar_company_concept</code></td><td>ワークフロー別のMCPツール</td></tr>
+                <tr><td>Field discovery</td><td><code>list_available_fields</code>, <code>get_field_categories</code>, <code>describe_field</code>, <code>search_fields</code>, <code>validate_fields</code></td><td>ワークフロー別のMCPツール</td></tr>
+            </tbody>
+        </table>
+        <h2 id="security">セキュリティとDocker</h2>
+        <ul>
+            <li><code>FINVIZ_API_KEY</code> と <code>EDGAR_USER_AGENT</code> は環境変数または保護されたクライアント設定に保存し、チャットやコミットに貼り付けないでください。</li>
+            <li>認証付きURLを共有しないでください。ブラウザ用スクリーナーリンクに <code>auth=</code> パラメータを含めないでください。</li>
+            <li><code>finviz-mcp-server doctor</code> はキーを表示せずに未設定・拒否・接続状態を診断します。</li>
+            <li>DockerやリモートHTTP/SSEでは <code>MCP_TRANSPORT=sse</code>（または <code>streamable-http</code>）を使い、意図して公開する場合を除き <code>MCP_HOST=127.0.0.1</code> を維持し、外部ホスト名には <code>MCP_ALLOWED_HOSTS</code> / <code>MCP_ALLOWED_ORIGINS</code> を設定してください。localhost外へ公開する場合はリバースプロキシでTLSと認証を追加してください。</li>
+            <li>HTTP/SSEではDNSリバインディング対策としてHost/Originヘッダーを検証し、loopbackホストはデフォルトで許可します。</li>
+        </ul>
 
         <h2 id="troubleshooting">9. トラブルシューティング</h2>
 

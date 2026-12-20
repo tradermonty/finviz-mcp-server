@@ -34,7 +34,7 @@
             "name": "TraderMonty"
         },
         "datePublished": "2026-05-10",
-        "dateModified": "2026-05-10",
+        "dateModified": "2026-12-20",
         "inLanguage": "en",
         "publisher": {
             "@type": "Organization",
@@ -345,6 +345,17 @@
         <div class="warning-box">
             <strong>⚠️ Note:</strong> The current finviz-mcp-server <strong>requires a Finviz Elite API key</strong>. The free tier does not work.
         </div>
+
+                <h3>Fast setup (recommended)</h3>
+<pre><code># Install with pipx (or use pip install -e . from a checkout)
+pipx install finviz-mcp-server
+
+# Validate the key and write your MCP client configuration
+finviz-mcp-server setup
+
+# Diagnose credentials and connectivity later
+finviz-mcp-server doctor</code></pre>
+        <p><code>setup</code> prompts for your Finviz Elite API key, validates it, detects Claude Desktop / Claude Code / Cursor / Windsurf configuration paths, backs up existing files, and merges the <code>finviz</code> entry. Use <code>finviz-mcp-server setup --dry-run</code> to preview changes without writing or validating.</p>
 
         <h3>Step 1: Set up the project environment</h3>
 <pre><code># Create a working directory
@@ -763,6 +774,28 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
 
         <hr>
 
+<h3>Complete tool catalog (40 tools)</h3>
+        <table>
+            <thead><tr><th>Category</th><th>Tools</th><th>Purpose</th></tr></thead>
+            <tbody>
+                <tr><td>Market overview</td><td><code>get_market_overview</code>, <code>get_sector_performance</code>, <code>get_industry_performance</code>, <code>get_country_performance</code>, <code>get_capitalization_performance</code>, <code>get_sector_specific_industry_performance</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>Earnings</td><td><code>earnings_premarket_screener</code>, <code>earnings_afterhours_screener</code>, <code>earnings_trading_screener</code>, <code>earnings_winners_screener</code>, <code>upcoming_earnings_screener</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>Fundamentals / technical</td><td><code>get_stock_fundamentals</code>, <code>get_multiple_stocks_fundamentals</code>, <code>get_moving_average_position</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>News</td><td><code>get_stock_news</code>, <code>get_market_news</code>, <code>get_sector_news</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>SEC / EDGAR</td><td><code>get_sec_filings</code>, <code>get_major_sec_filings</code>, <code>get_insider_sec_filings</code>, <code>get_sec_filing_summary</code>, <code>get_edgar_filing_content</code>, <code>get_multiple_edgar_filing_contents</code>, <code>get_edgar_company_filings</code>, <code>get_edgar_company_facts</code>, <code>get_edgar_company_concept</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>Field discovery</td><td><code>list_available_fields</code>, <code>get_field_categories</code>, <code>describe_field</code>, <code>search_fields</code>, <code>validate_fields</code></td><td>MCP tools grouped by workflow</td></tr>
+            </tbody>
+        </table>
+        <h2 id="security">Security and Docker</h2>
+        <ul>
+            <li>Keep <code>FINVIZ_API_KEY</code> and <code>EDGAR_USER_AGENT</code> in environment variables or a protected client config; never paste them into chat or commit them.</li>
+            <li>Never share authenticated URLs. Browser screener links must not contain <code>auth=</code> parameters.</li>
+            <li><code>finviz-mcp-server doctor</code> reports missing/rejected credentials without printing the key.</li>
+            <li>For Docker or remote HTTP/SSE, use <code>MCP_TRANSPORT=sse</code> (or <code>streamable-http</code>), keep <code>MCP_HOST=127.0.0.1</code> unless intentionally exposing the service, and configure <code>MCP_ALLOWED_HOSTS</code>/<code>MCP_ALLOWED_ORIGINS</code> for external hostnames. Put TLS and authentication in a reverse proxy when exposing beyond localhost.</li>
+            <li>The server validates Host/Origin headers for HTTP/SSE to reduce DNS-rebinding risk; loopback hosts are allowed by default.</li>
+        </ul>
+
         <h2 id="troubleshooting">9. Troubleshooting</h2>
 
         <h3>MCP server isn't detected</h3>
@@ -860,7 +893,7 @@ Return the result as:
                 <li>Past figures and examples are not indicative of future results.</li>
                 <li>Comply with Finviz's Terms of Service and API rate limits.</li>
             </ul>
-            <p style="margin-top: 1rem; font-size: 0.85rem;"><em>Last updated: 2026-05-10 | finviz-mcp-server compatible</em></p>
+            <p style="margin-top: 1rem; font-size: 0.85rem;"><em>Last updated: 2026-12-20 | finviz-mcp-server compatible</em></p>
         </div>
     </div>
 </body>

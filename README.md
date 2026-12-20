@@ -56,6 +56,8 @@ Environment variables:
 - `MCP_TRANSPORT`: Transport mode (`stdio` default, `sse`, or `streamable-http`)
 - `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)
 - `MCP_PORT`: HTTP/SSE port (default `8000`)
+- `MCP_ALLOWED_HOSTS`: Extra allowed Host headers for HTTP/SSE (comma-separated)
+- `MCP_ALLOWED_ORIGINS`: Extra allowed Origin headers for HTTP/SSE (comma-separated)
 - `LOG_LEVEL`: Logging level (`INFO`, `DEBUG`, `WARNING`, `ERROR`; default `INFO`)
 - `RATE_LIMIT_REQUESTS_PER_MINUTE`: Delay each request attempt by 60 divided by this value in seconds (default 100, or 0.6 seconds). Concurrent requests do not share a global quota.
 
@@ -109,7 +111,7 @@ docker run -d -p 127.0.0.1:8000:8000 \
   finviz-mcp-server
 ```
 
-When running directly on the host, `MCP_HOST` defaults to `127.0.0.1`. Only set `MCP_HOST=0.0.0.0` when you intentionally need network exposure, and restrict access at the host/firewall/reverse-proxy layer.
+When running directly on the host, `MCP_HOST` defaults to `127.0.0.1`. Only set `MCP_HOST=0.0.0.0` when you intentionally need network exposure, and restrict access at the host/firewall/reverse-proxy layer. HTTP/SSE transports enforce DNS-rebinding protection with Host/Origin validation: loopback Host headers are allowed by default, and external hostnames/origins must be listed in `MCP_ALLOWED_HOSTS` / `MCP_ALLOWED_ORIGINS` (comma-separated).
 
 ## Tool Examples
 

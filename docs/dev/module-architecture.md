@@ -1,0 +1,17 @@
+# Module Architecture and Ownership
+
+`server.py` and `base.py` were split incrementally to keep public MCP tool contracts stable while giving each concern a clear owner.
+
+| Module | Responsibility | Target |
+|---|---|---|
+| `src/server.py` | FastMCP tool registration, validation, orchestration | Keep tool contracts in one place; extract formatting/transport helpers as they grow |
+| `src/server_formatters.py` | Earnings/screening text formatting and browser URL generation | Formatting-only, independently testable |
+| `src/finviz_client/base.py` | HTTP session, retries, rate limiting, CSV fetch/parse, field mapping | Transport and data-contract owner |
+| `src/finviz_client/filter_builder.py` | Filter dictionary to Finviz parameter conversion | Pure conversion mixin; no network I/O |
+| `src/transport_security.py` | HTTP/SSE Host/Origin validation settings | Security policy, no tool logic |
+| `src/utils/` | Validation, formatting, credential-safe diagnostics | Shared utilities |
+
+## Size Target
+
+- New or substantially changed modules should stay below roughly 1,500 lines; larger legacy modules should be split by the responsibility above when touched.
+- `src/server.py` and `src/finviz_client/base.py` are still larger than the target and remain tracked for further extraction under issue #83. This split reduces `server.py` and `base.py` by moving formatting and filter conversion into focused modules without changing MCP tool names or signatures.
