@@ -12,6 +12,11 @@ from .finviz_client.news import FinvizNewsClient
 from .finviz_client.screener import FinvizScreener
 from .finviz_client.sec_filings import FinvizSECFilingsClient
 from .finviz_client.sector_analysis import FinvizSectorAnalysisClient
+from .kanchi_dividend import (
+    build_kanchi_dividend_filters,
+    format_kanchi_dividend_report,
+    rank_kanchi_dividends,
+)
 from .relative_strength import (
     build_relative_strength_filters,
     format_relative_strength_report,
@@ -3935,6 +3940,94 @@ def relative_strength_screener(
     except Exception as e:
         _raise_if_sensitive(e)
         logger.error(f"Error in relative_strength_screener: {str(e)}")
+        raise
+
+
+@server.tool()
+def kanchi_dividend_screener(
+    yield_floor: float = 3.5,
+    max_pe: float = 20.0,
+    max_pb: float = 2.0,
+    max_pe_pb: float = 25.0,
+    max_payout_ratio: float = 70.0,
+    market_cap: str = "midover",
+    min_dividend_growth_3y: float = 5.0,
+    exclude_sectors: Optional[List[str]] = None,
+    max_results: int = 20,
+) -> List[TextContent]:
+    """Screen high-dividend stocks using Kanchi-style first-pass criteria.
+
+    This is a Finviz-based first pass: it applies yield, valuation (P/E x P/B),
+    payout ratio, market-cap, growth filters and emits simple safety flags.
+    Full Kanchi due diligence still requires FCF/adjusted-EPS coverage and
+    event/sector-specific checks.
+
+    Args:
+        yield_floor: Minimum dividend yield percent (default 3.5).
+        max_pe: Maximum P/E ratio (default 20).
+        max_pb: Maximum P/B ratio (default 2.0).
+        max_pe_pb: Maximum P/E x P/B product (default 25).
+        max_payout_ratio: Maximum payout ratio percent (default 70).
+        market_cap: Finviz market-cap filter (default midover).
+        min_dividend_growth_3y: Minimum 3-year dividend growth percent (default 5).
+        exclude_sectors: Optional sectors to exclude.
+        max_results: Maximum number of results (1-100, default 20).
+    """
+    try:
+        if not validate_market_cap(market_cap):
+            raise ValueError(f"Invalid market_cap: {market_cap}")
+        for name, value in (
+            ("yield_floor", yield_floor),
+            ("max_pe", max_pe),
+            ("max_pb", max_pb),
+            ("max_pe_pb", max_pe_pb),
+            ("max_payout_ratio", max_payout_ratio),
+            ("min_dividend_growth_3y", min_dividend_growth_3y),
+        ):
+            if not isinstance(value, (int, float)) or value <= 0:
+                raise ValueError(f"Invalid {name}: {value}")
+        if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
+            raise ValueError("max_results must be between 1 and 100")
+        sectors = list(exclude_sectors or [])
+        for sector in sectors:
+            if not validate_sector(sector):
+                raise ValueError(f"Invalid exclude_sector: {sector}")
+
+        filters = build_kanchi_dividend_filters(
+            market_cap,
+            float(yield_floor),
+            float(max_pe),
+            float(max_pb),
+            float(min_dividend_growth_3y),
+        )
+        rows = finviz_screener.screen_stocks_raw(
+            filters, order="-dividendyield", max_results=500
+        )
+        ranked = rank_kanchi_dividends(
+            rows,
+            yield_floor=float(yield_floor),
+            max_pe=float(max_pe),
+            max_pb=float(max_pb),
+            max_pe_pb=float(max_pe_pb),
+            max_payout_ratio=float(max_payout_ratio),
+            exclude_sectors=sectors,
+            max_results=max_results,
+        )
+        lines = format_kanchi_dividend_report(
+            ranked,
+            filters,
+            yield_floor=float(yield_floor),
+            max_pe=float(max_pe),
+            max_pb=float(max_pb),
+            max_pe_pb=float(max_pe_pb),
+            max_payout_ratio=float(max_payout_ratio),
+        )
+        return [TextContent(type="text", text="\n".join(lines))]
+    except FinvizError:
+        raise
+    except Exception as e:
+        _raise_if_sensitive(e)
+        logger.error(f"Error in kanchi_dividend_screener: {str(e)}")
         raise
 
 

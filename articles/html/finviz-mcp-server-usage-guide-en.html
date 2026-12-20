@@ -626,7 +626,7 @@ stock_fundamentals = get_stock_fundamentals(
         <h3>4.3 Filtering for REITs</h3>
         <p><code>dividend_growth_screener</code> does not have a sector argument, so to focus on REITs you can either:</p>
         <ul>
-            <li>Use <code>custom_screener</code>, <code>relative_strength_screener</code> with a sector filter, or</li>
+            <li>Use <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code> with a sector filter, or</li>
             <li>Take the output of <code>dividend_growth_screener</code> and post-filter via <code>get_multiple_stocks_fundamentals</code> to keep only <code>sector == "Real Estate"</code> rows.</li>
         </ul>
 
@@ -637,7 +637,7 @@ reit_results = custom_screener(
 )</code></pre>
 
         <div class="highlight-box">
-            <strong>ℹ️</strong> <code>custom_screener</code>, <code>relative_strength_screener</code>'s <code>filters</code> is <strong>a raw Finviz filter string</strong> (e.g. <code>"sec_realestate,fa_div_o4"</code>), not a dict. Common prefixes: <code>cap_</code> (market cap), <code>fa_</code> (fundamentals), <code>ta_</code> (technicals), <code>sec_</code> (sector), <code>ind_</code> (industry), <code>geo_</code> (country), <code>sh_</code> (share data).
+            <strong>ℹ️</strong> <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code>'s <code>filters</code> is <strong>a raw Finviz filter string</strong> (e.g. <code>"sec_realestate,fa_div_o4"</code>), not a dict. Common prefixes: <code>cap_</code> (market cap), <code>fa_</code> (fundamentals), <code>ta_</code> (technicals), <code>sec_</code> (sector), <code>ind_</code> (industry), <code>geo_</code> (country), <code>sh_</code> (share data).
         </div>
 
         <h3>Sample dividend prompt</h3>
@@ -757,7 +757,7 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
                 <tr><td>Screening</td><td><code>technical_analysis_screener</code></td><td>Technical filters</td></tr>
                 <tr><td>Screening</td><td><code>dividend_growth_screener</code></td><td>Dividend growers</td></tr>
                 <tr><td>Screening</td><td><code>etf_screener</code></td><td>ETFs</td></tr>
-                <tr><td>Screening</td><td><code>custom_screener</code>, <code>relative_strength_screener</code></td><td>Arbitrary custom filters</td></tr>
+                <tr><td>Screening</td><td><code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code></td><td>Arbitrary custom filters</td></tr>
                 <tr><td>Earnings</td><td><code>upcoming_earnings_screener</code></td><td>Earnings calendar</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code></td><td>Pre-market earnings reactions</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_afterhours_screener</code></td><td>After-hours earnings reactions</td></tr>
@@ -774,12 +774,12 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
 
         <hr>
 
-<h3>Complete tool catalog (41 tools)</h3>
+<h3>Complete tool catalog (42 tools)</h3>
         <table>
             <thead><tr><th>Category</th><th>Tools</th><th>Purpose</th></tr></thead>
             <tbody>
                 <tr><td>Market overview</td><td><code>get_market_overview</code>, <code>get_sector_performance</code>, <code>get_industry_performance</code>, <code>get_country_performance</code>, <code>get_capitalization_performance</code>, <code>get_sector_specific_industry_performance</code></td><td>MCP tools grouped by workflow</td></tr>
-                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code>, <code>earnings_afterhours_screener</code>, <code>earnings_trading_screener</code>, <code>earnings_winners_screener</code>, <code>upcoming_earnings_screener</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>Fundamentals / technical</td><td><code>get_stock_fundamentals</code>, <code>get_multiple_stocks_fundamentals</code>, <code>get_moving_average_position</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>News</td><td><code>get_stock_news</code>, <code>get_market_news</code>, <code>get_sector_news</code></td><td>MCP tools grouped by workflow</td></tr>

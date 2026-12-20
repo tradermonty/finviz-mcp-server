@@ -628,7 +628,7 @@ stock_fundamentals = get_stock_fundamentals(
         <h3>4.3 REIT への絞り込み</h3>
         <p><code>dividend_growth_screener</code> 自体にはセクター指定機能がないため、REIT に絞り込む場合は次のいずれかで対応します:</p>
         <ul>
-            <li><code>custom_screener</code>, <code>relative_strength_screener</code> でセクター条件を含めたカスタムフィルタを作る</li>
+            <li><code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code> でセクター条件を含めたカスタムフィルタを作る</li>
             <li><code>dividend_growth_screener</code> の結果を取得後、<code>get_multiple_stocks_fundamentals</code> でセクターを取得して post-filter する</li>
         </ul>
 
@@ -639,7 +639,7 @@ reit_results = custom_screener(
 )</code></pre>
 
         <div class="highlight-box">
-            <strong>ℹ️</strong> <code>custom_screener</code>, <code>relative_strength_screener</code> の <code>filters</code> は dict ではなく <strong>Finviz の raw フィルタ文字列</strong>（例: <code>"sec_realestate,fa_div_o4"</code>）です。プレフィックス: <code>cap_</code>（時価総額）/ <code>fa_</code>（ファンダ）/ <code>ta_</code>（テクニカル）/ <code>sec_</code>（セクター）/ <code>ind_</code>（業種）/ <code>geo_</code>（国）/ <code>sh_</code>（取引データ）。
+            <strong>ℹ️</strong> <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code> の <code>filters</code> は dict ではなく <strong>Finviz の raw フィルタ文字列</strong>（例: <code>"sec_realestate,fa_div_o4"</code>）です。プレフィックス: <code>cap_</code>（時価総額）/ <code>fa_</code>（ファンダ）/ <code>ta_</code>（テクニカル）/ <code>sec_</code>（セクター）/ <code>ind_</code>（業種）/ <code>geo_</code>（国）/ <code>sh_</code>（取引データ）。
         </div>
 
         <h3>配当株分析プロンプト例</h3>
@@ -759,7 +759,7 @@ reit_results = custom_screener(
                 <tr><td>スクリーニング</td><td><code>technical_analysis_screener</code></td><td>テクニカル条件指定</td></tr>
                 <tr><td>スクリーニング</td><td><code>dividend_growth_screener</code></td><td>配当成長株</td></tr>
                 <tr><td>スクリーニング</td><td><code>etf_screener</code></td><td>ETF</td></tr>
-                <tr><td>スクリーニング</td><td><code>custom_screener</code>, <code>relative_strength_screener</code></td><td>任意条件のカスタム</td></tr>
+                <tr><td>スクリーニング</td><td><code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code></td><td>任意条件のカスタム</td></tr>
                 <tr><td>決算</td><td><code>upcoming_earnings_screener</code></td><td>決算カレンダー</td></tr>
                 <tr><td>決算</td><td><code>earnings_premarket_screener</code></td><td>寄り付き前決算反応</td></tr>
                 <tr><td>決算</td><td><code>earnings_afterhours_screener</code></td><td>引け後決算反応</td></tr>
@@ -776,12 +776,12 @@ reit_results = custom_screener(
 
         <hr>
 
-<h3>Complete tool catalog (41 tools)</h3>
+<h3>Complete tool catalog (42 tools)</h3>
         <table>
             <thead><tr><th>カテゴリ</th><th>ツール</th><th>用途</th></tr></thead>
             <tbody>
                 <tr><td>Market overview</td><td><code>get_market_overview</code>, <code>get_sector_performance</code>, <code>get_industry_performance</code>, <code>get_country_performance</code>, <code>get_capitalization_performance</code>, <code>get_sector_specific_industry_performance</code></td><td>ワークフロー別のMCPツール</td></tr>
-                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code></td><td>ワークフロー別のMCPツール</td></tr>
+                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code></td><td>ワークフロー別のMCPツール</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code>, <code>earnings_afterhours_screener</code>, <code>earnings_trading_screener</code>, <code>earnings_winners_screener</code>, <code>upcoming_earnings_screener</code></td><td>ワークフロー別のMCPツール</td></tr>
                 <tr><td>Fundamentals / technical</td><td><code>get_stock_fundamentals</code>, <code>get_multiple_stocks_fundamentals</code>, <code>get_moving_average_position</code></td><td>ワークフロー別のMCPツール</td></tr>
                 <tr><td>News</td><td><code>get_stock_news</code>, <code>get_market_news</code>, <code>get_sector_news</code></td><td>ワークフロー別のMCPツール</td></tr>

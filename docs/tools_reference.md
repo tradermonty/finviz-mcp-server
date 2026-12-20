@@ -2,7 +2,7 @@
 
 Generated from the registered FastMCP tools by `scripts/generate_tools_reference.py`.
 
-Total tools: 41
+Total tools: 42
 
 ## `earnings_screener`
 
@@ -542,4 +542,25 @@ Select stocks beating a benchmark on both 3-month and 6-month performance.
 | `min_price` | `integer | number | string` | no | `10` |
 | `min_avg_volume` | `string | integer | number` | no | `o500` |
 | `max_results` | `integer` | no | `30` |
+
+## `kanchi_dividend_screener`
+
+Screen high-dividend stocks using Kanchi-style first-pass criteria.
+
+    This is a Finviz-based first pass: it applies yield, valuation (P/E x P/B),
+    payout ratio, market-cap, growth filters and emits simple safety flags.
+    Full Kanchi due diligence still requires FCF/adjusted-EPS coverage and
+    event/sector-specific checks.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `yield_floor` | `number` | no | `3.5` |
+| `max_pe` | `number` | no | `20.0` |
+| `max_pb` | `number` | no | `2.0` |
+| `max_pe_pb` | `number` | no | `25.0` |
+| `max_payout_ratio` | `number` | no | `70.0` |
+| `market_cap` | `string` | no | `midover` |
+| `min_dividend_growth_3y` | `number` | no | `5.0` |
+| `exclude_sectors` | `list[string]` | no | `null` |
+| `max_results` | `integer` | no | `20` |
 
