@@ -266,7 +266,7 @@ def test_generated_screener_links_never_include_credentials(monkeypatch):
 async def test_mcp_masks_exception_attributes(monkeypatch, caplog, error):
     monkeypatch.setenv("FINVIZ_API_KEY", SECRET)
     monkeypatch.setattr(
-        server.finviz_screener, "volume_surge_screener", Mock(side_effect=error)
+        FinvizScreener, "volume_surge_screener", Mock(side_effect=error)
     )
     with pytest.raises(ToolError) as exc:
         await server.server.call_tool("volume_surge_screener", {})

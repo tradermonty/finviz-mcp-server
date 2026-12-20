@@ -14,6 +14,7 @@ DOCS = [
     ROOT / "docs" / "tools_reference.md",
     ROOT / "docs" / "development_guide.md",
     ROOT / "docs" / "setup.md",
+    ROOT / "tests" / "README.md",
 ]
 LEGACY_STRINGS = (
     "finviz_get_",
@@ -31,7 +32,6 @@ LEGACY_STRINGS = (
     "export.ashx",
     "IMPLEMENTATION_COMPLETE",
     "MCP_SERVER_PORT",
-    "test_live_features",
 )
 
 
@@ -60,3 +60,22 @@ def test_local_markdown_links_exist(path):
             continue
         resolved = (path.parent / target_path).resolve()
         assert resolved.exists(), f"{path.name} has broken link: {target}"
+
+
+def test_legacy_test_runners_and_manual_scripts_are_separated():
+    assert not (ROOT / "run_tests.py").exists()
+    assert not (ROOT / "run_release_tests.py").exists()
+    for removed in (
+        "test_all_features.py",
+        "test_analysis.py",
+        "debug_screener.py",
+        "run_comprehensive_test.py",
+        "test_mcp_system_validation.py",
+        "test_volume_surge_screener.py",
+        "test_uptrend_screener.py",
+        "test_comprehensive_finviz_parameters.py",
+    ):
+        assert not (ROOT / "tests" / removed).exists()
+    manual = ROOT / "scripts" / "manual"
+    assert (manual / "README.md").exists()
+    assert (manual / "analysis_volume_surge.py").exists()
