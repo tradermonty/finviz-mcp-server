@@ -2,10 +2,20 @@
 import logging
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional, Union, cast
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Union,
+    cast,
+)
 from zoneinfo import ZoneInfo
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
 from mcp.types import TextContent
 
 from .canslim import (
@@ -47,6 +57,7 @@ from .relative_strength import (
     format_relative_strength_report,
     rank_relative_strength,
 )
+from .request_context import get_request_api_key, use_request_api_key
 from .server_formatters import _format_earnings_trading_list  # noqa: F401
 from .server_formatters import (
     _format_earnings_afterhours_list,
@@ -90,7 +101,30 @@ def _resolve_log_level(level_name: Optional[str]) -> int:
 logging.basicConfig(level=_resolve_log_level(os.getenv("LOG_LEVEL", "INFO")))
 logger = logging.getLogger(__name__)
 
-server = FastMCP("Finviz MCP Server", instructions=server_instructions())
+ApiKeyResolver = Callable[[Context[Any, Any, Any]], Awaitable[Optional[str]]]
+
+
+class FinvizFastMCP(FastMCP):
+    """FastMCP with an optional per-request Finviz key hook.
+
+    Local (stdio) use leaves ``api_key_resolver`` unset, so tools behave
+    exactly as before. A hosted deployment sets it to a coroutine that reads
+    the caller's key (for example from their OAuth token); every tool call
+    then runs with only that key, and with no key if it returns None.
+    """
+
+    api_key_resolver: Optional[ApiKeyResolver] = None
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        resolver = self.api_key_resolver
+        if resolver is None:
+            return await super().call_tool(name, arguments)
+        api_key = await resolver(self.get_context())
+        with use_request_api_key(api_key):
+            return await super().call_tool(name, arguments)
+
+
+server = FinvizFastMCP("Finviz MCP Server", instructions=server_instructions())
 register_prompts(server)
 
 # Initialize Finviz clients
@@ -115,6 +149,9 @@ def _known_finviz_secrets() -> tuple[str, ...]:
         key = getattr(client, "api_key", None)
         if key:
             secrets.append(key)
+    request_key = get_request_api_key()
+    if request_key:
+        secrets.append(request_key)
     return tuple(secrets)
 
 
