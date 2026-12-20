@@ -16,6 +16,11 @@ from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from src.finviz_client.base import FinvizClient
+from src.request_context import get_request_api_key
+from src.server import FinvizFastMCP
+from starlette.testclient import TestClient
+
 from finviz_cloud.app import (
     CloudSettings,
     PerUserRateLimiter,
@@ -23,11 +28,6 @@ from finviz_cloud.app import (
     offload_sync_tools,
 )
 from finviz_cloud.tokens import TokenCodec
-from starlette.testclient import TestClient
-
-from src.finviz_client.base import FinvizClient
-from src.request_context import get_request_api_key
-from src.server import FinvizFastMCP
 
 REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
 BASE = "https://finviz.test"

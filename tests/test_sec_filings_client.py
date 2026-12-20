@@ -72,6 +72,17 @@ async def test_get_sec_filings_mcp_rejects_non_positive_limits(monkeypatch, kwar
     sec.get_sec_filings.assert_not_called()
 
 
+@pytest.mark.parametrize("kwargs", [{"days_back": True}, {"max_results": True}])
+async def test_get_sec_filings_mcp_rejects_bool_limits(monkeypatch, kwargs):
+    sec = Mock()
+    monkeypatch.setattr(server_module, "finviz_sec", sec)
+    with pytest.raises(ToolError, match="valid integer"):
+        await server_module.server.call_tool(
+            "get_sec_filings", {"ticker": "AAPL", **kwargs}
+        )
+    sec.get_sec_filings.assert_not_called()
+
+
 def test_get_sec_filings_filters_and_limits(client):
     client._make_request = Mock(return_value=_response(_csv()))
     filings = client.get_sec_filings(

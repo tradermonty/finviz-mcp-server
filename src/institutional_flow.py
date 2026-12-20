@@ -229,12 +229,19 @@ def format_institutional_flow_report(
         f"ownership range: {min_ownership:g}-{max_ownership:g}% | "
         f"minimum IPO age: {min_ipo_age_days} days",
         "Note: Finviz Institutional Transactions is a snapshot metric, not a 13F quarter-over-quarter flow.",
-        "Mixed direction mode interleaves the strongest accumulation and distribution rows.",
-        f"Selected: {len(rows)}",
-        "",
-        "| # | Ticker | Company | Sector | Price | Score | Signal | InstOwn | InstTrans | InsiderTrans | 3M Perf | IPO Date | Flags |",
-        "|---:|---|---|---|---:|---:|---|---:|---:|---:|---:|---|---|",
     ]
+    if direction == "all":
+        lines.append(
+            "Mixed direction mode interleaves the strongest accumulation and distribution rows."
+        )
+    lines.extend(
+        [
+            f"Selected: {len(rows)}",
+            "",
+            "| # | Ticker | Company | Sector | Price | Score | Signal | InstOwn | InstTrans | InsiderTrans | 3M Perf | IPO Date | Flags |",
+            "|---:|---|---|---|---:|---:|---|---:|---:|---:|---:|---|---|",
+        ]
+    )
     for index, row in enumerate(rows, 1):
         stock = row.stock
         price = f"${stock.price:.2f}" if stock.price is not None else "N/A"

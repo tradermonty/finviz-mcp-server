@@ -28,19 +28,18 @@ from typing import Any, Awaitable, Callable, Optional, cast
 from urllib.parse import urlparse
 
 import anyio
-from pydantic import AnyHttpUrl
-from starlette.applications import Starlette
-from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
-
 from mcp.server.auth.provider import ProviderTokenVerifier, construct_redirect_uri
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyHttpUrl
 from src.finviz_client.base import FinvizAuthenticationError, FinvizClient
 from src.request_context import use_request_api_key
 from src.server import FinvizFastMCP
 from src.server import server as finviz_server
 from src.server_instructions import server_instructions
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from .provider import (
     DEFAULT_REDIRECT_URIS,

@@ -15,6 +15,8 @@ from typing import (
 )
 from zoneinfo import ZoneInfo
 
+from pydantic import StrictInt
+
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.types import TextContent
 
@@ -2827,8 +2829,8 @@ def upcoming_earnings_screener(
 def get_sec_filings(
     ticker: str,
     form_types: Optional[List[str]] = None,
-    days_back: int = 30,
-    max_results: int = 50,
+    days_back: StrictInt = 30,
+    max_results: StrictInt = 50,
     sort_by: str = "filing_date",
     sort_order: str = "desc",
 ) -> List[TextContent]:
@@ -2913,7 +2915,7 @@ def get_sec_filings(
 
 
 @server.tool()
-def get_major_sec_filings(ticker: str, days_back: int = 90) -> List[TextContent]:
+def get_major_sec_filings(ticker: str, days_back: StrictInt = 90) -> List[TextContent]:
     """
     主要なSECファイリング（10-K, 10-Q, 8-K等）を取得
 
@@ -2994,7 +2996,9 @@ def get_major_sec_filings(ticker: str, days_back: int = 90) -> List[TextContent]
 
 
 @server.tool()
-def get_insider_sec_filings(ticker: str, days_back: int = 30) -> List[TextContent]:
+def get_insider_sec_filings(
+    ticker: str, days_back: StrictInt = 30
+) -> List[TextContent]:
     """
     インサイダー取引関連のSECファイリング（フォーム3, 4, 5等）を取得
 
@@ -3074,7 +3078,7 @@ def get_insider_sec_filings(ticker: str, days_back: int = 30) -> List[TextConten
 
 
 @server.tool()
-def get_sec_filing_summary(ticker: str, days_back: int = 90) -> List[TextContent]:
+def get_sec_filing_summary(ticker: str, days_back: StrictInt = 90) -> List[TextContent]:
     """
     指定期間のSECファイリング概要とサマリーを取得
 
