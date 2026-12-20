@@ -16,13 +16,18 @@ from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from finviz_cloud.app import (
+    CloudSettings,
+    PerUserRateLimiter,
+    build_app,
+    offload_sync_tools,
+)
+from finviz_cloud.tokens import TokenCodec
+from starlette.testclient import TestClient
+
 from src.finviz_client.base import FinvizClient
 from src.request_context import get_request_api_key
 from src.server import FinvizFastMCP
-from starlette.testclient import TestClient
-
-from finviz_cloud.app import CloudSettings, build_app, offload_sync_tools
-from finviz_cloud.tokens import TokenCodec
 
 REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
 BASE = "https://finviz.test"
@@ -336,3 +341,37 @@ def test_hosted_instructions(monkeypatch: pytest.MonkeyPatch) -> None:
         assert "provided per user through OAuth" in instructions
         assert "Elite API key is missing" not in instructions
         assert KEY_A not in instructions
+
+
+def test_rate_limiter_reclaims_idle_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [0.0]
+    monkeypatch.setattr("finviz_cloud.app.time.monotonic", lambda: now[0])
+    limiter = PerUserRateLimiter(calls_per_minute=5)
+    for index in range(1000):
+        limiter.check(f"user-{index}")
+    assert len(limiter._calls) == 1000
+
+    now[0] = 120.0
+    limiter.check("new-user")
+    assert set(limiter._calls) == {"new-user"}
+
+
+def test_rate_limiter_preserves_active_window_and_boundaries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = [0.0]
+    monkeypatch.setattr("finviz_cloud.app.time.monotonic", lambda: now[0])
+    limiter = PerUserRateLimiter(calls_per_minute=2)
+    limiter.check("active")
+    now[0] = 30.0
+    limiter.check("active")
+    now[0] = 60.0
+    limiter.check("other")
+    assert set(limiter._calls) == {"active", "other"}
+    with pytest.raises(RuntimeError, match="Rate limit reached"):
+        limiter.check("active")
+
+    now[0] = 61.0
+    limiter.check("active")
+    assert len(limiter._calls["active"]) == 2
+    assert limiter._calls["other"][0] == 60.0

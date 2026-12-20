@@ -81,6 +81,59 @@ def test_rank_institutional_flows_accumulation_and_distribution():
     assert "INSIDER-BUYING" in _flags_for(accumulating)
 
 
+def test_rank_institutional_flows_all_interleaves_both_directions():
+    candidates = [
+        make_stock_data(
+            "ACC6",
+            institutional_ownership=50.0,
+            institutional_transactions=6.0,
+            insider_transactions=0.0,
+        ),
+        make_stock_data(
+            "ACC7",
+            institutional_ownership=50.0,
+            institutional_transactions=7.0,
+            insider_transactions=0.0,
+        ),
+        make_stock_data(
+            "DIS",
+            institutional_ownership=50.0,
+            institutional_transactions=-30.0,
+            insider_transactions=0.0,
+        ),
+    ]
+    two = rank_institutional_flows(
+        candidates,
+        direction="all",
+        min_change_percent=5,
+        min_ownership=10,
+        max_ownership=90,
+        max_results=2,
+        min_ipo_age_days=0,
+    )
+    assert [row.stock.ticker for row in two] == ["ACC6", "DIS"]
+    three = rank_institutional_flows(
+        candidates,
+        direction="all",
+        min_change_percent=5,
+        min_ownership=10,
+        max_ownership=90,
+        max_results=3,
+        min_ipo_age_days=0,
+    )
+    assert [row.stock.ticker for row in three] == ["ACC6", "DIS", "ACC7"]
+    one_sided = rank_institutional_flows(
+        candidates[:2],
+        direction="all",
+        min_change_percent=5,
+        min_ownership=10,
+        max_ownership=90,
+        max_results=10,
+        min_ipo_age_days=0,
+    )
+    assert [row.stock.ticker for row in one_sided] == ["ACC6", "ACC7"]
+
+
 def test_ipo_age_parsing_and_recent_ipo_exclusion():
     as_of = datetime(2026, 12, 20).date()
     recent = make_stock_data(

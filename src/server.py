@@ -2844,9 +2844,21 @@ def get_sec_filings(
         sort_order: ソート順序 ("asc", "desc")
     """
     try:
-        # Validate ticker
+        # Validate ticker and limits before contacting Finviz
         if not validate_ticker(ticker):
             raise ValueError(f"Invalid ticker: {ticker}")
+        if (
+            isinstance(days_back, bool)
+            or not isinstance(days_back, int)
+            or days_back <= 0
+        ):
+            raise ValueError("days_back must be a positive integer")
+        if (
+            isinstance(max_results, bool)
+            or not isinstance(max_results, int)
+            or max_results <= 0
+        ):
+            raise ValueError("max_results must be a positive integer")
 
         # Get SEC filings data
         filings = finviz_sec.get_sec_filings(
@@ -2910,9 +2922,15 @@ def get_major_sec_filings(ticker: str, days_back: int = 90) -> List[TextContent]
         days_back: 過去何日分のファイリング (デフォルト: 90日)
     """
     try:
-        # Validate ticker
+        # Validate ticker and days_back before contacting Finviz
         if not validate_ticker(ticker):
             raise ValueError(f"Invalid ticker: {ticker}")
+        if (
+            isinstance(days_back, bool)
+            or not isinstance(days_back, int)
+            or days_back <= 0
+        ):
+            raise ValueError("days_back must be a positive integer")
 
         # Get major filings
         filings = finviz_sec.get_major_filings(ticker, days_back)
@@ -2985,9 +3003,15 @@ def get_insider_sec_filings(ticker: str, days_back: int = 30) -> List[TextConten
         days_back: 過去何日分のファイリング (デフォルト: 30日)
     """
     try:
-        # Validate ticker
+        # Validate ticker and days_back before contacting Finviz
         if not validate_ticker(ticker):
             raise ValueError(f"Invalid ticker: {ticker}")
+        if (
+            isinstance(days_back, bool)
+            or not isinstance(days_back, int)
+            or days_back <= 0
+        ):
+            raise ValueError("days_back must be a positive integer")
 
         # Get insider filings
         filings = finviz_sec.get_insider_filings(ticker, days_back)
@@ -3059,9 +3083,15 @@ def get_sec_filing_summary(ticker: str, days_back: int = 90) -> List[TextContent
         days_back: 過去何日分の概要 (デフォルト: 90日)
     """
     try:
-        # Validate ticker
+        # Validate ticker and days_back before contacting Finviz
         if not validate_ticker(ticker):
             raise ValueError(f"Invalid ticker: {ticker}")
+        if (
+            isinstance(days_back, bool)
+            or not isinstance(days_back, int)
+            or days_back <= 0
+        ):
+            raise ValueError("days_back must be a positive integer")
 
         # Get filing summary
         summary = finviz_sec.get_filing_summary(ticker, days_back)
@@ -4529,6 +4559,8 @@ def institutional_flow_tracker(
 
     Args:
         direction: accumulation, distribution, or all (default accumulation).
+            In all mode, accumulation and distribution rows are interleaved by
+            strength so neither side is crowded out by the result limit.
         market_cap: Finviz market-cap filter (default midover).
         min_price: Minimum stock price (default 10).
         min_avg_volume: Finviz average-volume filter (default o500).

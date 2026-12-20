@@ -176,6 +176,20 @@ def rank_garp(
             or stock.debt_to_equity is None
         ):
             continue
+        if not all(
+            math.isfinite(value)
+            for value in (
+                stock.forward_pe,
+                stock.peg,
+                stock.eps_growth_next_y,
+                stock.eps_growth_next_5y,
+                stock.sales_past_5y,
+                stock.roe,
+                stock.profit_margin,
+                stock.debt_to_equity,
+            )
+        ):
+            continue
         if stock.forward_pe <= 0 or stock.forward_pe > max_forward_pe:
             continue
         if stock.peg <= 0 or stock.peg > max_peg:

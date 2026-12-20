@@ -5,6 +5,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from mcp.server.fastmcp.exceptions import ToolError
+from src import server as server_module
 from src.finviz_client.base import FinvizAuthenticationError
 from src.finviz_client.sec_filings import FinvizSECFilingsClient
 
@@ -33,6 +35,41 @@ def _csv(rows=None):
             f"{older},{older},8-K,Current report,https://example.test/f3,https://example.test/d3",
         ]
     return "\n".join(rows)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"days_back": 0}, {"days_back": -1}, {"max_results": 0}, {"max_results": -1}],
+)
+def test_get_sec_filings_rejects_non_positive_limits_before_request(client, kwargs):
+    client._make_request = Mock()
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        client.get_sec_filings("AAPL", **kwargs)
+    client._make_request.assert_not_called()
+
+
+def test_sec_filings_helpers_reject_non_positive_limits(client):
+    client.get_sec_filings = Mock(return_value=[])
+    with pytest.raises(ValueError, match="limit must be a positive integer"):
+        client.get_recent_filings_by_form("AAPL", "10-Q", limit=0)
+    with pytest.raises(ValueError, match="days_back must be a positive integer"):
+        client.get_major_filings("AAPL", days_back=0)
+    with pytest.raises(ValueError, match="days_back must be a positive integer"):
+        client.get_insider_filings("AAPL", days_back=-1)
+    with pytest.raises(ValueError, match="days_back must be a positive integer"):
+        client.get_filing_summary("AAPL", days_back=0)
+    client.get_sec_filings.assert_not_called()
+
+
+@pytest.mark.parametrize("kwargs", [{"days_back": 0}, {"max_results": -1}])
+async def test_get_sec_filings_mcp_rejects_non_positive_limits(monkeypatch, kwargs):
+    sec = Mock()
+    monkeypatch.setattr(server_module, "finviz_sec", sec)
+    with pytest.raises(ToolError, match="must be a positive integer"):
+        await server_module.server.call_tool(
+            "get_sec_filings", {"ticker": "AAPL", **kwargs}
+        )
+    sec.get_sec_filings.assert_not_called()
 
 
 def test_get_sec_filings_filters_and_limits(client):

@@ -10,6 +10,11 @@ from .base import FinvizClient, FinvizError
 logger = logging.getLogger(__name__)
 
 
+def _require_positive_int(name: str, value: Any) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{name} must be a positive integer")
+
+
 class FinvizSECFilingsClient(FinvizClient):
     """Finviz SECファイリングデータクライアント"""
 
@@ -38,6 +43,8 @@ class FinvizSECFilingsClient(FinvizClient):
         Returns:
             SECFilingData オブジェクトのリスト
         """
+        _require_positive_int("days_back", days_back)
+        _require_positive_int("max_results", max_results)
         try:
             # パラメータの構築
             # sort_byがfiling_dateの場合は、Finvizの正しいパラメータ名に変換
@@ -102,6 +109,7 @@ class FinvizSECFilingsClient(FinvizClient):
         Returns:
             SECFilingData オブジェクトのリスト
         """
+        _require_positive_int("limit", limit)
         return self.get_sec_filings(
             ticker=ticker,
             form_types=[form_type],
@@ -124,6 +132,7 @@ class FinvizSECFilingsClient(FinvizClient):
         Returns:
             SECFilingData オブジェクトのリスト
         """
+        _require_positive_int("days_back", days_back)
         major_forms = ["10-K", "10-Q", "8-K", "DEF 14A", "SC 13G", "SC 13D"]
         return self.get_sec_filings(
             ticker=ticker,
@@ -147,6 +156,7 @@ class FinvizSECFilingsClient(FinvizClient):
         Returns:
             SECFilingData オブジェクトのリスト
         """
+        _require_positive_int("days_back", days_back)
         insider_forms = ["3", "4", "5", "11-K"]
         return self.get_sec_filings(
             ticker=ticker,
@@ -246,6 +256,7 @@ class FinvizSECFilingsClient(FinvizClient):
         Returns:
             ファイリング概要の辞書
         """
+        _require_positive_int("days_back", days_back)
         try:
             filings = self.get_sec_filings(
                 ticker,

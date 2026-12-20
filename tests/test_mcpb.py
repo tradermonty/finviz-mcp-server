@@ -167,3 +167,57 @@ def test_launcher_uses_only_extension_settings(settings, expected, capsys):
     assert not any(
         value in err for value in ("synthetic", "inherited", "user@example.com")
     )
+
+
+@pytest.mark.parametrize(
+    "settings,expected",
+    [
+        ({}, ("", "")),
+        (
+            {
+                "MCPB_FINVIZ_API_KEY": "explicit-key",
+                "MCPB_EDGAR_USER_AGENT": "Explicit User explicit@example.com",
+            },
+            ("explicit-key", "Explicit User explicit@example.com"),
+        ),
+    ],
+)
+def test_launcher_blocks_ambient_dotenv_in_fresh_process(tmp_path, settings, expected):
+    (tmp_path / ".env").write_text(
+        "FINVIZ_API_KEY=ambient-key\n"
+        "EDGAR_USER_AGENT=ambient-contact\n"
+        "RATE_LIMIT_REQUESTS_PER_MINUTE=17\n",
+        encoding="utf-8",
+    )
+    script = f"""
+import json, os, runpy, sys, types
+fake = types.ModuleType("src.server")
+fake.cli_main = lambda: None
+sys.modules["src.server"] = fake
+runpy.run_path({str(ROOT / "desktop/main.py")!r}, run_name="__main__")
+import src.finviz_client.base
+print(json.dumps({{
+    "finviz": os.environ.get("FINVIZ_API_KEY"),
+    "edgar": os.environ.get("EDGAR_USER_AGENT"),
+    "rate": os.environ.get("RATE_LIMIT_REQUESTS_PER_MINUTE"),
+}}))
+"""
+    env = {
+        "HOME": os.environ.get("HOME", str(tmp_path)),
+        "PATH": os.environ.get("PATH", ""),
+        "PYTHONPATH": str(ROOT),
+        **settings,
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout.strip().splitlines()[-1])
+    assert (payload["finviz"], payload["edgar"]) == expected
+    assert payload["rate"] is None

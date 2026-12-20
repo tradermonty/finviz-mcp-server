@@ -28,18 +28,19 @@ from typing import Any, Awaitable, Callable, Optional, cast
 from urllib.parse import urlparse
 
 import anyio
+from pydantic import AnyHttpUrl
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+
 from mcp.server.auth.provider import ProviderTokenVerifier, construct_redirect_uri
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import AnyHttpUrl
 from src.finviz_client.base import FinvizAuthenticationError, FinvizClient
 from src.request_context import use_request_api_key
 from src.server import FinvizFastMCP
 from src.server import server as finviz_server
 from src.server_instructions import server_instructions
-from starlette.applications import Starlette
-from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from .provider import (
     DEFAULT_REDIRECT_URIS,
@@ -104,15 +105,31 @@ async def verify_with_finviz(finviz_key: str) -> bool:
 class PerUserRateLimiter:
     """Sliding one-minute window per user, per instance."""
 
-    def __init__(self, calls_per_minute: int) -> None:
+    def __init__(self, calls_per_minute: int, cleanup_interval: float = 60.0) -> None:
         self.calls_per_minute = calls_per_minute
+        self.cleanup_interval = cleanup_interval
         self._calls: dict[str, deque[float]] = defaultdict(deque)
+        self._last_cleanup = time.monotonic()
+
+    @staticmethod
+    def _prune_window(window: deque[float], now: float) -> None:
+        while window and now - window[0] > 60:
+            window.popleft()
+
+    def _cleanup(self, now: float) -> None:
+        for user in list(self._calls):
+            window = self._calls[user]
+            self._prune_window(window, now)
+            if not window:
+                del self._calls[user]
+        self._last_cleanup = now
 
     def check(self, user: str) -> None:
         now = time.monotonic()
+        if now - self._last_cleanup >= self.cleanup_interval:
+            self._cleanup(now)
         window = self._calls[user]
-        while window and now - window[0] > 60:
-            window.popleft()
+        self._prune_window(window, now)
         if len(window) >= self.calls_per_minute:
             raise RuntimeError(
                 "Rate limit reached for this Finviz key; try again in a minute."
