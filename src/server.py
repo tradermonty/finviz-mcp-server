@@ -57,6 +57,7 @@ from .server_formatters import (
     _fundamental_coverage,
     _generate_finviz_url,
     _requested_fundamental_lines,
+    public_screener_url,
 )
 from .transport_security import build_transport_security_settings
 from .utils.diagnostics import (
@@ -3753,6 +3754,33 @@ def get_moving_average_position(ticker: str) -> List[TextContent]:
 # ---------------------------------------------------------------------------
 # Custom Screener Tool
 # ---------------------------------------------------------------------------
+
+
+@server.tool()
+def build_finviz_screener_url(
+    filters: str,
+    view: Literal[
+        "overview", "valuation", "ownership", "performance", "financial", "technical"
+    ] = "overview",
+    order: Optional[str] = None,
+) -> List[TextContent]:
+    """Build a free public Finviz stock screener link without an API key.
+
+    Use this for browser results, including when Elite data is unavailable.
+    Translate user criteria to Finviz codes and return the URL to the user.
+    This tool does not open a browser or retrieve quotes. Some filters may
+    require Elite. Check the active filters on the linked page.
+
+    Args:
+        filters: Comma-separated Finviz codes (up to 30). Small caps yielding
+            over 3%: cap_small,fa_div_o3. Oversold technology stocks:
+            sec_technology,ta_rsi_os30. US stocks with ROE over 15%:
+            geo_usa,fa_roe_o15. Group themes with theme_artificialintelligence|cybersecurity.
+        view: Public results table, default overview.
+        order: Optional sort code, e.g. price or -marketcap (descending).
+    """
+    url = public_screener_url(filters, view, order)
+    return [TextContent(type="text", text=url)]
 
 
 @server.tool()

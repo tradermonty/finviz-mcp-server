@@ -89,7 +89,7 @@ mypy src/  # CI requires zero errors across src/
 
 ## Architecture Overview
 
-- `src/server.py`: FastMCP tool registration and orchestration (47 tools); response formatting is delegated
+- `src/server.py`: FastMCP tool registration and orchestration (48 tools); response formatting is delegated
 - `src/server_formatters.py`: Earnings/screening response formatting and browser screener URL generation
 - `src/finviz_client/base.py`: Finviz HTTP client, retry/rate limiting, CSV contracts, and field mapping
 - `src/finviz_client/filter_builder.py`: Internal filter dictionary to Finviz URL parameter conversion
@@ -117,7 +117,7 @@ See [docs/dev/module-architecture.md](dev/module-architecture.md) for ownership 
 
 Environment variables:
 
-- `FINVIZ_API_KEY`: Finviz Elite API key (required for all Finviz tools)
+- `FINVIZ_API_KEY`: Finviz Elite API key (required to fetch data from Finviz)
 - `EDGAR_USER_AGENT`: Required for the EDGAR API tools only
 - `MCP_TRANSPORT`: `stdio` (default), `sse`, or `streamable-http`
 - `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)

@@ -90,6 +90,11 @@ def test_setup_guides_use_the_installed_cli_and_project_venv():
             command = f"finviz-mcp-server {subcommand} --client claude-desktop"
             assert any(command in block.splitlines() for block in blocks), path.name
             assert parser.parse_args(command.split()[1:]).command == subcommand
+            free = f"finviz-mcp-server {subcommand} --free --client claude-desktop"
+            assert any(free in block.splitlines() for block in blocks), path.name
+            assert parser.parse_args(free.split()[1:]).free
+        assert "build_finviz_screener_url" in setup
+        assert "pipx install" in setup
 
 
 def test_market_overview_smoke_test_and_catalog_describe_etf_quotes():

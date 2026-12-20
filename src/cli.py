@@ -146,7 +146,7 @@ def _write_json_config(path: Path, data: Dict[str, Any]) -> Optional[Path]:
 
 
 def build_server_entry(
-    api_key: str, existing: Optional[Dict[str, Any]] = None
+    api_key: Optional[str], existing: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """Build the MCP server entry, preserving unrelated existing fields."""
     entry: Dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
@@ -155,7 +155,8 @@ def build_server_entry(
     env: Dict[str, Any] = {}
     if isinstance(existing, dict) and isinstance(existing.get("env"), dict):
         env.update(existing["env"])
-    env["FINVIZ_API_KEY"] = api_key
+    if api_key is not None:
+        env["FINVIZ_API_KEY"] = api_key
     env["MCP_TRANSPORT"] = "stdio"
     command, args = resolve_server_command()
     entry["command"] = command
@@ -173,7 +174,7 @@ def build_server_entry(
 
 
 def merge_mcp_server_config(
-    path: Path, api_key: str, *, dry_run: bool = False
+    path: Path, api_key: Optional[str], *, dry_run: bool = False
 ) -> Tuple[Dict[str, Any], Optional[Path], Dict[str, Any]]:
     """Merge the Finviz server entry into *path* and write it atomically."""
     path = _config_target(path)
@@ -294,18 +295,20 @@ def run_setup(args: argparse.Namespace) -> int:
         return 1
 
     try:
-        api_key = _resolve_setup_api_key(args)
+        api_key = None if args.free else _resolve_setup_api_key(args)
     except KeyboardInterrupt:
         print("Setup cancelled.", file=sys.stderr)
         return 1
-    if not api_key:
+    if not args.free and not api_key:
         print(
             "Error: FINVIZ_API_KEY is required. Set it in the environment or pass --api-key.",
             file=sys.stderr,
         )
         return 1
 
-    if args.dry_run:
+    if api_key is None:
+        print("[SKIP] Free setup: use build_finviz_screener_url for browser results.")
+    elif args.dry_run:
         print("[SKIP] Finviz API validation skipped (dry-run)")
     elif not args.skip_validation:
         ok, message = validate_finviz_key(api_key)
@@ -328,6 +331,8 @@ def run_setup(args: argparse.Namespace) -> int:
             print(
                 f"     command: {entry['command']} {' '.join(entry['args'])}".rstrip()
             )
+            if args.free and entry["env"].get("FINVIZ_API_KEY"):
+                print("[INFO] Existing Elite key preserved.")
             if backup:
                 print(f"     backup: {backup}")
         except (OSError, ValueError) as exc:
@@ -406,6 +411,32 @@ def run_doctor(args: argparse.Namespace) -> int:
         print(f"[FAIL] Python {sys.version.split()[0]} (3.11+ required)")
         exit_code = 1
 
+    if args.free:
+        for name, path in targets:
+            try:
+                config = load_json_config(path)
+                servers = config.get("mcpServers")
+                entry = servers.get("finviz") if isinstance(servers, dict) else None
+                command, expected_args = resolve_server_command()
+                if (
+                    not isinstance(entry, dict)
+                    or entry.get("type", "stdio") != "stdio"
+                    or entry.get("command") != command
+                    or entry.get("args", []) != expected_args
+                    or not isinstance(entry.get("env"), dict)
+                    or entry["env"].get("MCP_TRANSPORT") != "stdio"
+                    or "url" in entry
+                    or "serverUrl" in entry
+                ):
+                    raise ValueError("Run setup --free to register this installation")
+                print(
+                    f"[OK] {name}: local stdio configuration for public screener links"
+                )
+            except (OSError, ValueError) as exc:
+                print(f"[FAIL] {name}: {exc}")
+                exit_code = 1
+        return exit_code
+
     api_key: Optional[str] = None
     if args.config_path is None and args.client.strip().lower() == "auto":
         api_key = (os.getenv("FINVIZ_API_KEY") or "").strip() or None
@@ -467,7 +498,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="claude-desktop, claude-code, cursor, windsurf, all, auto, or comma-separated",
     )
     setup_parser.add_argument("--config-path", help="override the client config path")
-    setup_parser.add_argument(
+    credentials = setup_parser.add_mutually_exclusive_group()
+    credentials.add_argument(
+        "--free",
+        action="store_true",
+        help="configure public screener links without requesting an API key",
+    )
+    credentials.add_argument(
         "--api-key", help="Finviz Elite API key (prefer env or interactive prompt)"
     )
     setup_parser.add_argument(
@@ -484,6 +521,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--client",
         default="auto",
         help="inspect the selected client config directly (auto checks the environment first)",
+    )
+    doctor_parser.add_argument(
+        "--free",
+        action="store_true",
+        help="check local stdio registration without a Finviz API call",
     )
     doctor_parser.add_argument("--config-path", help="override the client config path")
     doctor_parser.add_argument(

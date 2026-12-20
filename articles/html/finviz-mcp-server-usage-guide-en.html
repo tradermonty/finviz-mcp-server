@@ -323,7 +323,7 @@
         </ul>
 
         <div class="highlight-box">
-            <strong>💰 Cost:</strong> A Finviz Elite subscription is required ($24.96/mo billed annually, or $39.50/mo billed monthly — pricing may change, see the <a href="https://finviz.com/elite">official page</a>). The free Finviz account does <strong>not</strong> work.
+            Fetching Finviz data requires Elite. Public screener links, field discovery and SEC EDGAR work without a Finviz key. Set EDGAR_USER_AGENT for EDGAR.
         </div>
 
         <hr>
@@ -337,23 +337,19 @@
             </thead>
             <tbody>
                 <tr><td>Python</td><td>3.11 or higher</td><td><code>python3 --version</code></td></tr>
-                <tr><td>Finviz Elite</td><td>Subscription required</td><td><a href="https://finviz.com/elite.ashx">Finviz Elite</a></td></tr>
+                <tr><td>Finviz Elite</td><td>Only for Finviz data retrieval</td><td><a href="https://finviz.com/elite.ashx">Finviz Elite</a></td></tr>
                 <tr><td>Claude Desktop</td><td>Latest version</td><td><a href="https://claude.ai/download">Official site</a></td></tr>
             </tbody>
         </table>
 
-        <div class="warning-box">
-            <strong>⚠️ Note:</strong> The current finviz-mcp-server <strong>requires a Finviz Elite API key</strong>. The free tier does not work.
-        </div>
-
         <h3>Quick setup (recommended)</h3>
-        <p>Choose pipx or a source checkout in Step 1, then register Claude Desktop in Step 3.</p>
-        <p>Run <code>finviz-mcp-server setup --dry-run</code> to preview changes. Without <code>--client</code>, setup detects Claude Desktop, Claude Code, Cursor and Windsurf.</p>
+        <p>After installation, choose free links or Elite data access.</p>
+        <p>Run <code>finviz-mcp-server setup --free --dry-run</code> to preview changes. Without <code>--client</code>, setup detects Claude Desktop, Claude Code, Cursor and Windsurf.</p>
 
         <h3>Step 1: Installation</h3>
         <p>Use Python 3.11+, Git and <a href="https://pipx.pypa.io/stable/installation/">pipx</a>. Until the first PyPI release, install directly from GitHub.</p>
 <pre><code>pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"</code></pre>
-        <p>If the command is missing, run <code>pipx ensurepath</code> and reopen your terminal. After pipx installation skip the developer instructions and continue to Step 2.</p>
+        <p>If the command is missing, run <code>pipx ensurepath</code> and reopen your terminal. After pipx installation skip the developer instructions below.</p>
         <details><summary>Alternative for developers using a checkout</summary>
 <pre><code>mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
 git clone https://github.com/tradermonty/finviz-mcp-server.git
@@ -364,6 +360,13 @@ source venv/bin/activate  # macOS / Linux
 # Windows: venv\Scripts\activate
 pip install -e .</code></pre>
         </details>
+
+        <h3 id="free">Create a free screener link</h3>
+        <p>No API key is needed. Run both commands and restart Claude Desktop.</p>
+<pre><code>finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop</code></pre>
+        <blockquote>Use build_finviz_screener_url to link to small caps with a dividend yield over 3%.</blockquote>
+        <p>Open the link in your browser and check the active filters. Results stay in the browser. Some filters require Elite. Existing keys are preserved.Free setup is complete. Skip the Elite steps below.</p>
 
         <h3>Step 2: Get a Finviz Elite API key</h3>
         <ol>
@@ -779,12 +782,12 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
 
         <hr>
 
-<h3>Complete tool catalog (47 tools)</h3>
+<h3>Complete tool catalog (48 tools)</h3>
         <table>
             <thead><tr><th>Category</th><th>Tools</th><th>Purpose</th></tr></thead>
             <tbody>
                 <tr><td>Market overview</td><td><code>get_market_overview</code>, <code>get_sector_performance</code>, <code>get_industry_performance</code>, <code>get_country_performance</code>, <code>get_capitalization_performance</code>, <code>get_sector_specific_industry_performance</code></td><td>MCP tools grouped by workflow</td></tr>
-                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>kanchi_dividend_screener</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>build_finviz_screener_url</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>kanchi_dividend_screener</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code>, <code>earnings_afterhours_screener</code>, <code>earnings_trading_screener</code>, <code>earnings_winners_screener</code>, <code>upcoming_earnings_screener</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>Fundamentals / technical</td><td><code>get_stock_fundamentals</code>, <code>get_multiple_stocks_fundamentals</code>, <code>get_moving_average_position</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>News</td><td><code>get_stock_news</code>, <code>get_market_news</code>, <code>get_sector_news</code></td><td>MCP tools grouped by workflow</td></tr>
@@ -832,7 +835,7 @@ pip install -e . --force-reinstall</code></pre>
         <h3>API key errors</h3>
         <p>If you see <code>API key required</code> or similar:</p>
         <ol>
-            <li>Confirm your Finviz Elite subscription is active (the free tier does not work)</li>
+            <li>Confirm your Finviz Elite subscription is active for Finviz data requests</li>
             <li>Verify the API key is valid (re-issue from the API Access page if unsure)</li>
             <li>Confirm <code>FINVIZ_API_KEY</code> is set correctly in <code>claude_desktop_config.json</code></li>
             <li>Fully restart Claude Desktop</li>

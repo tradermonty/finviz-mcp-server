@@ -20,7 +20,7 @@
 - 結果に対してその場で深掘り質問・追加分析が可能
 - Model Context Protocol (MCP) 経由で再現性のあるワークフローを構築
 
-> 💰 **コスト**: Finviz Elite サブスクリプション（年払いで $24.96/月、月払いで $39.50/月。価格は変更される可能性があるため [公式ページ](https://finviz.com/elite) で要確認）の API キーが必須です。無料アカウントでは動作しません。
+> Finvizのデータ取得にはEliteが必要です。公開検索リンクの生成、フィールド探索、SEC EDGARにはFinvizキーは不要です。EDGARにはEDGAR_USER_AGENTを設定してください。
 
 ---
 
@@ -31,10 +31,10 @@
 | 項目 | 要件 | 確認方法 |
 |------|------|----------|
 | Python | 3.11 以上 | `python3 --version` |
-| Finviz Elite | サブスクリプション必須 | [Finviz Elite](https://finviz.com/elite.ashx) |
+| Finviz Elite | データ取得時のみ必要 | [Finviz Elite](https://finviz.com/elite.ashx) |
 | Claude Desktop | 最新版 | [公式サイト](https://claude.ai/download) |
 
-> ⚠️ 現在の finviz-mcp-server は **Finviz Elite API キーが必須** です。無料版では動作しません。
+[pipx / 無料で検索リンクを作る](../html/finviz-mcp-server-usage-guide-ja.html#setup)
 
 ---
 
@@ -568,7 +568,7 @@ pip install -e . --force-reinstall
 
 `API key required` などが出る場合:
 
-1. Finviz Elite サブスクリプション状況を確認（無料アカウントでは動作しません）
+1. Finviz Elite サブスクリプション状況を確認（データ取得時）
 2. API Access ページで生成したキーが有効か確認
 3. `claude_desktop_config.json` の `FINVIZ_API_KEY` が正しく設定されているか
 4. Claude Desktop を完全再起動

@@ -6,7 +6,7 @@
 
 ## 機能
 
-- **47個のMCPツール**：株式/ETFスクリーニング、ファンダメンタル、ニュース、セクター分析、SEC/EDGAR、フィールド探索、カスタム生フィルタ
+- **48個のMCPツール**：株式/ETFスクリーニング、ファンダメンタル、ニュース、セクター分析、SEC/EDGAR、フィールド探索、カスタム生フィルタ
 - **Finviz Elite連携**：CSVエクスポートとクォートデータ
 - **株式/ETFの明示的なルーティング**：`type=stocks` / `type=etf` を指定したエクスポート
 - **拡張ファンダメンタル項目**：AUM、経費率、NAV、フロー、テクニカル指標など
@@ -19,10 +19,10 @@
 ## 必要環境
 
 - Python 3.11以上
-- **Finviz Elite契約とAPIキー**（すべてのFinvizツールで必須）
+- **Finviz Elite契約とAPIキー**（Finvizからのデータ取得に必要）
 - EDGAR APIツール5個には `EDGAR_USER_AGENT` が必要（例: `"Your Name your.email@example.com"`）
 
-EDGAR APIとフィールド探索はFinvizキーなしで使えます。キー未設定でもサーバーは起動できますが、Finviz呼び出しは明確な認証エラーを返します。
+公開リンクの生成、EDGAR API、フィールド探索はFinvizキーなしで使えます。キー未設定でもサーバーは起動できますが、Finviz呼び出しは明確な認証エラーを返します。
 
 ## pipxでインストール
 
@@ -49,7 +49,20 @@ pip install -e .
 
 </details>
 
-## ワンコマンドセットアップ
+## 無料で検索リンクを作る
+
+APIキーは不要です。次の2行を実行してClaude Desktopを再起動します。
+
+```bash
+finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop
+```
+
+> 小型株で配当利回り3%超の銘柄を探したい。build_finviz_screener_url でFinvizのリンクを作って。
+
+返されたリンクをブラウザで開き、適用された条件を確認してください。検索結果はAIに送信されません。一部の条件はElite限定です。既存のAPIキーは保持されます。
+
+## Elite用セットアップ
 
 ```bash
 finviz-mcp-server setup --client claude-desktop
@@ -88,7 +101,7 @@ FINVIZ_API_KEY=your_finviz_elite_api_key_here
 
 環境変数:
 
-- `FINVIZ_API_KEY`: Finviz Elite APIキー（すべてのFinvizツールで必須）
+- `FINVIZ_API_KEY`: Finviz Elite APIキー（Finvizからのデータ取得に必要）
 - `EDGAR_USER_AGENT`: EDGAR APIツール用のSEC必須User-Agent（`get_edgar_filing_content`、`get_multiple_edgar_filing_contents`、`get_edgar_company_filings`、`get_edgar_company_facts`、`get_edgar_company_concept`）
 - `MCP_TRANSPORT`: トランスポート（デフォルト `stdio`、`sse`、`streamable-http`）
 - `MCP_HOST`: HTTP/SSEバインドホスト（デフォルト `127.0.0.1`）

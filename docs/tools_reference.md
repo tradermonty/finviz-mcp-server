@@ -2,7 +2,7 @@
 
 Generated from the registered FastMCP tools by `scripts/generate_tools_reference.py`.
 
-Total tools: 47
+Total tools: 48
 
 ## `earnings_screener`
 
@@ -512,6 +512,21 @@ Return current price and its percentage distance to 20-, 50-, and 200-day SMAs.
 | Parameter | Type | Required | Default |
 |---|---|---|---|
 | `ticker` | `string` | yes | `-` |
+
+## `build_finviz_screener_url`
+
+Build a free public Finviz stock screener link without an API key.
+
+    Use this for browser results, including when Elite data is unavailable.
+    Translate user criteria to Finviz codes and return the URL to the user.
+    This tool does not open a browser or retrieve quotes. Some filters may
+    require Elite. Check the active filters on the linked page.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `filters` | `string` | yes | `-` |
+| `view` | `string` | no | `overview` |
+| `order` | `string` | no | `null` |
 
 ## `custom_screener`
 

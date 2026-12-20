@@ -51,6 +51,10 @@ def check(wheel: Path) -> None:
         app = "finviz-mcp-server"
         config = root / "client.json"
         target = ("--client", "claude-desktop", "--config-path", str(config))
+        run(app, "setup", *target, "--free")
+        run(app, "doctor", *target, "--free")
+        if "FINVIZ_API_KEY" in config.read_text():
+            raise RuntimeError("Free setup stored a credential")
         run(
             app,
             "setup",
