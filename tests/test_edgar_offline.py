@@ -194,3 +194,33 @@ async def test_edgar_mcp_tool_success_paths(fake_edgar):
     for tool_name, arguments, expected in calls:
         result = await server_module.server.call_tool(tool_name, arguments)
         assert expected in str(result)
+
+
+@pytest.mark.parametrize(
+    "accession, document",
+    [
+        ("0001-01", "../other.htm"),
+        ("0001-01", "a%2Fb.htm"),
+        ("0001-01", "a.htm?query"),
+        ("../other", "a.htm"),
+    ],
+)
+def test_invalid_document_input_stops_before_lookup(
+    client, monkeypatch, accession, document
+):
+    lookup = Mock()
+    monkeypatch.setattr(client, "_get_cik_from_ticker", lookup)
+    client.session.get = Mock()
+    result = client.get_filing_document_content("AAPL", accession, document)
+    assert result["status"] == "error"
+    lookup.assert_not_called()
+    client.session.get.assert_not_called()
+
+
+def test_xsl_document(client, monkeypatch):
+    monkeypatch.setattr(client, "_get_cik_from_ticker", lambda _: "0000320193")
+    client.session.get = Mock(return_value=_response(text="abc"))
+    result = client.get_filing_document_content(
+        "AAPL", "0001-01", "xslF345X05/form4.xml"
+    )
+    assert result["status"] == "success"
