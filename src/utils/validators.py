@@ -17,9 +17,8 @@ def validate_ticker(ticker: str) -> bool:
     if not ticker or not isinstance(ticker, str):
         return False
 
-    # 基本的なパターンチェック（1-5文字のアルファベット）
-    pattern = r"^[A-Z]{1,5}$"
-    return bool(re.match(pattern, ticker.upper()))
+    # Finvizの株式クラス表記（BRK-B、BF-Aなど）にも対応する。
+    return bool(re.fullmatch(r"[A-Z]{1,5}(?:-[A-Z])?", ticker, re.I | re.ASCII))
 
 
 def validate_tickers(tickers: Union[str, List[str]]) -> bool:

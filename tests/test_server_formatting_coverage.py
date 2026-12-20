@@ -216,3 +216,16 @@ def test_sector_and_capitalization_server_tools(monkeypatch):
         in server_module.get_sector_specific_industry_performance("technology")[0].text
     )
     assert "No capitalization" in server_module.get_capitalization_performance()[0].text
+
+
+def test_share_class_fundamentals_reach_client(monkeypatch):
+    client = Mock()
+    client.get_stock_fundamentals.return_value = None
+    client.get_multiple_stocks_fundamentals.return_value = []
+    monkeypatch.setattr(server_module, "finviz_client", client)
+
+    server_module.get_stock_fundamentals("BRK-B")
+    client.get_stock_fundamentals.assert_called_once_with("BRK-B", None)
+    symbols = ["AAPL", "BF-A", "BRK-B"]
+    server_module.get_multiple_stocks_fundamentals(symbols)
+    client.get_multiple_stocks_fundamentals.assert_called_once_with(symbols, None)

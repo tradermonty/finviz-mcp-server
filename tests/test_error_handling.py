@@ -53,14 +53,18 @@ class TestInputValidation:
             "123",  # Numbers only
             "ticker",  # Too long (6 chars) — would be 'TICKER' (6) after upper()
             "TOOLONGTICKERYMBOL",  # Too long
+            "BRK-",
+            "BRK--B",
+            "BRK-BB",
+            "BRK-1",
+            "BRK.B",
             "IN-VALID",  # Invalid characters
             "in valid",  # Spaces
             "TICKER$",  # Special characters
         ]
         # Strings the validator must accept (returns True). 1-letter and
-        # lowercase short tickers are valid because the validator uppercases
-        # before matching ``^[A-Z]{1,5}$``.
-        valid_tickers = ["A", "aapl", "AAPL", "MSFT"]
+        # lowercase short tickers and share classes are valid.
+        valid_tickers = ["A", "aapl", "AAPL", "MSFT", "BRK-B", "bf-a", "HEI-A"]
 
         for ticker in invalid_tickers:
             assert (
