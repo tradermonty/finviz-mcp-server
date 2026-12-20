@@ -13,6 +13,8 @@
 | `src/dividend_growth_pullback.py` | Dividend-growth pullback scoring and formatting | Pure screening logic, no network I/O |
 | `src/canslim.py` | CANSLIM component scoring and formatting | Pure scoring logic, no network I/O |
 | `src/earnings_trade_analyzer.py` | Post-earnings 5-factor scoring and formatting | Pure scoring logic, no network I/O |
+| `src/garp.py` | GARP growth/valuation/quality scoring and formatting | Pure scoring logic, no network I/O |
+| `src/institutional_flow.py` | Institutional-flow snapshot scoring and formatting | Pure scoring logic, no network I/O |
 | `src/transport_security.py` | HTTP/SSE Host/Origin validation settings | Security policy, no tool logic |
 | `src/utils/` | Validation, formatting, credential-safe diagnostics | Shared utilities |
 

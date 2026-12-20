@@ -2,7 +2,7 @@
 
 Generated from the registered FastMCP tools by `scripts/generate_tools_reference.py`.
 
-Total tools: 45
+Total tools: 47
 
 ## `earnings_screener`
 
@@ -622,4 +622,53 @@ Score recent post-earnings stocks with a 5-factor model.
 | `min_avg_volume` | `string` | no | `o500` |
 | `min_score` | `number` | no | `0.0` |
 | `max_results` | `integer` | no | `30` |
+
+## `garp_screener`
+
+Screen GARP / undervalued-growth stocks using Finviz fundamentals.
+
+    This is a Finviz approximation of the us-undervalued-growth-screener:
+    it scores growth, valuation, and financial quality from the Finviz
+    snapshot. It does not perform FMP forward-estimate, SEC, SBC, or
+    cycle-normalization deep dives. Missing P/FCF is flagged and omitted
+    from valuation scoring. Reported P/FCF must be finite, positive and
+    at or below max_pfcf.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `market_cap` | `string` | no | `midover` |
+| `min_price` | `number` | no | `10.0` |
+| `min_avg_volume` | `string` | no | `o500` |
+| `max_forward_pe` | `number` | no | `25.0` |
+| `max_peg` | `number` | no | `2.0` |
+| `max_pfcf` | `number` | no | `40.0` |
+| `min_eps_growth_next_y` | `number` | no | `12.0` |
+| `min_eps_growth_next_5y` | `number` | no | `10.0` |
+| `min_sales_growth_5y` | `number` | no | `5.0` |
+| `min_roe` | `number` | no | `10.0` |
+| `min_profit_margin` | `number` | no | `5.0` |
+| `max_debt_to_equity` | `number` | no | `2.0` |
+| `min_score` | `number` | no | `60.0` |
+| `max_results` | `integer` | no | `20` |
+
+## `institutional_flow_tracker`
+
+Screen stocks by Finviz institutional-ownership flow snapshot.
+
+    This is a Finviz approximation of the institutional-flow-tracker:
+    it uses Institutional Transactions, Institutional Ownership, and Insider
+    Transactions. It is not a 13F quarter-over-quarter ownership-change
+    analysis and has no holder-level or multi-quarter trend data.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `direction` | `string` | no | `accumulation` |
+| `market_cap` | `string` | no | `midover` |
+| `min_price` | `number` | no | `10.0` |
+| `min_avg_volume` | `string` | no | `o500` |
+| `min_change_percent` | `number` | no | `5.0` |
+| `min_ownership` | `number` | no | `10.0` |
+| `max_ownership` | `number` | no | `90.0` |
+| `min_ipo_age_days` | `integer` | no | `365` |
+| `max_results` | `integer` | no | `20` |
 

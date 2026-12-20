@@ -6,7 +6,7 @@ A Model Context Protocol (MCP) server that provides stock and ETF screening, fun
 
 ## Features
 
-- **45 MCP tools** for stock/ETF screening, fundamentals, news, sector analysis, SEC/EDGAR filings, field discovery, and custom raw Finviz screens
+- **47 MCP tools** for stock/ETF screening, fundamentals, news, sector analysis, SEC/EDGAR filings, field discovery, and custom raw Finviz screens
 - **Finviz Elite integration** for CSV export and quote data
 - **Stock and ETF product routing** with explicit `type=stocks` / `type=etf` export requests
 - **Extended fundamental fields** for stocks and ETFs, including AUM, expense ratio, NAV, flows, and technical indicators
