@@ -7,7 +7,7 @@ on:
         required: true
         type: string
       publish:
-        description: Upload to production PyPI (irreversible)
+        description: Publish to production PyPI and then the official MCP Registry (irreversible)
         required: true
         default: false
         type: boolean
@@ -23,6 +23,8 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      manifest_sha256: ${{ steps.manifest.outputs.sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -47,6 +49,34 @@ jobs:
           python -m twine check --strict dist/*
           python scripts/check_pipx.py dist/*.whl
           sha256sum dist/* >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare Registry metadata for the verified distributions
+        id: manifest
+        run: |
+          python scripts/build_registry_manifest.py
+          sha256sum build/mcp/server.json >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$(sha256sum build/mcp/server.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - &install-publisher
+        timeout-minutes: 5
+        name: Verify and extract the official Registry publisher
+        env:
+          PUBLISHER_VERSION: v1.8.41
+          PUBLISHER_SHA256: 19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive=mcp-publisher_linux_amd64.tar.gz
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/$archive" -o "$archive"
+          echo "$PUBLISHER_SHA256  $archive" | sha256sum --check -
+          tar -xzf "$archive" mcp-publisher
+      - name: Validate Registry metadata before any upload
+        timeout-minutes: 2
+        run: '"$RUNNER_TEMP/mcp-publisher" validate build/mcp/server.json'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mcp-registry
+          path: build/mcp/server.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: distributions
@@ -68,3 +98,28 @@ jobs:
           name: distributions
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+
+  registry:
+    needs: [build, publish]
+    if: >-
+      github.repository == 'tradermonty/finviz-mcp-server' &&
+      github.ref == 'refs/heads/main' && inputs.publish &&
+      needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: mcp-registry
+      - name: Check the manifest approved for this release
+        env:
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest_sha256 }}
+        run: echo "$MANIFEST_SHA256  server.json" | sha256sum --check -
+      - *install-publisher
+      - name: Publish the verified manifest using GitHub OIDC
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish --skip-existing --retry-timeout=4m server.json

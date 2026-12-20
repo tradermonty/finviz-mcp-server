@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "finviz-mcp-server"
-version = "1.0.0"
+version = "1.0.1"
 description = "Advanced stock screening and financial analysis MCP server with Finviz integration for AI-powered investment research"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -46,6 +46,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "PyYAML>=6.0",
     "pytest>=7.0.0",
     "pytest-asyncio>=0.21.0",
     "pytest-cov>=4.1.0",
