@@ -40,6 +40,8 @@ dependencies = [
     "beautifulsoup4>=4.12.0",
     "python-dotenv>=1.0.0",
     "sec-edgar-api>=1.1.0,<2",
+    # sec-edgar-api 1.1 uses Limiter(raise_when_fail=...), removed in v4.
+    "pyrate-limiter>=3.1,<4",
 ]
 
 [project.optional-dependencies]
@@ -126,6 +128,7 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+precision = 2
 fail_under = 58
 exclude_lines = [
     "pragma: no cover",

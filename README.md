@@ -57,7 +57,7 @@ Environment variables:
 - `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)
 - `MCP_PORT`: HTTP/SSE port (default `8000`)
 - `LOG_LEVEL`: Logging level (`INFO`, `DEBUG`, `WARNING`, `ERROR`; default `INFO`)
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finviz request rate limit (default `100` requests/minute)
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Delay each request attempt by 60 divided by this value in seconds (default 100, or 0.6 seconds). Concurrent requests do not share a global quota.
 
 Finviz SEC listing tools (`get_sec_filings`, `get_major_sec_filings`, `get_insider_sec_filings`, `get_sec_filing_summary`) use the Finviz key and do not require `EDGAR_USER_AGENT`.
 

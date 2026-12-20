@@ -185,3 +185,97 @@ async def test_encoded_secret_hex_case_is_safe_at_mcp_boundary(
     assert client.api_key not in text
     assert "proxy rejected credential" in text
     assert "cap_smallover" in text
+
+
+def test_mapping_style_credentials_are_redacted():
+    for text in (
+        "{'auth': 'synthetic-map-secret', 'f': 'cap_large'}",
+        '{"api_key": "synthetic-map-secret", "f": "cap_large"}',
+    ):
+        result = sanitize_diagnostics(text)
+        assert "synthetic-map-secret" not in result
+        assert "cap_large" in result
+    assert "synthetic-map-secret" not in sanitize_diagnostics(
+        "Authorization: 'synthetic-map-secret'"
+    )
+
+
+def test_helper_failure_logs_are_sanitized_without_env(monkeypatch, caplog):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    client = FinvizClient(api_key=SECRET)
+
+    def fail(url, params):
+        raise requests.ConnectionError(
+            "503 redirect https://elite.finviz.com/export"
+            f"?auth={quote(SECRET, safe='')}&f=cap_large; key {SECRET}"
+        )
+
+    monkeypatch.setattr(client, "_make_request", fail)
+    with caplog.at_level(logging.DEBUG):
+        result = client._fetch_csv_from_url(client.EXPORT_URL, {"f": "cap_large"})
+    assert result.empty
+    assert_no_secret(caplog.text)
+    assert "503" in caplog.text and "cap_large" in caplog.text
+
+
+def test_urllib3_retry_log_is_redacted(monkeypatch, caplog):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    with caplog.at_level(logging.DEBUG):
+        logging.getLogger("urllib3.util.retry").warning(
+            "Retrying after connection broken for url: "
+            "https://elite.finviz.com/export?auth=%s&f=cap_large",
+            quote_plus(SECRET),
+        )
+    assert_no_secret(caplog.text)
+    assert "cap_large" in caplog.text
+
+
+async def test_unexpected_client_exception_is_sanitized_at_mcp_boundary(
+    monkeypatch, caplog, capsys
+):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    client = FinvizScreener(api_key=SECRET)
+
+    def fail():
+        raise RuntimeError(
+            "503 redirect https://elite.finviz.com/export"
+            f"?auth={quote(SECRET, safe='')}&f=cap_smallover; key {SECRET}"
+        )
+
+    monkeypatch.setattr(client, "volume_surge_screener", fail)
+    monkeypatch.setattr(server, "finviz_screener", client)
+    with caplog.at_level(logging.DEBUG):
+        with pytest.raises(ToolError) as exc:
+            await server.server.call_tool("volume_surge_screener", {})
+    combined = str(exc.value) + caplog.text + capsys.readouterr().err
+    assert_no_secret(combined)
+    assert "503" in combined and "cap_smallover" in combined
+
+
+def test_generated_screener_links_never_include_credentials(monkeypatch):
+    monkeypatch.setenv("FINVIZ_API_KEY", SECRET)
+    url = server._generate_finviz_url("smallover", "thisweek")
+    assert_no_secret(url)
+    assert "auth" not in url
+
+
+@pytest.mark.parametrize(
+    "error",
+    [OSError(5, SECRET), UnicodeDecodeError("utf8", b"x", 0, 1, SECRET)],
+)
+async def test_mcp_masks_exception_attributes(monkeypatch, caplog, error):
+    monkeypatch.setenv("FINVIZ_API_KEY", SECRET)
+    monkeypatch.setattr(
+        server.finviz_screener, "volume_surge_screener", Mock(side_effect=error)
+    )
+    with pytest.raises(ToolError) as exc:
+        await server.server.call_tool("volume_surge_screener", {})
+    assert "[REDACTED]" in str(exc.value)
+    assert_no_secret(str(exc.value) + caplog.text)
+
+
+def test_unquoted_bearer_header():
+    message = sanitize_diagnostics(
+        "Authorization: Bearer test-only.token+value=, status 403"
+    )
+    assert message == "Authorization: Bearer [REDACTED], status 403"
