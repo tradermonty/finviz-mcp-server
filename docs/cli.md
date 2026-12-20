@@ -77,6 +77,7 @@ Free (public screener links, no API key):
 ```bash
 finviz-mcp-server setup --free --client claude-desktop
 finviz-mcp-server doctor --free --client claude-desktop
+# 1.0.2+ only
 finviz-mcp-server setup --client claude-code --with-skill --free
 ```
 
@@ -86,8 +87,9 @@ Elite (Finviz data, key validated against Finviz):
 finviz-mcp-server setup --client claude-desktop
 finviz-mcp-server doctor --client claude-desktop
 finviz-mcp-server setup --client cursor --dry-run
-finviz-mcp-server uninstall --client claude-desktop
 ```
+
+To remove the registration, run `finviz-mcp-server uninstall --client claude-desktop`.
 
 Skill only (1.0.2+):
 

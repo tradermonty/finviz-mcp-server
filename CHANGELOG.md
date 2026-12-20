@@ -55,9 +55,9 @@ Changes after `mcpb-v1.0.1` (`fd29234`) that ship inside the bundle (`src/`, lau
 
 ### Claude Desktop bundle v1.0.1 (`fd29234`, run 50666504367)
 
-Includes the PyPI 1.0.1 changes plus:
+The bundle ships the server and Desktop launcher. The separate Claude Code and Codex skill files are not bundled.
 
-- Add MCP tool selection guidance, three research prompts and an optional `finviz-mcp` skill for Claude Code and Codex. (#110)
+- Add MCP tool selection guidance and three research prompts. (#110)
 - Add a one-click Claude Desktop extension (MCPB) build, smoke tests and cross-platform checks. (#116)
 - Parse Finviz four-digit SEC filing dates and exclude invalid dates from period filters. (#119)
 - Accept hyphenated Finviz share-class symbols (such as `BRK-B` and `BF-A`) in single and batch tools. (#120)

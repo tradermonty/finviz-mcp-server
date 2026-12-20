@@ -53,7 +53,7 @@ separately for the PyPI package and the Claude Desktop bundle.
   available. Existing MCP client configuration is unchanged; re-run `doctor`.
 - **Claude Desktop bundle**: download the new release from GitHub Releases and
   replace the extension. Do not overwrite the existing `mcpb-v1.0.1` assets.
-- **Skill**: `install-skill` refuses to overwrite an edited skill directory.
+- **Skill**: The 1.0.1 and 1.0.2 Desktop bundles do not include the skill files. Use the 1.0.2 PyPI CLI for Claude Code or Codex. `install-skill` refuses to overwrite an edited skill directory.
   Move the old `finviz-mcp` folder outside the skills directory before
   reinstalling.
 - **Hosted server**: separate deployment; not covered by this release.
@@ -73,7 +73,7 @@ Run from a checkout at the 1.0.2 commit. No publication was performed.
 | MCPB smoke | `python scripts/check_mcpb.py build/mcpb/*.mcpb` | initialized with 48 tools; keyless field discovery and public screener link passed |
 | Keyless startup (wheel) | install wheel in a clean venv; stdio handshake with empty `FINVIZ_API_KEY` | 48 tools, 3 prompts, instructions report the missing key, `build_finviz_screener_url` returns a link |
 | Documented CLI | `python scripts/check_documented_cli.py` | documented CLI commands match `--help` output |
-| Offline tests | `pytest -q` | 877 passed, 77 skipped (PyYAML-only `test_registry_workflow.py` excluded locally) |
+| Offline tests | `pytest -m "not e2e" -q --cov=src` | 881 passed, 5 skipped, 76 deselected (Python 3.12, 85.89% coverage) |
 
 Released 1.0.1 CLI check (isolated venv from PyPI): `--help` lists `setup`,
 `doctor`, `serve`/`run`, `uninstall`; `setup --free --dry-run`,
@@ -96,16 +96,33 @@ Released 1.0.1 CLI check (isolated venv from PyPI): `--help` lists `setup`,
 
 ## Post-release verification
 
-- PyPI: in a clean environment `pipx install finviz-mcp-server==1.0.2`;
-  `finviz-mcp-server --help` shows `install-skill`; run `setup --dry-run`,
-  `install-skill --dry-run` and `doctor --free`; confirm the version with
-  `pipx list`.
+Use a clean pipx environment after publication. The free checks use a temporary
+client configuration and need no Finviz key. The skill preview does not write files.
+
+```bash
+pipx install finviz-mcp-server==1.0.2
+pipx list
+finviz-mcp-server --help
+check_dir="$(mktemp -d)" || exit 1
+finviz-mcp-server setup --free --client claude-desktop --config-path "$check_dir/client.json"
+finviz-mcp-server doctor --free --client claude-desktop --config-path "$check_dir/client.json"
+finviz-mcp-server install-skill --client codex --dry-run
+```
+
+Confirm the installed version is 1.0.2, help lists `install-skill`, doctor
+reports a local stdio registration, and the preview prints the Codex destination.
+
 - Registry: set `VERSION=1.0.2` and query
   `https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tradermonty%2Ffinviz-mcp-server/versions/$VERSION`;
   confirm active status and version 1.0.2.
 - MCPB: download `finviz-mcp-server-1.0.2.mcpb` and its `.sha256` anonymously,
-  verify the checksum, run `python scripts/check_mcpb.py`, and confirm the
+  verify the checksum and run the following from the repository root with the downloaded file in that directory. Confirm the
   `mcpb-v1.0.2` release.
+
+  ```bash
+  python scripts/check_mcpb.py finviz-mcp-server-1.0.2.mcpb
+  ```
+
 - Docs: re-check the examples in `README.md`, `README_ja.md` and
   `docs/cli.md` against the installed 1.0.2 CLI, and remove the 1.0.1 version
   notes once 1.0.2 is the published version.

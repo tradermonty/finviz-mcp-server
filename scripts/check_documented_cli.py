@@ -9,14 +9,20 @@ subcommand is covered by ``docs/cli.md``.
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 from typing import Callable, Iterable, List, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
+
 PROGRAM = "finviz-mcp-server"
+RELEASE_GUIDE = ROOT / "docs" / "dev" / "release-readiness-1.0.2.md"
 DOCS = (
+    RELEASE_GUIDE,
     ROOT / "docs" / "cli.md",
     ROOT / "README.md",
     ROOT / "README_ja.md",
@@ -75,6 +81,9 @@ def check(
     help_runner: HelpRunner = run_help,
     cli_reference: Path = ROOT / "docs" / "cli.md",
 ) -> List[str]:
+    from src.cli import build_parser
+
+    parser = build_parser()
     errors: List[str] = []
     main_help = help_runner(())
     subcommands = parse_subcommands(main_help)
@@ -85,8 +94,8 @@ def check(
 
     for path in docs:
         for command in documented_commands(path):
-            tokens = command.split()[1:]
-            if not tokens or tokens[0].startswith("-"):
+            tokens = shlex.split(command)[1:]
+            if tokens in (["--help"], ["-h"]):
                 continue
             subcommand = tokens[0]
             if subcommand not in subcommands:
@@ -95,6 +104,7 @@ def check(
                 )
                 continue
             known = set(flags_by_command[subcommand]) | set(top_flags)
+            before = len(errors)
             for token in tokens[1:]:
                 if token.startswith("--"):
                     flag = token.split("=", 1)[0]
@@ -102,6 +112,23 @@ def check(
                         errors.append(
                             f"{path.name}: unknown flag '{flag}' for '{subcommand}' in: {command}"
                         )
+
+            if len(errors) != before:
+                continue
+            # Parse without dispatching commands or modifying client settings.
+            try:
+                parsed = parser.parse_args(tokens)
+            except SystemExit as exc:
+                if exc.code:
+                    errors.append(f"{path.name}: invalid arguments in: {command}")
+                continue
+            if (
+                getattr(parsed, "with_skill", False)
+                and parsed.client.strip().lower() != "claude-code"
+            ):
+                errors.append(
+                    f"{path.name}: --with-skill requires --client claude-code"
+                )
 
     reference_text = cli_reference.read_text(encoding="utf-8")
     for name in subcommands:

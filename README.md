@@ -130,7 +130,7 @@ finviz-mcp-server uninstall --client claude-desktop
 
 The generated configuration stores `FINVIZ_API_KEY` in the client config file with user-only permissions where supported. Restart your MCP client after setup.
 
-See [docs/cli.md](docs/cli.md) for every command, flag and environment variable (free vs Elite examples included). Hosted server settings are separate; see [deploy/cloud/README.md](deploy/cloud/README.md).
+See [docs/cli.md](https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/cli.md) for every command, flag and environment variable (free vs Elite examples included). Hosted server settings are separate; see [deploy/cloud/README.md](https://github.com/tradermonty/finviz-mcp-server/blob/main/deploy/cloud/README.md).
 
 - `setup` pins local commands to `MCP_TRANSPORT=stdio` and refuses to overwrite a remote `finviz` entry.
 - `doctor` checks the environment first. Use `doctor --client cursor` to check Cursor's configuration directly, even if a key is set in your shell. Pair `--config-path` with a single client.

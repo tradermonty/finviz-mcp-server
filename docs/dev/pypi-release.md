@@ -21,7 +21,7 @@ artifact, dry-run evidence and post-release checks), see
 1. Review the changelog and unused version in pyproject.toml. Confirm CI passed for the intended main commit. Run `python scripts/check_documented_cli.py` and confirm the documented CLI matches `--help`.
 2. Run **PyPI distribution** from main with that exact version, leaving **publish** unchecked. Inspect the wheel and source archive.
 3. Only with release approval, run again with **publish** checked. Review the commit and built artifacts before approving the environment. Uploaded filenames cannot be reused.
-4. From a clean pipx installation, run `pipx install finviz-mcp-server`, `finviz-mcp-server --help` and `finviz-mcp-server setup --dry-run`. Confirm the installed version with `pipx list`. Verify the installation examples in both READMEs, docs/setup.md and both Pages guides.
+4. From a clean pipx installation, run `pipx install finviz-mcp-server`, `finviz-mcp-server --help` and `finviz-mcp-server setup --free --dry-run`. Confirm the installed version with `pipx list`. Verify the installation examples in both READMEs, docs/setup.md and both Pages guides.
 
 See [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
 

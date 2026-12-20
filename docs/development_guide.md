@@ -29,7 +29,7 @@ python run_server.py
 
 ```bash
 # --dry-run skips live validation and only reports planned changes
-finviz-mcp-server setup --dry-run
+finviz-mcp-server setup --free --dry-run
 finviz-mcp-server setup --client cursor
 finviz-mcp-server doctor
 finviz-mcp-server uninstall --client claude-desktop
