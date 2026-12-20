@@ -77,7 +77,7 @@ mypy src/  # CI requires zero errors across src/
 
 ## Architecture Overview
 
-- `src/server.py`: FastMCP tool registration and orchestration (42 tools); response formatting is delegated
+- `src/server.py`: FastMCP tool registration and orchestration (45 tools); response formatting is delegated
 - `src/server_formatters.py`: Earnings/screening response formatting and browser screener URL generation
 - `src/finviz_client/base.py`: Finviz HTTP client, retry/rate limiting, CSV contracts, and field mapping
 - `src/finviz_client/filter_builder.py`: Internal filter dictionary to Finviz URL parameter conversion
@@ -91,6 +91,9 @@ mypy src/  # CI requires zero errors across src/
 - `src/constants.py`: Finviz filter/field constants
 - `src/relative_strength.py`: Relative-strength-vs-benchmark ranking and report formatting
 - `src/kanchi_dividend.py`: Kanchi-style high-dividend filtering, flags, and report formatting
+- `src/dividend_growth_pullback.py`: Dividend-growth RSI pullback scoring and report formatting
+- `src/canslim.py`: CANSLIM component scoring and report formatting
+- `src/earnings_trade_analyzer.py`: Post-earnings 5-factor scoring and report formatting
 - `src/transport_security.py`: HTTP/SSE Host/Origin validation settings
 - `src/utils/validators.py`, `src/utils/formatters.py`, `src/utils/diagnostics.py`: Validation, formatting, credential-safe diagnostics
 

@@ -2,7 +2,7 @@
 
 Generated from the registered FastMCP tools by `scripts/generate_tools_reference.py`.
 
-Total tools: 42
+Total tools: 45
 
 ## `earnings_screener`
 
@@ -563,4 +563,62 @@ Screen high-dividend stocks using Kanchi-style first-pass criteria.
 | `min_dividend_growth_3y` | `number` | no | `5.0` |
 | `exclude_sectors` | `list[string]` | no | `null` |
 | `max_results` | `integer` | no | `20` |
+
+## `dividend_growth_pullback_screener`
+
+Screen dividend growth stocks experiencing an RSI pullback.
+
+    This is a Finviz approximation of the dividend-growth-pullback workflow:
+    Finviz enforces yield, 3Y dividend growth, 3Y EPS/sales growth, and RSI;
+    the report scores financial quality, technical pullback, and valuation.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `min_yield` | `number` | no | `1.5` |
+| `max_yield` | `number` | no | `3.0` |
+| `min_dividend_growth_3y` | `number` | no | `12.0` |
+| `max_rsi` | `number` | no | `40.0` |
+| `min_eps_growth_3y` | `number` | no | `5.0` |
+| `min_sales_growth_3y` | `number` | no | `5.0` |
+| `market_cap` | `string` | no | `midover` |
+| `max_results` | `integer` | no | `30` |
+
+## `canslim_screener`
+
+Score US stocks using a Finviz approximation of CANSLIM.
+
+    Components: Current Earnings, Annual Growth, Newness, Supply/Demand,
+    Leadership vs benchmark, Institutional sponsorship, Market Direction.
+    The full FMP-based skill uses more historical data; this tool uses the
+    Finviz snapshot and reports the approximation transparently.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `market_cap` | `string` | no | `smallover` |
+| `min_price` | `number` | no | `10.0` |
+| `min_avg_volume` | `string` | no | `o500` |
+| `min_eps_growth_qtr` | `number` | no | `18.0` |
+| `min_eps_growth_annual` | `number` | no | `25.0` |
+| `min_score` | `number` | no | `50.0` |
+| `benchmark_ticker` | `string` | no | `SPY` |
+| `max_results` | `integer` | no | `20` |
+
+## `earnings_trade_analyzer`
+
+Score recent post-earnings stocks with a 5-factor model.
+
+    Finviz approximation of the earnings-trade-analyzer: Gap Size 25%,
+    Pre-Earnings Trend 30%, Volume Trend 20%, MA200 15%, MA50 10%.
+    Gap uses Finviz Gap when available, otherwise 1-week performance as a
+    proxy; volume uses relative volume; MA positions use Finviz relative SMA
+    columns. Grades A/B/C/D use the source thresholds 85/70/55.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `lookback_days` | `integer` | no | `2` |
+| `market_cap` | `string` | no | `smallover` |
+| `min_price` | `number` | no | `10.0` |
+| `min_avg_volume` | `string` | no | `o500` |
+| `min_score` | `number` | no | `0.0` |
+| `max_results` | `integer` | no | `30` |
 

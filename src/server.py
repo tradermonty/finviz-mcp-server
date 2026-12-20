@@ -1,11 +1,30 @@
 #!/usr/bin/env python3
 import logging
 import os
+from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional, Union, cast
+from zoneinfo import ZoneInfo
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import TextContent
 
+from .canslim import (
+    build_canslim_filters,
+    calculate_market_direction,
+    format_canslim_report,
+    rank_canslim,
+)
+from .dividend_growth_pullback import (
+    build_dividend_growth_pullback_filters,
+    format_dividend_growth_pullback_report,
+    rank_dividend_growth_pullbacks,
+)
+from .earnings_trade_analyzer import (
+    build_earnings_trade_filters,
+    filter_recent_earnings,
+    format_earnings_trade_report,
+    rank_earnings_trades,
+)
 from .field_discovery.tools import register_field_discovery_tools
 from .finviz_client.base import FinvizClient, FinvizError
 from .finviz_client.news import FinvizNewsClient
@@ -4028,6 +4047,261 @@ def kanchi_dividend_screener(
     except Exception as e:
         _raise_if_sensitive(e)
         logger.error(f"Error in kanchi_dividend_screener: {str(e)}")
+        raise
+
+
+@server.tool()
+def dividend_growth_pullback_screener(
+    min_yield: float = 1.5,
+    max_yield: float = 3.0,
+    min_dividend_growth_3y: float = 12.0,
+    max_rsi: float = 40.0,
+    min_eps_growth_3y: float = 5.0,
+    min_sales_growth_3y: float = 5.0,
+    market_cap: str = "midover",
+    max_results: int = 30,
+) -> List[TextContent]:
+    """Screen dividend growth stocks experiencing an RSI pullback.
+
+    This is a Finviz approximation of the dividend-growth-pullback workflow:
+    Finviz enforces yield, 3Y dividend growth, 3Y EPS/sales growth, and RSI;
+    the report scores financial quality, technical pullback, and valuation.
+
+    Args:
+        min_yield: Minimum dividend yield percent (default 1.5).
+        max_yield: Maximum dividend yield percent (default 3.0).
+        min_dividend_growth_3y: Minimum 3Y dividend growth percent (default 12).
+        max_rsi: Maximum RSI(14) (default 40).
+        min_eps_growth_3y: Minimum 3Y EPS growth percent (default 5).
+        min_sales_growth_3y: Minimum 3Y sales growth percent (default 5).
+        market_cap: Finviz market-cap filter (default midover).
+        max_results: Maximum results (1-100, default 30).
+    """
+    try:
+        if not validate_market_cap(market_cap):
+            raise ValueError(f"Invalid market_cap: {market_cap}")
+        for name, value in (
+            ("min_yield", min_yield),
+            ("max_yield", max_yield),
+            ("min_dividend_growth_3y", min_dividend_growth_3y),
+            ("max_rsi", max_rsi),
+            ("min_eps_growth_3y", min_eps_growth_3y),
+            ("min_sales_growth_3y", min_sales_growth_3y),
+        ):
+            if not isinstance(value, (int, float)) or value <= 0:
+                raise ValueError(f"Invalid {name}: {value}")
+        if min_yield >= max_yield:
+            raise ValueError("min_yield must be less than max_yield")
+        if max_rsi > 100:
+            raise ValueError("max_rsi must be <= 100")
+        if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
+            raise ValueError("max_results must be between 1 and 100")
+
+        filters = build_dividend_growth_pullback_filters(
+            market_cap,
+            float(min_yield),
+            float(max_yield),
+            float(min_dividend_growth_3y),
+            float(max_rsi),
+            float(min_eps_growth_3y),
+            float(min_sales_growth_3y),
+        )
+        rows = finviz_screener.screen_stocks_raw(filters, order="rsi", max_results=500)
+        ranked = rank_dividend_growth_pullbacks(
+            rows,
+            min_yield=float(min_yield),
+            max_yield=float(max_yield),
+            max_rsi=float(max_rsi),
+            max_results=max_results,
+        )
+        lines = format_dividend_growth_pullback_report(
+            ranked,
+            filters,
+            min_yield=float(min_yield),
+            max_yield=float(max_yield),
+            max_rsi=float(max_rsi),
+        )
+        return [TextContent(type="text", text="\n".join(lines))]
+    except FinvizError:
+        raise
+    except Exception as e:
+        _raise_if_sensitive(e)
+        logger.error(f"Error in dividend_growth_pullback_screener: {str(e)}")
+        raise
+
+
+@server.tool()
+def canslim_screener(
+    market_cap: str = "smallover",
+    min_price: float = 10.0,
+    min_avg_volume: str = "o500",
+    min_eps_growth_qtr: float = 18.0,
+    min_eps_growth_annual: float = 25.0,
+    min_score: float = 50.0,
+    benchmark_ticker: str = "SPY",
+    max_results: int = 20,
+) -> List[TextContent]:
+    """Score US stocks using a Finviz approximation of CANSLIM.
+
+    Components: Current Earnings, Annual Growth, Newness, Supply/Demand,
+    Leadership vs benchmark, Institutional sponsorship, Market Direction.
+    The full FMP-based skill uses more historical data; this tool uses the
+    Finviz snapshot and reports the approximation transparently.
+
+    Args:
+        market_cap: Finviz market-cap filter (default smallover).
+        min_price: Minimum stock price (default 10).
+        min_avg_volume: Finviz average-volume filter (default o500).
+        min_eps_growth_qtr: Minimum EPS growth filter percent (default 18).
+        min_eps_growth_annual: Minimum 5Y EPS growth filter percent (default 25).
+        min_score: Minimum composite score (default 50).
+        benchmark_ticker: Benchmark ticker for L and M components (default SPY).
+        max_results: Maximum results (1-100, default 20).
+    """
+    try:
+        if not validate_market_cap(market_cap):
+            raise ValueError(f"Invalid market_cap: {market_cap}")
+        if not validate_price_range(min_price, None):
+            raise ValueError(f"Invalid min_price: {min_price}")
+        if not validate_volume(min_avg_volume):
+            raise ValueError(f"Invalid min_avg_volume: {min_avg_volume}")
+        if not validate_ticker(benchmark_ticker):
+            raise ValueError(f"Invalid benchmark_ticker: {benchmark_ticker}")
+        for name, value in (
+            ("min_eps_growth_qtr", min_eps_growth_qtr),
+            ("min_eps_growth_annual", min_eps_growth_annual),
+            ("min_score", min_score),
+        ):
+            if not isinstance(value, (int, float)) or value < 0:
+                raise ValueError(f"Invalid {name}: {value}")
+        if min_score > 100:
+            raise ValueError("min_score must be <= 100")
+        if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
+            raise ValueError("max_results must be between 1 and 100")
+
+        benchmark = finviz_client.get_stock_fundamentals(
+            benchmark_ticker.upper(),
+            [
+                "price",
+                "sma_50",
+                "sma_200",
+                "performance_3m",
+                "performance_6m",
+                "performance_1y",
+            ],
+        )
+        if not benchmark:
+            raise ValueError(
+                f"Could not retrieve benchmark data for {benchmark_ticker}."
+            )
+        market = calculate_market_direction(benchmark)
+        benchmark_perf = {
+            "performance_3m": benchmark.get("performance_3m"),
+            "performance_6m": benchmark.get("performance_6m"),
+            "performance_1y": benchmark.get("performance_1y"),
+        }
+        filters = build_canslim_filters(
+            market_cap,
+            float(min_price),
+            min_avg_volume,
+            float(min_eps_growth_qtr),
+            float(min_eps_growth_annual),
+        )
+        rows = finviz_screener.screen_stocks_raw(
+            filters, order="-epsyoy", max_results=500
+        )
+        ranked = rank_canslim(
+            rows,
+            benchmark_perf=benchmark_perf,
+            market_score=market.score,
+            min_score=float(min_score),
+            max_results=max_results,
+        )
+        lines = format_canslim_report(
+            ranked,
+            filters,
+            market,
+            min_score=float(min_score),
+        )
+        return [TextContent(type="text", text="\n".join(lines))]
+    except FinvizError:
+        raise
+    except Exception as e:
+        _raise_if_sensitive(e)
+        logger.error(f"Error in canslim_screener: {str(e)}")
+        raise
+
+
+@server.tool()
+def earnings_trade_analyzer(
+    lookback_days: int = 2,
+    market_cap: str = "smallover",
+    min_price: float = 10.0,
+    min_avg_volume: str = "o500",
+    min_score: float = 0.0,
+    max_results: int = 30,
+) -> List[TextContent]:
+    """Score recent post-earnings stocks with a 5-factor model.
+
+    Finviz approximation of the earnings-trade-analyzer: Gap Size 25%,
+    Pre-Earnings Trend 30%, Volume Trend 20%, MA200 15%, MA50 10%.
+    Gap uses Finviz Gap when available, otherwise 1-week performance as a
+    proxy; volume uses relative volume; MA positions use Finviz relative SMA
+    columns. Grades A/B/C/D use the source thresholds 85/70/55.
+
+    Args:
+        lookback_days: Earnings lookback calendar days (1-5, default 2).
+        market_cap: Finviz market-cap filter (default smallover).
+        min_price: Minimum stock price (default 10).
+        min_avg_volume: Finviz average-volume filter (default o500).
+        min_score: Minimum composite score (default 0).
+        max_results: Maximum results (1-100, default 30).
+    """
+    try:
+        if not validate_market_cap(market_cap):
+            raise ValueError(f"Invalid market_cap: {market_cap}")
+        if not validate_price_range(min_price, None):
+            raise ValueError(f"Invalid min_price: {min_price}")
+        if not validate_volume(min_avg_volume):
+            raise ValueError(f"Invalid min_avg_volume: {min_avg_volume}")
+        if not isinstance(lookback_days, int) or lookback_days < 1 or lookback_days > 5:
+            raise ValueError("lookback_days must be between 1 and 5")
+        if not isinstance(min_score, (int, float)) or min_score < 0 or min_score > 100:
+            raise ValueError("min_score must be between 0 and 100")
+        if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
+            raise ValueError("max_results must be between 1 and 100")
+
+        filters = build_earnings_trade_filters(
+            market_cap,
+            float(min_price),
+            min_avg_volume,
+        )
+        rows = finviz_screener.screen_stocks_raw(
+            filters, order="-change", max_results=500
+        )
+        as_of = datetime.now(ZoneInfo("America/New_York")).date()
+        recent = filter_recent_earnings(
+            rows,
+            as_of=as_of,
+            lookback_days=lookback_days,
+        )
+        ranked = rank_earnings_trades(
+            recent,
+            min_score=float(min_score),
+            max_results=max_results,
+        )
+        lines = format_earnings_trade_report(
+            ranked,
+            filters,
+            lookback_days=lookback_days,
+            min_score=float(min_score),
+        )
+        return [TextContent(type="text", text="\n".join(lines))]
+    except FinvizError:
+        raise
+    except Exception as e:
+        _raise_if_sensitive(e)
+        logger.error(f"Error in earnings_trade_analyzer: {str(e)}")
         raise
 
 

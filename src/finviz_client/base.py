@@ -713,19 +713,19 @@ class FinvizClient(FinvizFilterBuilderMixin):
             "eps_next_y": "EPS next Y",
             "eps_past_5y": "EPS past 5Y",
             "eps_next_5y": "EPS next 5Y",
-            "eps_next_q": "EPS Q/Q",
-            "sales_past_5y": "Sales past 5Y",
-            "eps_growth_this_y": "EPS growth this Y",
-            "eps_growth_next_y": "EPS growth next Y",
-            "eps_growth_past_5y": "EPS growth past 5Y",
-            "eps_growth_next_5y": "EPS growth next 5Y",
+            "eps_next_q": "EPS Next Q",
+            "sales_past_5y": "Sales Growth Past 5 Years",
+            "eps_growth_this_y": "EPS Growth This Year",
+            "eps_growth_next_y": "EPS Growth Next Year",
+            "eps_growth_past_5y": "EPS Growth Past 5 Years",
+            "eps_growth_next_5y": "EPS Growth Next 5 Years",
             # 決算関連（重要）
             "eps_surprise": "EPS Surprise",
             "revenue_surprise": "Revenue Surprise",
-            "eps_growth_qtr": "EPS Q/Q",
-            "sales_growth_qtr": "Sales Q/Q",
-            "sales_qoq_growth": "Sales Q/Q",  # 別名
-            "eps_qoq_growth": "EPS Q/Q",  # 別名
+            "eps_growth_qtr": "EPS Growth Quarter Over Quarter",
+            "sales_growth_qtr": "Sales Growth Quarter Over Quarter",
+            "sales_qoq_growth": "Sales Growth Quarter Over Quarter",  # 別名
+            "eps_qoq_growth": "EPS Growth Quarter Over Quarter",  # 別名
             "eps_estimate": "EPS Estimate",
             "revenue_estimate": "Revenue Estimate",
             "eps_actual": "EPS Actual",
