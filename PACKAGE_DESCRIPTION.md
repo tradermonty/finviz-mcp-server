@@ -23,14 +23,17 @@ Finviz MCP Server provides seamless integration between Claude Desktop and Finvi
 - **Real-time Market Data**: Live stock prices, volumes, sector performance, and market overview
 - **SEC Filings Integration**: Access to 10-K, 10-Q, 8-K filings and insider trading data via EDGAR API
 - **Multi-asset Support**: Stocks, ETFs, and sector/industry analysis
-- **Claude Desktop Ready**: Zero-configuration MCP integration for immediate use
+- **Claude Desktop Ready**: Automated setup for free links or Finviz Elite data
 
-## Quick Start
+## Quick Start with pipx
 
 ```bash
-pip install finviz-mcp-server
-finviz-mcp-server
+pipx install finviz-mcp-server
+finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop
 ```
+
+Restart Claude Desktop and ask for a public Finviz link to small caps yielding over 3%.
 
 ## Core Capabilities
 
@@ -55,7 +58,7 @@ finviz-mcp-server
 ## Requirements
 
 - Python 3.11+
-- Finviz Elite subscription and API key (required for all Finviz tools)
+- Finviz Elite subscription and API key (required to fetch Finviz data, optional for public links)
 - MCP-compatible client (Claude Desktop, etc.)
 
 ## Use Cases

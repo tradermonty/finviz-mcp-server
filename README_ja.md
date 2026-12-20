@@ -6,6 +6,8 @@
 
 **[簡単利用ガイド（日本語）](https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-ja.html)** · **[Quick Start Guide](https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-en.html)**
 
+[PyPI](https://pypi.org/project/finviz-mcp-server/) · [インストール手順](#pipxでインストール)
+
 ## 機能
 
 - **48個のMCPツール**：株式/ETFスクリーニング、ファンダメンタル、ニュース、セクター分析、SEC/EDGAR、フィールド探索、カスタム生フィルタ
@@ -28,13 +30,15 @@
 
 ## pipxでインストール
 
-Python 3.11以上、Git、[pipx](https://pipx.pypa.io/stable/installation/) を用意してください。PyPIでの初回公開までは、GitHubから直接インストールできます。
+Python 3.11以上と[pipx](https://pipx.pypa.io/stable/installation/)を用意し、[PyPI](https://pypi.org/project/finviz-mcp-server/)からインストールします。Gitや仮想環境の手動作成は不要です。
 
 ```bash
-pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"
+pipx install finviz-mcp-server
 ```
 
-コマンドが見つからない場合は `pipx ensurepath` を実行してターミナルを開き直してください。更新には `pipx upgrade finviz-mcp-server` を使います。
+インストール後は、ブラウザで結果を見るなら**無料**、Claudeに銘柄データを取得させるなら**Elite**の手順を選んでください。
+
+コマンドが見つからない場合は `pipx ensurepath` を実行してターミナルを開き直します。PyPI版の更新には `pipx upgrade finviz-mcp-server` を使います。
 
 <details><summary>開発用にソースからインストールする場合</summary>
 

@@ -1,35 +1,32 @@
 # Finviz MCP Server セットアップガイド
 
-## 1. 前提条件
+## 1. インストール
 
-- Python 3.11以上
-- Finviz Elite契約とAPIキー（Finvizからのデータ取得に必要）
-- EDGAR APIツールを使う場合は `EDGAR_USER_AGENT`（SECが要求するUser-Agent）
-
-## 2. インストール
-
-Python 3.11以上、Git、[pipx](https://pipx.pypa.io/stable/installation/) を用意してください。PyPIでの初回公開までは、GitHubから直接インストールできます。
+Python 3.11以上と[pipx](https://pipx.pypa.io/stable/installation/)を用意し、[PyPI](https://pypi.org/project/finviz-mcp-server/)からインストールします。Gitや仮想環境の手動作成は不要です。
 
 ```bash
-pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"
+pipx install finviz-mcp-server
 ```
 
-Eliteを使う場合は3.5に進みます。コマンドが見つからない場合は `pipx ensurepath` を実行し、ターミナルを開き直してください。
+コマンドが見つからない場合は `pipx ensurepath` を実行し、ターミナルを開き直してください。
+[無料で検索リンクを作る](#無料で検索リンクを作る)か、[Eliteでデータを取得する](#eliteでデータを取得する)かを選びます。Claude Desktop以外では `claude-desktop` を `claude-code`、`cursor`、`windsurf` のいずれかに置き換えます。
 
-### ソースから導入する場合（開発用）
+## 2. Claude Desktopに登録する
+
+### Eliteでデータを取得する
 
 ```bash
-git clone https://github.com/tradermonty/finviz-mcp-server.git
-cd finviz-mcp-server
-
-python3.11 -m venv venv
-source venv/bin/activate  # macOS/Linux
-# Windows: venv\Scripts\activate
-
-pip install -e .
+finviz-mcp-server setup --client claude-desktop
+finviz-mcp-server doctor --client claude-desktop
 ```
 
-## 無料で検索リンクを作る
+最初のコマンドでAPIキーを入力します。既存の設定はバックアップされます。診断に成功したらClaude Desktopを再起動し、新しいチャットで試してください。
+
+> get_market_overview で SPY と QQQ の価格と前日比を教えてください。
+
+SEC EDGARを使う場合は、別途 `EDGAR_USER_AGENT` に氏名と連絡先を設定します。
+
+### 無料で検索リンクを作る
 
 APIキーは不要です。次の2行を実行してClaude Desktopを再起動します。
 
@@ -44,7 +41,17 @@ finviz-mcp-server doctor --free --client claude-desktop
 
 ## 3. ソースから導入して手動設定する場合
 
+この節は開発者向けです。pipxで登録済みの方は手動設定は不要です。
+
 ```bash
+git clone https://github.com/tradermonty/finviz-mcp-server.git
+cd finviz-mcp-server
+
+python3.11 -m venv venv
+source venv/bin/activate  # macOS/Linux
+# Windows: venv\Scripts\activate
+
+pip install -e .
 cp .env.example .env
 # .env を編集して FINVIZ_API_KEY を設定
 ```
@@ -52,39 +59,6 @@ cp .env.example .env
 ```env
 FINVIZ_API_KEY=your_finviz_elite_api_key_here
 ```
-
-## 3.5 ワンコマンドセットアップ（推奨）
-
-```bash
-finviz-mcp-server setup
-```
-
-APIキーを対話入力または `FINVIZ_API_KEY` から読み取り、対応MCPクライアントの設定を自動更新します。既存設定はバックアップされます。
-
-```bash
-finviz-mcp-server setup --dry-run
-finviz-mcp-server doctor
-finviz-mcp-server uninstall --client claude-desktop
-```
-
-## 4. 動作確認
-
-```bash
-finviz-mcp-server doctor --client claude-desktop
-```
-
-## 5. サーバー起動
-
-```bash
-# インストール済みエントリーポイント（stdio）
-finviz-mcp-server
-
-# 代替
-python -m src.server
-python run_server.py
-```
-
-## 6. MCPクライアント接続
 
 Claude Desktop の `claude_desktop_config.json` 例:
 
@@ -103,8 +77,27 @@ Claude Desktop の `claude_desktop_config.json` 例:
 }
 ```
 
-## 7. 主なツール
+## 4. 確認と更新
 
+```bash
+pipx list
+pipx upgrade finviz-mcp-server
+```
+
+更新後はMCPクライアントを再起動します。GitHub版からPyPI版に切り替える場合は、インストール元を `pipx list --json` で確認し、`pipx install --force finviz-mcp-server` で入れ替えます。切り替え後は、利用するモードの `doctor` で設定を確認してください。
+
+## 5. 登録解除とアンインストール
+
+クライアントの登録を解除する場合は1行目を実行します。複数のクライアントを使っている場合はそれぞれで解除してください。アプリ本体も削除する場合に限り、最後に2行目を実行します。
+
+```bash
+finviz-mcp-server uninstall --client claude-desktop
+pipx uninstall finviz-mcp-server
+```
+
+## 6. 主なツール
+
+- 無料で検索リンクを生成する `build_finviz_screener_url`
 - スクリーニング: `earnings_screener`, `volume_surge_screener`, `trend_reversion_screener`, `uptrend_screener`, `dividend_growth_screener`, `etf_screener`, `custom_screener`
 - 決算: `earnings_premarket_screener`, `earnings_afterhours_screener`, `earnings_trading_screener`, `earnings_winners_screener`, `upcoming_earnings_screener`
 - ファンダメンタル: `get_stock_fundamentals`, `get_multiple_stocks_fundamentals`, `get_moving_average_position`
@@ -114,7 +107,7 @@ Claude Desktop の `claude_desktop_config.json` 例:
 
 全ツールの引数は [tools_reference.md](tools_reference.md) を参照してください。
 
-## 8. トラブルシューティング
+## 7. トラブルシューティング
 
 - **認証エラー**: `FINVIZ_API_KEY` が未設定または拒否されています。Finviz Eliteの有効なキーを設定してください。
 - **EDGARエラー**: `EDGAR_USER_AGENT` に名前と連絡先を含む文字列を設定してください。

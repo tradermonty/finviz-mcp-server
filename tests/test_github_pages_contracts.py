@@ -94,7 +94,9 @@ def test_setup_guides_use_the_installed_cli_and_project_venv():
             assert any(free in block.splitlines() for block in blocks), path.name
             assert parser.parse_args(free.split()[1:]).free
         assert "build_finviz_screener_url" in setup
-        assert "pipx install" in setup
+        assert blocks[0] == "pipx install finviz-mcp-server"
+        assert "https://pypi.org/project/finviz-mcp-server/" in setup
+        assert 'id="free"' in setup and 'id="elite"' in setup
 
 
 def test_market_overview_smoke_test_and_catalog_describe_etf_quotes():

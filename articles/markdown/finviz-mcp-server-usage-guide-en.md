@@ -38,80 +38,39 @@
 
 ---
 
-### Step 1: Set up the project environment
+### Install from PyPI
+
+Use Python 3.11+ and [pipx](https://pipx.pypa.io/stable/installation/) to install from [PyPI](https://pypi.org/project/finviz-mcp-server/). pipx creates the environment for you. Git is optional.
 
 ```bash
-# Create a working directory
-mkdir ~/finviz-trading && cd ~/finviz-trading
-
-# Create a Python virtual environment
-python3.11 -m venv venv
-source venv/bin/activate  # macOS / Linux
-# On Windows
-venv\Scripts\activate
-
-# Install finviz-mcp-server
-git clone https://github.com/tradermonty/finviz-mcp-server.git
-cd finviz-mcp-server
-pip install -e .
+pipx install finviz-mcp-server
 ```
 
-### Step 2: Get a Finviz Elite API key
+Choose **free** to view results in your browser or **Elite** to fetch Finviz data in Claude.
 
-1. Subscribe at [Finviz Elite](https://finviz.com/elite.ashx)
-2. Sign in and go to **Account Settings → API Access**
-3. Click **Generate New API Key**
-4. Copy the generated key (used in Step 3)
+### Create a free screener link
 
----
+No API key is needed. Run both commands and restart Claude Desktop.
 
-### Step 3: Configure Claude Desktop's MCP
-
-#### Config file location
-
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-
-#### Example config
-
-```json
-{
-  "mcpServers": {
-    "finviz": {
-      "command": "/Users/your-username/finviz-trading/finviz-mcp-server/venv/bin/finviz-mcp-server",
-      "args": [],
-      "cwd": "/Users/your-username/finviz-trading/finviz-mcp-server",
-      "env": {
-        "FINVIZ_API_KEY": "your_actual_finviz_elite_api_key_here",
-        "LOG_LEVEL": "INFO",
-        "RATE_LIMIT_REQUESTS_PER_MINUTE": "100"
-      }
-    }
-  }
-}
+```bash
+finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop
 ```
 
-> ⚠️ Adjust the paths for your environment, and put the API key from Step 2 in `FINVIZ_API_KEY`.
+> Use build_finviz_screener_url to link to small caps with a dividend yield over 3%.
 
-#### Restart Claude Desktop
+Open the link in your browser and check the active filters. Results stay in the browser. Some filters require Elite. Existing keys are preserved.
 
-1. Fully quit Claude Desktop
-2. Relaunch the app
-3. Open a new chat and verify
+### Finviz Elite
 
----
-
-### Step 4: Smoke test
-
-In Claude Desktop, try:
-
-```
-Give me a quick market overview for today.
+```bash
+finviz-mcp-server setup --client claude-desktop
+finviz-mcp-server doctor --client claude-desktop
 ```
 
-If you get back the major indices, sector performance, and VIX, you're set up correctly.
+Enter your Finviz Elite API key when prompted. After the check passes, restart Claude Desktop and try this in a new chat.
 
----
+> Use get_market_overview to show the price and daily change for SPY and QQQ.
 
 ## 1. Morning Market Check
 
@@ -533,33 +492,17 @@ For full argument details, ask Claude (`Show me the parameters for the finviz-mc
 
 ## 9. Troubleshooting
 
-### MCP server isn't detected
+If Claude Desktop cannot find the server, check the installed version and client registration. Omit `--free` to test Elite connectivity.
 
 ```bash
-# Verify the path
-which finviz-mcp-server
-
-# Check executability
-ls -la /path/to/finviz-mcp-server/venv/bin/finviz-mcp-server
-
-# Run it manually
-/path/to/finviz-mcp-server/venv/bin/finviz-mcp-server
-
-# Re-check Claude Desktop config
-cat ~/Library/Application\ Support/Claude/claude_desktop_config.json
+pipx list
+finviz-mcp-server doctor --free --client claude-desktop
 ```
 
-### Code changes don't take effect
+After updating the PyPI installation, quit and restart Claude Desktop.
 
 ```bash
-# Fully quit Claude Desktop, wait ~30 seconds, relaunch.
-
-# Make sure no stale process is running
-ps aux | grep finviz-mcp-server
-
-# Reinstall if needed
-cd /path/to/finviz-mcp-server
-pip install -e . --force-reinstall
+pipx upgrade finviz-mcp-server
 ```
 
 ### API key errors

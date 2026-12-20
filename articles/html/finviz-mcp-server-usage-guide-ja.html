@@ -343,12 +343,12 @@
         </table>
 
         <h3>クイックセットアップ（推奨）</h3>
-        <p>インストール後、無料リンクかElite連携を選びます。</p>
-        <p><code>finviz-mcp-server setup --free --dry-run</code> で変更予定を確認できます。<code>--client</code> を省略すると Claude Desktop、Claude Code、Cursor、Windsurf を自動検出します。</p>
+        <p>インストール後、ブラウザで結果を見る場合は<a href="#free">無料の手順</a>へ、Claudeにデータを取得させる場合は<a href="#elite">Eliteの手順</a>へ進みます。</p>
+        <p>インストール後に <code>finviz-mcp-server setup --free --dry-run</code> で変更予定を確認できます。<code>--client</code> を省略すると Claude Desktop、Claude Code、Cursor、Windsurf を自動検出します。</p>
 
         <h3>Step 1: インストール</h3>
-        <p>Python 3.11以上、Git、<a href="https://pipx.pypa.io/stable/installation/">pipx</a> を用意してください。PyPIでの初回公開までは、GitHubから直接インストールできます。</p>
-<pre><code>pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"</code></pre>
+        <p>Python 3.11以上と<a href="https://pipx.pypa.io/stable/installation/">pipx</a>を用意し、<a href="https://pypi.org/project/finviz-mcp-server/">PyPI</a>からインストールします。Gitや仮想環境の手動作成は不要です。</p>
+<pre><code>pipx install finviz-mcp-server</code></pre>
         <p>コマンドが見つからなければ <code>pipx ensurepath</code> を実行してターミナルを開き直します。pipxを使った場合は次の開発用手順を飛ばしてください。</p>
         <details><summary>開発用にソースからインストールする場合</summary>
 <pre><code>mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
@@ -368,7 +368,7 @@ finviz-mcp-server doctor --free --client claude-desktop</code></pre>
         <blockquote>小型株で配当利回り3%超の銘柄を探したい。build_finviz_screener_url でFinvizのリンクを作って。</blockquote>
         <p>返されたリンクをブラウザで開き、適用された条件を確認してください。検索結果はAIに送信されません。一部の条件はElite限定です。既存のAPIキーは保持されます。 無料で使う場合はここまでで完了です。</p>
 
-        <h3>Step 2: Finviz Elite API キー取得</h3>
+        <h3 id="elite">Step 2: Finviz Elite API キー取得</h3>
         <ol>
             <li><a href="https://finviz.com/elite.ashx">Finviz Elite</a> でサブスクリプション契約</li>
             <li>アカウントにログイン後、Account Settings → API Access</li>
@@ -811,28 +811,12 @@ reit_results = custom_screener(
 
         <h2 id="troubleshooting">9. トラブルシューティング</h2>
 
-        <h3>MCP サーバーが認識されない</h3>
-<pre><code># パスの確認
-which finviz-mcp-server
-
-# 実行権限の確認
-ls -la /path/to/finviz-mcp-server/venv/bin/finviz-mcp-server
-
-# 手動実行テスト
-/path/to/finviz-mcp-server/venv/bin/finviz-mcp-server
-
-# Claude Desktop の設定ファイル確認
-cat ~/Library/Application\ Support/Claude/claude_desktop_config.json</code></pre>
-
-        <h3>コード変更が反映されない</h3>
-<pre><code># Claude Desktop を完全終了 → 30 秒待機 → 再起動
-
-# プロセスが残っていないか確認
-ps aux | grep finviz-mcp-server
-
-# 必要なら再インストール
-cd /path/to/finviz-mcp-server
-pip install -e . --force-reinstall</code></pre>
+        <h3>pipx版の確認と更新</h3>
+        <p>Claude Desktopに表示されない場合は、次のコマンドでインストールと登録先を確認します。Eliteの接続を確認するときは <code>--free</code> を外してください。</p>
+<pre><code>pipx list
+finviz-mcp-server doctor --free --client claude-desktop</code></pre>
+        <p>PyPI版を更新した後はClaude Desktopを完全に終了し、再起動してください。</p>
+<pre><code>pipx upgrade finviz-mcp-server</code></pre>
 
         <h3>API キーエラー</h3>
         <p><code>API key required</code> などが出る場合:</p>

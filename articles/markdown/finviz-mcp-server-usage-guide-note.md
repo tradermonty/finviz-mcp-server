@@ -160,18 +160,15 @@ TSLAの過去1週間のニュースをまとめて
 
 ## セットアップ方法（概要）
 
-### 必要なもの
-- Python 3.11以上
-- Finviz Elite契約とAPIキー
-- Claude Desktop または Claude Code
+Python 3.11以上と[pipx](https://pipx.pypa.io/stable/installation/)を用意し、[PyPI](https://pypi.org/project/finviz-mcp-server/)からインストールします。Gitや仮想環境の手動作成は不要です。
 
-### 基本的な流れ
-1. プロジェクトのダウンロードと環境構築
-2. Finviz APIキーの設定
-3. Claude DesktopのMCP設定
-4. 動作確認
+```bash
+pipx install finviz-mcp-server
+finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop
+```
 
-詳細な技術的セットアップは、プロジェクトのREADMEファイルに記載されています。
+Claude Desktopを再起動すると無料で検索リンクを作成できます。Eliteの設定手順は[利用ガイド](../html/finviz-mcp-server-usage-guide-ja.html#elite)をご覧ください。
 
 ## 投資活用のメリット
 
@@ -219,15 +216,11 @@ AIとの対話で投資分析スキルが向上
 
 ## 🚀 今すぐ始めよう！3ステップガイド
 
-### ステップ1️⃣: Finviz Elite契約
-- 🔗 [Finviz Elite公式サイト](https://elite.finviz.com/elite.ashx)
-- 💳 月額$24.96で即日利用開始
-- 🎁 7日間無料トライアル有り
+### ステップ1️⃣: インストール
+[PyPI版を導入](../html/finviz-mcp-server-usage-guide-ja.html#setup)します。
 
 ### ステップ2️⃣: セットアップ
-- 📥 [詳細セットアップガイドはこちら](リンク)
-- ⏰ 所要時間: 約30分
-- 💻 Python/Claude Desktop環境構築
+無料で検索リンクを作るか、Eliteでデータを取得するかを選びます。
 
 ### ステップ3️⃣: 実践開始
 - 📊 まずは基本的なスクリーニングから

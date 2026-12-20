@@ -38,80 +38,39 @@
 
 ---
 
-### Step 1: プロジェクト環境構築
+### PyPIからインストール
+
+Python 3.11以上と[pipx](https://pipx.pypa.io/stable/installation/)を用意し、[PyPI](https://pypi.org/project/finviz-mcp-server/)からインストールします。Gitや仮想環境の手動作成は不要です。
 
 ```bash
-# プロジェクトディレクトリ作成
-mkdir ~/finviz-trading && cd ~/finviz-trading
-
-# Python 仮想環境作成
-python3.11 -m venv venv
-source venv/bin/activate  # macOS/Linux
-# Windows の場合
-venv\Scripts\activate
-
-# finviz-mcp-server インストール
-git clone https://github.com/tradermonty/finviz-mcp-server.git
-cd finviz-mcp-server
-pip install -e .
+pipx install finviz-mcp-server
 ```
 
-### Step 2: Finviz Elite API キー取得
+インストール後は、ブラウザで結果を見るなら**無料**、Claudeに銘柄データを取得させるなら**Elite**の手順を選んでください。
 
-1. [Finviz Elite](https://finviz.com/elite.ashx) でサブスクリプション契約
-2. アカウントにログイン後、Account Settings → API Access
-3. Generate New API Key をクリック
-4. 生成されたキーをコピー（次の Step で使用）
+### 無料で検索リンクを作る
 
----
+APIキーは不要です。次の2行を実行してClaude Desktopを再起動します。
 
-### Step 3: Claude Desktop の MCP 設定
-
-#### 設定ファイルの場所
-
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-
-#### 設定ファイル例
-
-```json
-{
-  "mcpServers": {
-    "finviz": {
-      "command": "/Users/your-username/finviz-trading/finviz-mcp-server/venv/bin/finviz-mcp-server",
-      "args": [],
-      "cwd": "/Users/your-username/finviz-trading/finviz-mcp-server",
-      "env": {
-        "FINVIZ_API_KEY": "your_actual_finviz_elite_api_key_here",
-        "LOG_LEVEL": "INFO",
-        "RATE_LIMIT_REQUESTS_PER_MINUTE": "100"
-      }
-    }
-  }
-}
+```bash
+finviz-mcp-server setup --free --client claude-desktop
+finviz-mcp-server doctor --free --client claude-desktop
 ```
 
-> ⚠️ パスを自分の環境に合わせて修正し、`FINVIZ_API_KEY` に Step 2 で取得したキーを設定してください。
+> 小型株で配当利回り3%超の銘柄を探したい。build_finviz_screener_url でFinvizのリンクを作って。
 
-#### Claude Desktop 再起動
+返されたリンクをブラウザで開き、適用された条件を確認してください。検索結果はAIに送信されません。一部の条件はElite限定です。既存のAPIキーは保持されます。
 
-1. Claude Desktop を完全終了
-2. アプリケーションを再起動
-3. 新しいチャットで動作確認
+### Finviz Elite
 
----
-
-### Step 4: 動作確認
-
-Claude Desktop で以下を試します:
-
-```
-今日の市場概況を教えて
+```bash
+finviz-mcp-server setup --client claude-desktop
+finviz-mcp-server doctor --client claude-desktop
 ```
 
-**期待される応答**: 主要指数の状況、セクター別パフォーマンス、VIX 指数の値などが返ってくれば設定完了です。
+プロンプトに従ってFinviz Elite APIキーを入力します。診断に成功したらClaude Desktopを再起動し、新しいチャットで動作を確認します。
 
----
+> get_market_overview で SPY と QQQ の価格と前日比を教えてください。
 
 ## 1. 朝の市場概況チェック
 
@@ -535,33 +494,17 @@ portfolio_sectors = get_sector_performance(
 
 ## 9. トラブルシューティング
 
-### MCP サーバーが認識されない
+Claude Desktopに表示されない場合は、次のコマンドでインストールと登録先を確認します。Eliteの接続を確認するときは `--free` を外してください。
 
 ```bash
-# パスの確認
-which finviz-mcp-server
-
-# 実行権限の確認
-ls -la /path/to/finviz-mcp-server/venv/bin/finviz-mcp-server
-
-# 手動実行テスト
-/path/to/finviz-mcp-server/venv/bin/finviz-mcp-server
-
-# Claude Desktop の設定ファイル確認
-cat ~/Library/Application\ Support/Claude/claude_desktop_config.json
+pipx list
+finviz-mcp-server doctor --free --client claude-desktop
 ```
 
-### コード変更が反映されない
+PyPI版を更新した後はClaude Desktopを完全に終了し、再起動してください。
 
 ```bash
-# Claude Desktop を完全終了 → 30 秒待機 → 再起動
-
-# プロセスが残っていないか確認
-ps aux | grep finviz-mcp-server
-
-# 必要なら再インストール
-cd /path/to/finviz-mcp-server
-pip install -e . --force-reinstall
+pipx upgrade finviz-mcp-server
 ```
 
 ### API キーエラー

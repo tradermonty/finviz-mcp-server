@@ -343,12 +343,12 @@
         </table>
 
         <h3>Quick setup (recommended)</h3>
-        <p>After installation, choose free links or Elite data access.</p>
-        <p>Run <code>finviz-mcp-server setup --free --dry-run</code> to preview changes. Without <code>--client</code>, setup detects Claude Desktop, Claude Code, Cursor and Windsurf.</p>
+        <p>After installation, choose <a href="#free">free browser links</a> or <a href="#elite">Elite data access</a>.</p>
+        <p>After installation, run <code>finviz-mcp-server setup --free --dry-run</code> to preview changes. Without <code>--client</code>, setup detects Claude Desktop, Claude Code, Cursor and Windsurf.</p>
 
         <h3>Step 1: Installation</h3>
-        <p>Use Python 3.11+, Git and <a href="https://pipx.pypa.io/stable/installation/">pipx</a>. Until the first PyPI release, install directly from GitHub.</p>
-<pre><code>pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"</code></pre>
+        <p>Use Python 3.11+ and <a href="https://pipx.pypa.io/stable/installation/">pipx</a> to install from <a href="https://pypi.org/project/finviz-mcp-server/">PyPI</a>. pipx creates the environment for you. Git is optional.</p>
+<pre><code>pipx install finviz-mcp-server</code></pre>
         <p>If the command is missing, run <code>pipx ensurepath</code> and reopen your terminal. After pipx installation skip the developer instructions below.</p>
         <details><summary>Alternative for developers using a checkout</summary>
 <pre><code>mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
@@ -368,7 +368,7 @@ finviz-mcp-server doctor --free --client claude-desktop</code></pre>
         <blockquote>Use build_finviz_screener_url to link to small caps with a dividend yield over 3%.</blockquote>
         <p>Open the link in your browser and check the active filters. Results stay in the browser. Some filters require Elite. Existing keys are preserved.Free setup is complete. Skip the Elite steps below.</p>
 
-        <h3>Step 2: Get a Finviz Elite API key</h3>
+        <h3 id="elite">Step 2: Get a Finviz Elite API key</h3>
         <ol>
             <li>Subscribe at <a href="https://finviz.com/elite.ashx">Finviz Elite</a></li>
             <li>Sign in and go to <strong>Account Settings → API Access</strong></li>
@@ -809,28 +809,12 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
 
         <h2 id="troubleshooting">9. Troubleshooting</h2>
 
-        <h3>MCP server isn't detected</h3>
-<pre><code># Verify the path
-which finviz-mcp-server
-
-# Check executability
-ls -la /path/to/finviz-mcp-server/venv/bin/finviz-mcp-server
-
-# Run it manually
-/path/to/finviz-mcp-server/venv/bin/finviz-mcp-server
-
-# Re-check Claude Desktop config
-cat ~/Library/Application\ Support/Claude/claude_desktop_config.json</code></pre>
-
-        <h3>Code changes don't take effect</h3>
-<pre><code># Fully quit Claude Desktop, wait ~30 seconds, relaunch.
-
-# Make sure no stale process is running
-ps aux | grep finviz-mcp-server
-
-# Reinstall if needed
-cd /path/to/finviz-mcp-server
-pip install -e . --force-reinstall</code></pre>
+        <h3>Check and update the pipx installation</h3>
+        <p>If Claude Desktop cannot find the server, check the installed version and client registration. Omit <code>--free</code> to test Elite connectivity.</p>
+<pre><code>pipx list
+finviz-mcp-server doctor --free --client claude-desktop</code></pre>
+        <p>After updating the PyPI installation, quit and restart Claude Desktop.</p>
+<pre><code>pipx upgrade finviz-mcp-server</code></pre>
 
         <h3>API key errors</h3>
         <p>If you see <code>API key required</code> or similar:</p>
