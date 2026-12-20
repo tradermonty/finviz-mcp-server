@@ -1,5 +1,6 @@
 import csv
 import logging
+import math
 import os
 import re
 import time
@@ -11,7 +12,11 @@ import requests
 from dotenv import load_dotenv
 
 from ..models import StockData
-from ..utils.diagnostics import credential_values, sanitize_diagnostics
+from ..utils.diagnostics import (
+    credential_values,
+    sanitize_diagnostics,
+    sanitize_exception,
+)
 
 # 環境変数の読み込み
 load_dotenv()
@@ -74,16 +79,23 @@ class FinvizClient:
                 "Invalid RATE_LIMIT_REQUESTS_PER_MINUTE=%r; using default", raw
             )
             return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
-        if requests_per_minute <= 0:
+        if not math.isfinite(requests_per_minute) or requests_per_minute <= 0:
             logger.warning(
-                "RATE_LIMIT_REQUESTS_PER_MINUTE must be positive; using default"
+                "RATE_LIMIT_REQUESTS_PER_MINUTE must be finite and positive; using default"
             )
             return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
-        return 60.0 / requests_per_minute
+        delay = 60.0 / requests_per_minute
+        # time.sleep converts seconds to signed 64-bit nanoseconds.
+        if not 0 < delay < (2**63 - 1) / 1e9:
+            logger.warning("Rate limit delay outside sleep range; using default")
+            return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
+        return delay
 
     def _require_api_key(self) -> str:
         # Check at request time so EDGAR and server startup remain independent.
-        api_key = (self.api_key or os.getenv("FINVIZ_API_KEY") or "").strip()
+        api_key = (self.api_key or "").strip() or (
+            os.getenv("FINVIZ_API_KEY") or ""
+        ).strip()
         if not api_key:
             raise FinvizAuthenticationError(
                 "FINVIZ_API_KEY is required for all Finviz tools. "
@@ -91,12 +103,16 @@ class FinvizClient:
             )
         return api_key
 
+    def _safe_error(self, error: BaseException) -> str:
+        return sanitize_exception(error, (self.api_key or "",))
+
     @staticmethod
     def _check_export_response(response: requests.Response) -> None:
         if response.status_code in (401, 403):
             raise FinvizAuthenticationError(
-                "Finviz authorization failed (HTTP 401/403). "
-                "Check FINVIZ_API_KEY and your Finviz Elite subscription."
+                "Finviz authorization failed (HTTP 401/403); the API key was "
+                "rejected or lacks Finviz Elite access. Check FINVIZ_API_KEY "
+                "and your Finviz Elite subscription."
             )
         # Keep HTTP failures in the normal retry path before checking HTML.
         response.raise_for_status()
@@ -106,8 +122,9 @@ class FinvizClient:
             re.IGNORECASE,
         ):
             raise FinvizAuthenticationError(
-                "Finviz returned HTML instead of CSV; authentication may have failed. "
-                "Check FINVIZ_API_KEY and your Finviz Elite subscription."
+                "Finviz returned HTML instead of CSV (login page); authentication "
+                "may have failed or the API key was rejected. Check FINVIZ_API_KEY "
+                "and your Finviz Elite subscription."
             )
 
     def _make_request(
@@ -503,7 +520,7 @@ class FinvizClient:
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving data for {ticker}: {e}")
+            logger.error(f"Error retrieving data for {ticker}: {self._safe_error(e)}")
             return None
 
     def screen_stocks(self, filters: Dict[str, Any]) -> List[StockData]:
@@ -544,7 +561,7 @@ class FinvizClient:
 
                 except Exception as e:
                     logger.warning(
-                        f"Failed to parse stock data from CSV row {idx + 1}: {e}"
+                        f"Failed to parse stock data from CSV row {idx + 1}: {self._safe_error(e)}"
                     )
                     continue
 
@@ -554,7 +571,7 @@ class FinvizClient:
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error in stock screening: {e}")
+            logger.error(f"Error in stock screening: {self._safe_error(e)}")
             return []
 
     def screen_stocks_raw(
@@ -578,7 +595,9 @@ class FinvizClient:
             List of StockData objects.
         """
         try:
-            if any("exchangetradedfund" in token for token in filters.split(",")):
+            if any(
+                "exchangetradedfund" in token.lower() for token in filters.split(",")
+            ):
                 raise FinvizDataError(
                     "custom_screener is stock-only; use etf_screener for ETFs"
                 )
@@ -616,7 +635,9 @@ class FinvizClient:
                     stock_data = self._parse_stock_data_from_csv(row)
                     stocks.append(stock_data)
                 except Exception as e:
-                    logger.warning(f"Failed to parse stock data from raw CSV row: {e}")
+                    logger.warning(
+                        f"Failed to parse stock data from raw CSV row: {self._safe_error(e)}"
+                    )
                     continue
 
             logger.info(f"Successfully screened {len(stocks)} stocks using raw filters")
@@ -625,7 +646,7 @@ class FinvizClient:
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error in raw stock screening: {e}")
+            logger.error(f"Error in raw stock screening: {self._safe_error(e)}")
             return []
 
     def _convert_filters_to_finviz(self, filters: Dict[str, Any]) -> Dict[str, str]:
@@ -1562,7 +1583,7 @@ class FinvizClient:
             return None
 
         except Exception as e:
-            logger.error(f"Error formatting date {date_str}: {e}")
+            logger.error(f"Error formatting date {date_str}: {self._safe_error(e)}")
             return None
 
     def _fetch_csv_data(self, filters: Dict[str, Any]) -> pd.DataFrame:
@@ -1597,7 +1618,10 @@ class FinvizClient:
             finviz_params["auth"] = self._require_api_key()
 
             # CSV データを取得
-            logger.info(f"Finviz CSV export URL: {self.EXPORT_URL}")
+            logger.info(
+                f"Finviz CSV export URL: "
+                f"{sanitize_diagnostics(self.EXPORT_URL, (self.api_key or '',))}"
+            )
             response = self._make_request(self.EXPORT_URL, finviz_params)
 
             self._check_export_response(response)
@@ -1639,7 +1663,7 @@ class FinvizClient:
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error fetching CSV data: {e}")
+            logger.error(f"Error fetching CSV data: {self._safe_error(e)}")
             return pd.DataFrame()
 
     def _parse_stock_data_from_csv(self, row: pd.Series) -> StockData:
@@ -2022,7 +2046,10 @@ class FinvizClient:
 
             # CSV形式かどうかを確認
             if not response.text.strip():
-                logger.error(f"Empty response from {export_url}")
+                logger.error(
+                    f"Empty response from "
+                    f"{sanitize_diagnostics(export_url, (self.api_key or '',))}"
+                )
                 return pd.DataFrame()
 
             # CSVをDataFrameに変換
@@ -2036,7 +2063,11 @@ class FinvizClient:
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error fetching CSV data from {export_url}: {e}")
+            logger.error(
+                f"Error fetching CSV data from "
+                f"{sanitize_diagnostics(export_url, (self.api_key or '',))}: "
+                f"{self._safe_error(e)}"
+            )
             return pd.DataFrame()
 
     def get_stock_fundamentals(
@@ -2126,6 +2157,10 @@ class FinvizClient:
                         "pe",
                         "pb",
                         "ps",
+                        "asset",
+                        "holdings",
+                        "aum",
+                        "nav",
                     ]
 
                     is_numeric = any(
@@ -2168,6 +2203,10 @@ class FinvizClient:
                     "performance_week": "performance_1w",  # Performance (Week)
                     "performance_month": "performance_1m",  # Performance (Month)
                     "short_float": "float_short",  # Short Float
+                    "aum": "assets_under_management",
+                    "expense_ratio": "net_expense_ratio",
+                    "nav": "net_asset_value",
+                    "nav_percent": "net_asset_value_percent",
                 }
 
                 filtered_result = {}
@@ -2216,7 +2255,9 @@ class FinvizClient:
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error getting fundamentals for {ticker}: {e}")
+            logger.error(
+                f"Error getting fundamentals for {ticker}: {self._safe_error(e)}"
+            )
             return None
 
     def get_multiple_stocks_fundamentals(
@@ -2330,6 +2371,10 @@ class FinvizClient:
                                 "pe",
                                 "pb",
                                 "ps",
+                                "asset",
+                                "holdings",
+                                "aum",
+                                "nav",
                             ]
 
                             is_numeric = any(
@@ -2385,6 +2430,10 @@ class FinvizClient:
                             "performance_week": "performance_1w",  # Performance (Week)
                             "performance_month": "performance_1m",  # Performance (Month)
                             "short_float": "float_short",  # Short Float
+                            "aum": "assets_under_management",
+                            "expense_ratio": "net_expense_ratio",
+                            "nav": "net_asset_value",
+                            "nav_percent": "net_asset_value_percent",
                         }
 
                         filtered_result = {
@@ -2433,10 +2482,13 @@ class FinvizClient:
                         results.append(result)
 
                 except Exception as e:
-                    logger.warning(f"Error processing row {idx}: {e}")
+                    logger.warning(f"Error processing row {idx}: {self._safe_error(e)}")
                     # エラーの場合でも基本情報は返す
                     ticker = tickers[idx] if idx < len(tickers) else f"Unknown_{idx}"
-                    error_result: Dict[str, Any] = {"ticker": ticker, "error": str(e)}
+                    error_result: Dict[str, Any] = {
+                        "ticker": ticker,
+                        "error": self._safe_error(e),
+                    }
                     if data_fields:
                         for field in data_fields:
                             error_result[field] = None
@@ -2451,7 +2503,7 @@ class FinvizClient:
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error in bulk fundamentals retrieval: {e}")
+            logger.error(f"Error in bulk fundamentals retrieval: {self._safe_error(e)}")
             logger.info("Falling back to individual ticker fetching...")
 
             # エラーが発生した場合は個別取得にフォールバック
@@ -2478,7 +2530,10 @@ class FinvizClient:
                         f"Failed to get fundamentals for {ticker}: {individual_error}"
                     )
                     # エラーの場合でも基本情報は返す
-                    error_result = {"ticker": ticker, "error": str(individual_error)}
+                    error_result = {
+                        "ticker": ticker,
+                        "error": self._safe_error(individual_error),
+                    }
                     if data_fields:
                         for field in data_fields:
                             error_result[field] = None
@@ -2528,5 +2583,5 @@ class FinvizClient:
             return overview
 
         except Exception as e:
-            logger.error(f"Error getting market overview: {e}")
-            return {"error": str(e)}
+            logger.error(f"Error getting market overview: {self._safe_error(e)}")
+            return {"error": self._safe_error(e)}

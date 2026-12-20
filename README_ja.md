@@ -57,7 +57,7 @@ FINVIZ_API_KEY=your_finviz_elite_api_key_here
 - `MCP_HOST`: HTTP/SSEバインドホスト（デフォルト `127.0.0.1`）
 - `MCP_PORT`: HTTP/SSEポート（デフォルト `8000`）
 - `LOG_LEVEL`: ログレベル（`INFO`、`DEBUG`、`WARNING`、`ERROR`。デフォルト `INFO`）
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finvizリクエスト上限（デフォルト100リクエスト/分）
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: 各リクエストの試行前に 60 ÷ 設定値 秒待機します（既定値 100 で 0.6 秒）。並行リクエスト全体の上限は制御しません。
 
 Finviz SEC一覧ツール（`get_sec_filings`、`get_major_sec_filings`、`get_insider_sec_filings`、`get_sec_filing_summary`）はFinvizキーのみを使用し、`EDGAR_USER_AGENT` は不要です。
 

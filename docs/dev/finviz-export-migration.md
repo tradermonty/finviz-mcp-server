@@ -70,3 +70,18 @@ hardcoded expectations.
 Detailed field/set differences: [live comparison JSON](finviz-export-live-comparison-2026-11-16.json).
 This establishes pre-cutover compatibility; it does not establish provider
 behavior after December 7. Repeat a live smoke check after that cutover.
+
+## Post-cutover smoke check (2026-12-20 Pacific)
+
+After the December 7 cutover, repeated a live check against the configured Elite
+account without recording any authenticated URL, key or account setting.
+
+- Volume-surge stock screen returned 227 tickers from the stock export; the first
+  five were ARQQ, QNT, CHPT, ANT and MOBI.
+- ETF screen returned VOO, IVV and SPY with AUM and Net Expense Ratio populated.
+  The ETF export warned about rows with missing ranking values (104 missing AUM,
+  15 missing Net Expense Ratio); those rows were excluded from ranking as designed.
+- AAPL resolved through the stock product and SPY through the ETF product.
+  Fundamentals expose `aum`, `expense_ratio`, `nav` and `nav_percent` aliases for
+  the ETF columns. Mixed `SPY,AAPL` preserved requested order.
+- These are point-in-time observations, not hardcoded expectations.

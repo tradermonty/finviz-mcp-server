@@ -102,11 +102,12 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
 
       - name: Upload coverage report
-        if: matrix.python-version == '3.11'
+        if: ${{ !cancelled() && matrix.python-version == '3.11' }}
         uses: actions/upload-artifact@v4
         with:
           name: coverage-xml
           path: coverage.xml
+          if-no-files-found: error
 
   package:
     name: Package and Docker build
@@ -126,8 +127,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install build
           python -m build
-          python -m pip install --no-deps dist/*.whl
-          python -c "import src.server; print('wheel import ok')"
+
+      - name: Verify installed wheel outside the source tree
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel-check"
+          py="$RUNNER_TEMP/wheel-check/bin/python"
+          "$py" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$py" -I -c "import src.server, src.finviz_client.edgar_client; print(src.server.__file__)"
 
       - name: Build Docker image
         run: docker build -t finviz-mcp-server:ci .
