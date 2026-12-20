@@ -12,6 +12,11 @@ from .finviz_client.news import FinvizNewsClient
 from .finviz_client.screener import FinvizScreener
 from .finviz_client.sec_filings import FinvizSECFilingsClient
 from .finviz_client.sector_analysis import FinvizSectorAnalysisClient
+from .utils.diagnostics import (
+    RequestLogFilter,
+    sanitize_diagnostics,
+    sanitize_exception,
+)
 from .utils.formatters import format_large_number
 from .utils.validators import (
     validate_and_normalize_raw_filters,
@@ -39,6 +44,39 @@ finviz_screener = FinvizScreener(api_key=finviz_api_key)
 finviz_news = FinvizNewsClient(api_key=finviz_api_key)
 finviz_sector = FinvizSectorAnalysisClient(api_key=finviz_api_key)
 finviz_sec = FinvizSECFilingsClient(api_key=finviz_api_key)
+
+
+def _known_finviz_secrets():
+    secrets = []
+    for name in (
+        "finviz_client",
+        "finviz_screener",
+        "finviz_news",
+        "finviz_sector",
+        "finviz_sec",
+    ):
+        client = globals().get(name)
+        key = getattr(client, "api_key", None)
+        if key:
+            secrets.append(key)
+    return tuple(secrets)
+
+
+def _safe_error_text(error):
+    return sanitize_exception(error, _known_finviz_secrets())
+
+
+def _sanitize_exception(error):
+    try:
+        message = _safe_error_text(error)
+        if message != str(error):
+            error.args = (message,)
+    except Exception:
+        pass
+    return error
+
+
+logger.addFilter(RequestLogFilter(_known_finviz_secrets))
 
 # EDGAR API client — lazy-initialized to keep ``import server`` cheap and to
 # avoid hard-coupling unrelated tools (Finviz SEC listing tools never touch
@@ -194,6 +232,7 @@ def earnings_screener(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in earnings_screener: {str(e)}")
         raise
 
@@ -264,6 +303,7 @@ def volume_surge_screener() -> List[TextContent]:
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in volume_surge_screener: {str(e)}")
         raise
 
@@ -469,9 +509,11 @@ def get_stock_fundamentals(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_stock_fundamentals: {str(e)}")
         raise e  # Re-raise validation errors
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_stock_fundamentals: {str(e)}")
         raise
 
@@ -682,9 +724,11 @@ def get_multiple_stocks_fundamentals(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_multiple_stocks_fundamentals: {str(e)}")
         raise e  # Re-raise validation errors
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_multiple_stocks_fundamentals: {str(e)}")
         raise
 
@@ -763,6 +807,7 @@ def trend_reversion_screener(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in trend_reversion_screener: {str(e)}")
         raise
 
@@ -834,6 +879,7 @@ def uptrend_screener() -> List[TextContent]:
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in uptrend_screener: {str(e)}")
         raise
 
@@ -998,6 +1044,7 @@ def dividend_growth_screener(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in dividend_growth_screener: {str(e)}")
         raise
 
@@ -1057,6 +1104,7 @@ def etf_screener(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in etf_screener: {str(e)}")
         raise
 
@@ -1114,6 +1162,7 @@ def earnings_premarket_screener() -> List[TextContent]:
         ]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in earnings_premarket_screener: {str(e)}")
         raise
 
@@ -1173,6 +1222,7 @@ def earnings_afterhours_screener() -> List[TextContent]:
         ]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in earnings_afterhours_screener: {str(e)}")
         raise
 
@@ -1247,6 +1297,7 @@ def earnings_trading_screener() -> List[TextContent]:
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in earnings_trading_screener: {str(e)}")
         raise
 
@@ -1315,9 +1366,11 @@ def get_stock_news(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_stock_news: {str(e)}")
         raise e  # Re-raise validation errors
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_stock_news: {str(e)}")
         raise
 
@@ -1362,6 +1415,7 @@ def get_market_news(days_back: int = 3, max_items: int = 20) -> List[TextContent
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_market_news: {str(e)}")
         raise
 
@@ -1409,6 +1463,7 @@ def get_sector_news(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_sector_news: {str(e)}")
         raise
 
@@ -1453,6 +1508,7 @@ def get_sector_performance(sectors: Optional[List[str]] = None) -> List[TextCont
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_sector_performance: {str(e)}")
         raise
 
@@ -1500,6 +1556,7 @@ def get_industry_performance(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_industry_performance: {str(e)}")
         raise
 
@@ -1543,6 +1600,7 @@ def get_country_performance(countries: Optional[List[str]] = None) -> List[TextC
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_country_performance: {str(e)}")
         raise
 
@@ -1610,6 +1668,7 @@ def get_sector_specific_industry_performance(sector: str) -> List[TextContent]:
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_sector_specific_industry_performance: {str(e)}")
         raise
 
@@ -1654,6 +1713,7 @@ def get_capitalization_performance() -> List[TextContent]:
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_capitalization_performance: {str(e)}")
         raise
 
@@ -1690,6 +1750,7 @@ def get_market_overview() -> List[TextContent]:
         except FinvizError:
             raise
         except Exception as e:
+            _sanitize_exception(e)
             logger.warning(f"Bulk API failed: {e}, trying individual requests...")
             # フォールバック：個別取得
             etf_data_bulk = []
@@ -1710,6 +1771,7 @@ def get_market_overview() -> List[TextContent]:
                 except FinvizError:
                     raise
                 except Exception as etf_error:
+                    _sanitize_exception(etf_error)
                     logger.warning(f"Failed to get data for {ticker}: {etf_error}")
                     etf_data_bulk.append({"ticker": ticker, "error": str(etf_error)})
 
@@ -1744,6 +1806,7 @@ def get_market_overview() -> List[TextContent]:
         except FinvizError:
             raise
         except Exception as e:
+            _sanitize_exception(e)
             logger.warning(f"Volume surge calculation failed: {e}")
             volume_surge_count = 0
             avg_rel_vol = 0
@@ -1768,6 +1831,7 @@ def get_market_overview() -> List[TextContent]:
         except FinvizError:
             raise
         except Exception as e:
+            _sanitize_exception(e)
             logger.warning(f"Uptrend calculation failed: {e}")
             uptrend_count = 0
             top_sectors = {}
@@ -1781,6 +1845,7 @@ def get_market_overview() -> List[TextContent]:
         except FinvizError:
             raise
         except Exception as e:
+            _sanitize_exception(e)
             logger.warning(f"Earnings calculation failed: {e}")
             earnings_count = 0
 
@@ -1930,6 +1995,7 @@ def get_market_overview() -> List[TextContent]:
                     except FinvizError:
                         raise
                     except Exception as individual_error:
+                        _sanitize_exception(individual_error)
                         logger.warning(
                             f"Individual fetch also failed for {ticker}: {individual_error}"
                         )
@@ -1993,7 +2059,10 @@ def get_market_overview() -> List[TextContent]:
                         # 全ての取得方法が失敗した場合
                         name = etf_names.get(ticker, ticker)
                         error_msg = (
-                            etf_data.get("error", "データなし")
+                            sanitize_diagnostics(
+                                etf_data.get("error", "データなし"),
+                                _known_finviz_secrets(),
+                            )
                             if etf_data
                             else "データなし"
                         )
@@ -2008,11 +2077,12 @@ def get_market_overview() -> List[TextContent]:
             except FinvizError:
                 raise
             except Exception as e:
+                _sanitize_exception(e)
                 logger.warning(f"Failed to process data for {ticker}: {e}")
                 output_lines.extend(
                     [
                         f"🔹 {ticker} ({etf_names.get(ticker, ticker)})",
-                        f"   ⚠️ Data processing error: {str(e)[:30]}...",
+                        f"   ⚠️ Data processing error: {_safe_error_text(e)[:30]}...",
                         "",
                     ]
                 )
@@ -2068,6 +2138,7 @@ def get_market_overview() -> List[TextContent]:
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_market_overview: {str(e)}")
         raise
 
@@ -2169,6 +2240,7 @@ def get_relative_volume_stocks(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_relative_volume_stocks: {str(e)}")
         raise
 
@@ -2283,6 +2355,7 @@ def technical_analysis_screener(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in technical_analysis_screener: {str(e)}")
         raise
 
@@ -2416,6 +2489,7 @@ def earnings_winners_screener(
         except FinvizError:
             raise
         except Exception as e:
+            _sanitize_exception(e)
             logger.warning(
                 f"earnings_winners_screener failed, trying earnings_screener: {e}"
             )
@@ -2444,6 +2518,7 @@ def earnings_winners_screener(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in earnings_winners_screener: {str(e)}")
         raise
 
@@ -2566,6 +2641,7 @@ def upcoming_earnings_screener(
         except FinvizError:
             raise
         except Exception as e:
+            _sanitize_exception(e)
             logger.warning(
                 f"upcoming_earnings_screen failed, trying earnings_screen: {e}"
             )
@@ -2608,6 +2684,7 @@ def upcoming_earnings_screener(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in upcoming_earnings_screener: {str(e)}")
         raise
 
@@ -3551,9 +3628,11 @@ def get_sec_filings(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_sec_filings: {str(e)}")
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_sec_filings: {str(e)}")
         raise
 
@@ -3624,9 +3703,11 @@ def get_major_sec_filings(ticker: str, days_back: int = 90) -> List[TextContent]
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_major_sec_filings: {str(e)}")
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_major_sec_filings: {str(e)}")
         raise
 
@@ -3696,9 +3777,11 @@ def get_insider_sec_filings(ticker: str, days_back: int = 30) -> List[TextConten
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_insider_sec_filings: {str(e)}")
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_insider_sec_filings: {str(e)}")
         raise
 
@@ -3724,7 +3807,7 @@ def get_sec_filing_summary(ticker: str, days_back: int = 90) -> List[TextContent
             return [
                 TextContent(
                     type="text",
-                    text=f"Error getting filing summary for {ticker}: {summary['error']}",
+                    text=f"Error getting filing summary for {ticker}: {sanitize_diagnostics(summary['error'], _known_finviz_secrets())}",
                 )
             ]
 
@@ -3778,9 +3861,11 @@ def get_sec_filing_summary(ticker: str, days_back: int = 90) -> List[TextContent
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_sec_filing_summary: {str(e)}")
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_sec_filing_summary: {str(e)}")
         raise
 
@@ -3819,7 +3904,7 @@ def get_edgar_filing_content(
             return [
                 TextContent(
                     type="text",
-                    text=f"Error: {content_data.get('error', 'Unknown error')}",
+                    text=f"Error: {sanitize_diagnostics(content_data.get('error', 'Unknown error'), _known_finviz_secrets())}",
                 )
             ]
 
@@ -3849,9 +3934,11 @@ def get_edgar_filing_content(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_edgar_filing_content: {str(e)}")
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_edgar_filing_content: {str(e)}")
         raise
 
@@ -3924,7 +4011,9 @@ def get_multiple_edgar_filing_contents(
             )
 
             if status == "error":
-                error_msg = result.get("error", "Unknown error")
+                error_msg = sanitize_diagnostics(
+                    result.get("error", "Unknown error"), _known_finviz_secrets()
+                )
                 output_lines.extend([f"   ❌ Error: {error_msg}", ""])
             else:
                 # Show first 500 characters of content
@@ -3949,11 +4038,13 @@ def get_multiple_edgar_filing_contents(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(
             f"Validation error in get_multiple_edgar_filing_contents: {str(e)}"
         )
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_multiple_edgar_filing_contents: {str(e)}")
         raise
 
@@ -4057,9 +4148,11 @@ def get_edgar_company_filings(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_edgar_company_filings: {str(e)}")
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_edgar_company_filings: {str(e)}")
         raise
 
@@ -4093,10 +4186,11 @@ def get_edgar_company_facts(ticker: str) -> List[TextContent]:
         try:
             company_facts = _get_edgar_client().client.get_company_facts(cik)
         except Exception as e:
+            _sanitize_exception(e)
             return [
                 TextContent(
                     type="text",
-                    text=f"Error fetching company facts for {ticker}: {str(e)}",
+                    text=f"Error fetching company facts for {ticker}: {_safe_error_text(e)}",
                 )
             ]
 
@@ -4158,9 +4252,11 @@ def get_edgar_company_facts(ticker: str) -> List[TextContent]:
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_edgar_company_facts: {str(e)}")
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_edgar_company_facts: {str(e)}")
         raise
 
@@ -4190,7 +4286,12 @@ def get_edgar_company_concept(
         )
 
         if "error" in concept_data:
-            return [TextContent(type="text", text=f"Error: {concept_data['error']}")]
+            return [
+                TextContent(
+                    type="text",
+                    text=f"Error: {sanitize_diagnostics(concept_data['error'], _known_finviz_secrets())}",
+                )
+            ]
 
         # Extract basic information
         cik = concept_data.get("cik", "N/A")
@@ -4267,9 +4368,11 @@ def get_edgar_company_concept(
         return [TextContent(type="text", text="\n".join(output_lines))]
 
     except (ValueError, TypeError) as e:
+        _sanitize_exception(e)
         logger.error(f"Validation error in get_edgar_company_concept: {str(e)}")
         raise e
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in get_edgar_company_concept: {str(e)}")
         raise
 
@@ -4579,5 +4682,6 @@ def custom_screener(
         return [TextContent(type="text", text="\n".join(lines))]
 
     except Exception as e:
+        _sanitize_exception(e)
         logger.error(f"Error in custom_screener: {str(e)}")
         raise

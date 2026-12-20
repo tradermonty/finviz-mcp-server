@@ -46,7 +46,9 @@ class FinvizSectorAnalysisClient(FinvizClient):
                     if sector_perf:
                         sector_data.append(sector_perf)
                 except Exception as e:
-                    logger.warning(f"Failed to parse sector performance from CSV: {e}")
+                    logger.warning(
+                        f"Failed to parse sector performance from CSV: {self._safe_error(e)}"
+                    )
                     continue
 
             # セクターフィルタリング
@@ -59,7 +61,7 @@ class FinvizSectorAnalysisClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving sector performance: {e}")
+            logger.error(f"Error retrieving sector performance: {self._safe_error(e)}")
             return []
 
     def get_industry_performance(
@@ -98,7 +100,7 @@ class FinvizSectorAnalysisClient(FinvizClient):
                         industry_data.append(industry_perf)
                 except Exception as e:
                     logger.warning(
-                        f"Failed to parse industry performance from CSV: {e}"
+                        f"Failed to parse industry performance from CSV: {self._safe_error(e)}"
                     )
                     continue
 
@@ -116,7 +118,9 @@ class FinvizSectorAnalysisClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving industry performance: {e}")
+            logger.error(
+                f"Error retrieving industry performance: {self._safe_error(e)}"
+            )
             return []
 
     def get_country_performance(
@@ -154,7 +158,9 @@ class FinvizSectorAnalysisClient(FinvizClient):
                     if country_perf:
                         country_data.append(country_perf)
                 except Exception as e:
-                    logger.warning(f"Failed to parse country performance from CSV: {e}")
+                    logger.warning(
+                        f"Failed to parse country performance from CSV: {self._safe_error(e)}"
+                    )
                     continue
 
             # 国フィルタリング
@@ -169,7 +175,7 @@ class FinvizSectorAnalysisClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving country performance: {e}")
+            logger.error(f"Error retrieving country performance: {self._safe_error(e)}")
             return []
 
     def get_sector_specific_industry_performance(
@@ -235,7 +241,7 @@ class FinvizSectorAnalysisClient(FinvizClient):
                         industry_data.append(industry_perf)
                 except Exception as e:
                     logger.warning(
-                        f"Failed to parse sector-specific industry performance from CSV: {e}"
+                        f"Failed to parse sector-specific industry performance from CSV: {self._safe_error(e)}"
                     )
                     continue
 
@@ -247,7 +253,9 @@ class FinvizSectorAnalysisClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving sector-specific industry performance: {e}")
+            logger.error(
+                f"Error retrieving sector-specific industry performance: {self._safe_error(e)}"
+            )
             return []
 
     def get_capitalization_performance(self) -> List[Dict[str, Any]]:
@@ -281,7 +289,7 @@ class FinvizSectorAnalysisClient(FinvizClient):
                         cap_data.append(cap_perf)
                 except Exception as e:
                     logger.warning(
-                        f"Failed to parse capitalization performance from CSV: {e}"
+                        f"Failed to parse capitalization performance from CSV: {self._safe_error(e)}"
                     )
                     continue
 
@@ -293,7 +301,9 @@ class FinvizSectorAnalysisClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving capitalization performance: {e}")
+            logger.error(
+                f"Error retrieving capitalization performance: {self._safe_error(e)}"
+            )
             return []
 
     def _parse_sector_performance_from_csv(
@@ -325,7 +335,9 @@ class FinvizSectorAnalysisClient(FinvizClient):
             }
 
         except Exception as e:
-            logger.warning(f"Failed to parse sector performance from CSV row: {e}")
+            logger.warning(
+                f"Failed to parse sector performance from CSV row: {self._safe_error(e)}"
+            )
             return None
 
     def _parse_industry_performance_from_csv(
@@ -359,7 +371,9 @@ class FinvizSectorAnalysisClient(FinvizClient):
             }
 
         except Exception as e:
-            logger.warning(f"Failed to parse industry performance from CSV row: {e}")
+            logger.warning(
+                f"Failed to parse industry performance from CSV row: {self._safe_error(e)}"
+            )
             return None
 
     def _parse_country_performance_from_csv(
@@ -393,7 +407,9 @@ class FinvizSectorAnalysisClient(FinvizClient):
             }
 
         except Exception as e:
-            logger.warning(f"Failed to parse country performance from CSV row: {e}")
+            logger.warning(
+                f"Failed to parse country performance from CSV row: {self._safe_error(e)}"
+            )
             return None
 
     def _safe_parse_percentage(self, value) -> float:
@@ -448,7 +464,7 @@ class FinvizSectorAnalysisClient(FinvizClient):
 
         except Exception as e:
             logger.warning(
-                f"Failed to parse capitalization performance from CSV row: {e}"
+                f"Failed to parse capitalization performance from CSV row: {self._safe_error(e)}"
             )
             return None
 

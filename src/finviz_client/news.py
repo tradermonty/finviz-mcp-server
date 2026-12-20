@@ -81,7 +81,9 @@ class FinvizNewsClient(FinvizClient):
                     if news_data:
                         news_list.append(news_data)
                 except Exception as e:
-                    logger.warning(f"Failed to parse news data from CSV: {e}")
+                    logger.warning(
+                        f"Failed to parse news data from CSV: {self._safe_error(e)}"
+                    )
                     continue
 
             logger.info(f"Retrieved {len(news_list)} news items for {ticker_list}")
@@ -90,7 +92,7 @@ class FinvizNewsClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving news for {tickers}: {e}")
+            logger.error(f"Error retrieving news for {tickers}: {self._safe_error(e)}")
             return []
 
     def get_market_news(
@@ -128,7 +130,9 @@ class FinvizNewsClient(FinvizClient):
                         if len(news_list) >= max_items:
                             break
                 except Exception as e:
-                    logger.warning(f"Failed to parse market news data from CSV: {e}")
+                    logger.warning(
+                        f"Failed to parse market news data from CSV: {self._safe_error(e)}"
+                    )
                     continue
 
             logger.info(f"Retrieved {len(news_list)} market news items")
@@ -137,7 +141,7 @@ class FinvizNewsClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving market news: {e}")
+            logger.error(f"Error retrieving market news: {self._safe_error(e)}")
             return []
 
     def get_sector_news(
@@ -181,7 +185,9 @@ class FinvizNewsClient(FinvizClient):
                         if len(news_list) >= max_items:
                             break
                 except Exception as e:
-                    logger.warning(f"Failed to parse sector news data from CSV: {e}")
+                    logger.warning(
+                        f"Failed to parse sector news data from CSV: {self._safe_error(e)}"
+                    )
                     continue
 
             logger.info(f"Retrieved {len(news_list)} news items for {sector} sector")
@@ -190,7 +196,9 @@ class FinvizNewsClient(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error retrieving news for {sector} sector: {e}")
+            logger.error(
+                f"Error retrieving news for {sector} sector: {self._safe_error(e)}"
+            )
             return []
 
     def _parse_news_date(self, date_text: str) -> Optional[datetime]:
@@ -264,7 +272,7 @@ class FinvizNewsClient(FinvizClient):
             return datetime.now()
 
         except Exception as e:
-            logger.warning(f"Failed to parse date '{date_text}': {e}")
+            logger.warning(f"Failed to parse date '{date_text}': {self._safe_error(e)}")
             return datetime.now()
 
     def _extract_news_source(self, element) -> str:
@@ -380,7 +388,9 @@ class FinvizNewsClient(FinvizClient):
             )
 
         except Exception as e:
-            logger.warning(f"Failed to parse news data from CSV row: {e}")
+            logger.warning(
+                f"Failed to parse news data from CSV row: {self._safe_error(e)}"
+            )
             return None
 
     def _parse_news_date_from_csv(self, date_str: str) -> Optional[datetime]:
@@ -412,5 +422,5 @@ class FinvizNewsClient(FinvizClient):
             return None
 
         except Exception as e:
-            logger.warning(f"Error parsing date '{date_str}': {e}")
+            logger.warning(f"Error parsing date '{date_str}': {self._safe_error(e)}")
             return None
