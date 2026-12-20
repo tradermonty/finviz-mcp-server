@@ -6,7 +6,7 @@
 
 Use the current Claude Desktop app on macOS or Windows. The extension runs locally. On first launch, Claude Desktop uses `uv` to download Python as needed and install dependencies. Keep your computer online during setup.
 
-1. Sign in to GitHub and open a successful [CI run](https://github.com/tradermonty/finviz-mcp-server/actions/workflows/ci.yml) for a trusted commit, such as the latest build on `main`. Under **Artifacts**, download the versioned bundle, for example `finviz-mcp-server-1.0.1.mcpb`. If GitHub wraps it in a ZIP, extract only the outer ZIP. Keep the `.mcpb` file intact.
+1. Download [finviz-mcp-server-1.0.1.mcpb](https://github.com/tradermonty/finviz-mcp-server/releases/download/mcpb-v1.0.1/finviz-mcp-server-1.0.1.mcpb) from [GitHub Releases](https://github.com/tradermonty/finviz-mcp-server/releases). Keep the `.mcpb` file intact. The `.sha256` file is an optional checksum. The source archives are for developers.
 2. In Claude Desktop, open **Settings → Desktop app** and choose **Manage** next to **Extensions**. Older versions use **Settings → Extensions**.
 3. In **Advanced settings → Extension Developer**, choose **Install Extension…**, select the `.mcpb` file and follow the prompts.
 4. Leave both settings blank to create public links and explore fields. Enter sensitive values only in the extension settings. Keep them out of chat.
@@ -28,7 +28,7 @@ To update, install the newer bundle and check the settings again. To remove it, 
 
 macOSまたはWindowsの最新版Claude Desktopを使います。拡張機能は自分のパソコンで動きます。初回起動時はClaude Desktopが `uv` を使って必要に応じてPythonを取得し、依存パッケージをインストールするため、ネット接続が必要です。
 
-1. GitHubにサインインし、[CIの実行一覧](https://github.com/tradermonty/finviz-mcp-server/actions/workflows/ci.yml)で、`main` の最新の成功ビルドなど、信頼できるビルドを開きます。**Artifacts** から `finviz-mcp-server-1.0.1.mcpb` などのファイルをダウンロードします。ZIPで届いた場合は外側のZIPだけを展開し、`.mcpb` はそのまま使います。
+1. [GitHub Releases](https://github.com/tradermonty/finviz-mcp-server/releases) から [finviz-mcp-server-1.0.1.mcpb](https://github.com/tradermonty/finviz-mcp-server/releases/download/mcpb-v1.0.1/finviz-mcp-server-1.0.1.mcpb) をダウンロードします。ファイルは展開せず、そのまま使います。`.sha256` は照合用、ソースコードのZIPは開発者用です。
 2. Claude Desktopの **Settings → Desktop app** で **Extensions** の隣にある **Manage** を選びます。旧画面では **Settings → Extensions** を開きます。
 3. **Advanced settings → Extension Developer** の **Install Extension…** を選び、`.mcpb` ファイルを指定して画面の案内に従います。
 4. 公開リンクの作成や検索項目の確認だけなら、設定は両方とも空欄で使えます。APIキーや連絡先は拡張機能の設定画面にだけ入力し、チャットには貼り付けないでください。

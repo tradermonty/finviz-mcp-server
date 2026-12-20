@@ -1,0 +1,137 @@
+name: Release Claude Desktop extension
+
+# Only an explicit change to the release record on main publishes a bundle.
+# Ordinary CI runs and updates to the workflow alone never publish.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/mcpb-release.json', '.github/workflows/release-mcpb.yml']
+  push:
+    branches: [main]
+    paths: ['.github/mcpb-release.json']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      commit: ${{ steps.check.outputs.commit }}
+      run_id: ${{ steps.check.outputs.run_id }}
+      sha256: ${{ steps.check.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Check the selected main CI run and release record
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          record=.github/mcpb-release.json
+          version=$(jq -er .version "$record")
+          commit=$(jq -er .commit "$record")
+          run_id=$(jq -er .run_id "$record")
+          sha256=$(jq -er .sha256 "$record")
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $commit =~ ^[0-9a-f]{40}$ ]]
+          [[ $run_id =~ ^[0-9]+$ && $sha256 =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" |
+            jq -e --arg commit "$commit" '
+              .head_sha == $commit and .head_branch == "main" and
+              .path == ".github/workflows/ci.yml" and .event == "push" and
+              .status == "completed" and .conclusion == "success"'
+          printf '%s\n' "version=$version" "commit=$commit" "run_id=$run_id" "sha256=$sha256" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.check.outputs.run_id }}
+          name: finviz-mcp-server-${{ steps.check.outputs.version }}.mcpb
+          path: candidate
+          skip-decompress: true
+      - name: Verify the exact bundle without executing its code
+        working-directory: candidate
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          SHA256: ${{ steps.check.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          file="finviz-mcp-server-$VERSION.mcpb"
+          echo "$SHA256  $file" | sha256sum --check -
+          unzip -tq "$file"
+          unzip -p "$file" manifest.json | jq -e --arg version "$VERSION" '
+            .version == $version and .name == "finviz-mcp-server" and .server.type == "uv"'
+
+  publish:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'tradermonty/finviz-mcp-server'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: mcpb-release
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      COMMIT: ${{ needs.verify.outputs.commit }}
+      SHA256: ${{ needs.verify.outputs.sha256 }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.verify.outputs.run_id }}
+          name: finviz-mcp-server-${{ needs.verify.outputs.version }}.mcpb
+          skip-decompress: true
+      - name: Publish a new release without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="mcpb-v$VERSION"
+          file="finviz-mcp-server-$VERSION.mcpb"
+          echo "$SHA256  $file" > "$file.sha256"
+          sha256sum --check "$file.sha256"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists. Checking the public download only."
+          else
+            if gh api "repos/$GH_REPO/git/ref/tags/$tag" > tag.json 2>/dev/null; then
+              jq -e --arg commit "$COMMIT" '.object.sha == $commit' tag.json
+            fi
+            cat > notes.md <<NOTES
+          Download **$file** from Assets and install it as a custom Claude Desktop extension on macOS or Windows. Keep the file intact. The first launch needs internet access for Python and dependencies.
+
+          Leave both settings blank to build public Finviz links and explore fields. For direct data access, enter your Finviz Elite key in the extension settings. SEC EDGAR tools use a separate contact setting.
+
+          macOS・Windows版のClaude Desktopで、上のMCPBファイルを展開せずに拡張機能としてインストールしてください。公開リンクの生成と項目の検索は、どちらの設定も空欄で利用できます。
+
+          [Installation guide / 日本語のインストール手順](https://github.com/$GH_REPO/blob/main/docs/claude-desktop.md) · [Verified CI run](https://github.com/$GH_REPO/actions/runs/${{ needs.verify.outputs.run_id }})
+
+          SHA-256 \`$SHA256\`
+          NOTES
+            gh release create "$tag" "$file" "$file.sha256" --target "$COMMIT" \
+              --title "Finviz MCP Server for Claude Desktop v$VERSION" --notes-file notes.md
+          fi
+          gh api "repos/$GH_REPO/git/ref/tags/$tag" | jq -e --arg commit "$COMMIT" '.object.sha == $commit'
+      - name: Download both public assets anonymously and compare bytes
+        run: |
+          set -euo pipefail
+          file="finviz-mcp-server-$VERSION.mcpb"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/mcpb-v$VERSION"
+          mkdir downloaded
+          for asset in "$file" "$file.sha256"; do
+            curl -fsSL --retry 4 --retry-all-errors --max-time 45 --proto '=https' \
+              --write-out 'HTTP %{http_code} · %{size_download} bytes\n' "$base/$asset" -o "downloaded/$asset"
+            cmp "$asset" "downloaded/$asset"
+          done
+          cd downloaded
+          sha256sum --check "$file.sha256"
+          unzip -tq "$file"
+          echo "Verified [$file]($base/$file) · SHA-256 $SHA256" >> "$GITHUB_STEP_SUMMARY"

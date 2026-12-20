@@ -39,7 +39,8 @@ The `finviz-mcp-server` entry point defaults to the stdio MCP server when run wi
 
 ## Claude Desktop bundle
 
-For [installation and settings](claude-desktop.md), use the versioned CI artifact.
+For [installation and settings](claude-desktop.md), use [GitHub Releases](https://github.com/tradermonty/finviz-mcp-server/releases).
+CI artifacts are temporary previews.
 To build locally, run the following in a Git checkout with Python 3.11+.
 The builder uses the standard library and Git. The validation and smoke checks
 also need Node.js with npm, `uv`, the MCP Python SDK and internet access.
@@ -58,6 +59,21 @@ license and generated metadata. Stage new source files before building.
 The smoke check launches the extracted bundle from a temporary directory with
 blank settings. It makes no Finviz or SEC requests. CI uses the same artifact
 on macOS and Windows. The PyPI and MCP Registry workflows remain independent.
+
+### Publish an approved MCPB
+
+Choose a successful `CI` push run on `main` after both desktop checks pass.
+Copy its project version, full commit SHA, run ID and bundle SHA-256 into
+`.github/mcpb-release.json`. Update the download links in both READMEs and
+the [desktop guide](claude-desktop.md) for that version. The release workflow
+checks the selected build in the pull request. For an older commit with
+different workflows, keep a release branch pointing at that commit so
+[GitHub can tag it](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release/).
+
+**Merging a change to the release record into main publishes the selected
+artifact.** The workflow tags the source commit as `mcpb-v<version>`, attaches
+the verified MCPB and its checksum, then downloads both anonymously. Existing
+release assets are never replaced. Ordinary pushes leave releases unchanged.
 
 ## Testing
 

@@ -8,7 +8,7 @@
 
 [PyPI](https://pypi.org/project/finviz-mcp-server/) · [インストール手順](#pipxでインストール)
 
-**Claude Desktop（macOS・Windows）** では、[MCPB拡張機能をインストール](docs/claude-desktop.md#日本語)すると、ターミナル操作やJSON編集は不要です。以下のpipxの手順はスキップできます。
+**Claude Desktop（macOS・Windows）** · [MCPBをダウンロード](https://github.com/tradermonty/finviz-mcp-server/releases/download/mcpb-v1.0.1/finviz-mcp-server-1.0.1.mcpb) · [インストール手順](docs/claude-desktop.md#日本語)。以下のpipxの手順はスキップできます。
 
 ## 機能
 
