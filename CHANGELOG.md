@@ -4,7 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
-- Add GitHub Pages EN/JA usage guides for the current 40-tool contract, with offline Pages contract tests.
+- Add `relative_strength_screener` to rank stocks that beat a benchmark over both three and six months by their average excess return.
+- Add English and Japanese GitHub Pages guides for all 41 tools, with offline tests for the guides.
 - Add HTTP/SSE Host/Origin validation with DNS-rebinding protection. Loopback hosts are allowed by default; external hostnames require `MCP_ALLOWED_HOSTS`/`MCP_ALLOWED_ORIGINS` (entries are case/trailing-slash normalized and non-loopback IPv6 hosts get bracketed `host:port` forms).
 - Split filter conversion into `src/finviz_client/filter_builder.py` and response formatting into `src/server_formatters.py`, and consolidate the duplicated filter-range branches and market-cap mappings.
 - Add `finviz-mcp-server setup`, `doctor`, and `uninstall` commands for automatic MCP client configuration.

@@ -12,6 +12,11 @@ from .finviz_client.news import FinvizNewsClient
 from .finviz_client.screener import FinvizScreener
 from .finviz_client.sec_filings import FinvizSECFilingsClient
 from .finviz_client.sector_analysis import FinvizSectorAnalysisClient
+from .relative_strength import (
+    build_relative_strength_filters,
+    format_relative_strength_report,
+    rank_relative_strength,
+)
 from .server_formatters import _format_earnings_trading_list  # noqa: F401
 from .server_formatters import (
     _format_earnings_afterhours_list,
@@ -3856,6 +3861,79 @@ def custom_screener(
     except Exception as e:
         _raise_if_sensitive(e)
         logger.error(f"Error in custom_screener: {str(e)}")
+        raise
+
+
+@server.tool()
+def relative_strength_screener(
+    benchmark_ticker: str = "SPY",
+    market_cap: str = "smallover",
+    min_price: Union[int, float, str] = 10,
+    min_avg_volume: Union[str, int, float] = "o500",
+    max_results: int = 30,
+) -> List[TextContent]:
+    """Select stocks beating a benchmark on both 3-month and 6-month performance.
+
+    The candidate universe is the union of Finviz's top 500 stocks by 3M
+    performance and top 500 by 6M performance under the supplied liquidity
+    filters. Exclude the benchmark and rank complete observations by average
+    excess return in percentage points. Numeric volume inputs are in shares.
+
+    Args:
+        benchmark_ticker: Benchmark ticker (default SPY).
+        market_cap: Finviz market-cap filter (default smallover).
+        min_price: Price in dollars or a Finviz price preset (default 10).
+        min_avg_volume: Shares, Finviz preset or range in thousands (default o500).
+        max_results: Maximum number of ranked stocks to return (1-100, default 30).
+    """
+    try:
+        if not validate_ticker(benchmark_ticker):
+            raise ValueError(f"Invalid benchmark_ticker: {benchmark_ticker}")
+        if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
+            raise ValueError("max_results must be between 1 and 100")
+
+        filters = build_relative_strength_filters(market_cap, min_price, min_avg_volume)
+        benchmark = (
+            finviz_client.get_stock_fundamentals(
+                benchmark_ticker.upper(), ["performance_3m", "performance_6m"]
+            )
+            or {}
+        )
+        try:
+            benchmark_3m = float(benchmark["performance_3m"])
+            benchmark_6m = float(benchmark["performance_6m"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise ValueError(
+                f"Could not retrieve 3M/6M performance for benchmark {benchmark_ticker}."
+            ) from None
+
+        # Fetch each screen lazily, after the benchmark passes validation.
+        candidates = (
+            row
+            for order in ("-perf13w", "-perf26w")
+            for row in finviz_screener.screen_stocks_raw(
+                filters,
+                order=order,
+                max_results=500,
+                required_columns=("Performance (Quarter)", "Performance (Half Year)"),
+            )
+        )
+        ranked = rank_relative_strength(
+            candidates,
+            benchmark_3m,
+            benchmark_6m,
+            max_results,
+            benchmark_ticker=benchmark_ticker,
+        )
+        lines = format_relative_strength_report(
+            ranked, benchmark_ticker, benchmark_3m, benchmark_6m, filters
+        )
+        return [TextContent(type="text", text="\n".join(lines))]
+    except FinvizError:
+        raise
+    except Exception as e:
+        _raise_if_sensitive(e)
+        logger.error(f"Error in relative_strength_screener: {str(e)}")
         raise
 
 

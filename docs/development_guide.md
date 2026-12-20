@@ -89,7 +89,7 @@ mypy src/  # CI requires zero errors across src/
 
 ## Architecture Overview
 
-- `src/server.py`: FastMCP tool registration and orchestration (40 tools); response formatting is delegated
+- `src/server.py`: FastMCP tool registration and orchestration (41 tools); response formatting is delegated
 - `src/server_formatters.py`: Earnings/screening response formatting and browser screener URL generation
 - `src/finviz_client/base.py`: Finviz HTTP client, retry/rate limiting, CSV contracts, and field mapping
 - `src/finviz_client/filter_builder.py`: Internal filter dictionary to Finviz URL parameter conversion
@@ -101,6 +101,7 @@ mypy src/  # CI requires zero errors across src/
 - `src/field_discovery/`: Field discovery metadata and tools
 - `src/models.py`: Data models (`StockData`, `NewsData`, `SECFilingData`, etc.)
 - `src/constants.py`: Finviz filter/field constants
+- `src/relative_strength.py`: Relative-strength-vs-benchmark ranking and report formatting
 - `src/transport_security.py`: HTTP/SSE Host/Origin validation settings
 - `src/utils/validators.py`, `src/utils/formatters.py`, `src/utils/diagnostics.py`: Validation, formatting, credential-safe diagnostics
 
