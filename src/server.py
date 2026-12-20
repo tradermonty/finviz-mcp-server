@@ -268,6 +268,22 @@ def volume_surge_screener() -> List[TextContent]:
         raise
 
 
+def _etf_fundamental_lines(data):
+    """Expose both selected aliases and the full export's column names."""
+    lines = []
+    for alias, column in (
+        ("aum", "assets_under_management"),
+        ("expense_ratio", "net_expense_ratio"),
+        ("nav", "net_asset_value"),
+        ("nav_percent", "net_asset_value_percent"),
+        ("total_holdings", "total_holdings"),
+    ):
+        value = data.get(alias, data.get(column))
+        if value is not None:
+            lines.append(f"{alias}: {value}")
+    return lines
+
+
 @server.tool()
 def get_stock_fundamentals(
     ticker: str, data_fields: Optional[List[str]] = None
@@ -300,6 +316,9 @@ def get_stock_fundamentals(
 
         # Format output with categories
         output_lines = [f"📊 Fundamental Data for {ticker}:", "=" * 60, ""]
+
+        if isinstance(fundamental_data, dict):
+            output_lines.extend(_etf_fundamental_lines(fundamental_data))
 
         # データ取得用のヘルパー関数
         def get_data(key, default=None):
@@ -598,6 +617,9 @@ def get_multiple_stocks_fundamentals(
             company = get_value(result, "company") or "N/A"
             output_lines.append(f"\n{i}. {ticker} - {company}")
             output_lines.append("-" * 50)
+
+            if isinstance(result, dict):
+                output_lines.extend(_etf_fundamental_lines(result))
 
             # Categorized data
             categories = {

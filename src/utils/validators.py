@@ -494,6 +494,7 @@ def validate_data_fields(fields: List[str]) -> List[str]:
 
     # 追加の有効フィールド（後方互換性のため）
     additional_valid_fields = {
+        "expense_ratio",
         # エラーで報告されたフィールド名の代替名
         "eps_growth_this_y",
         "eps_growth_next_y",

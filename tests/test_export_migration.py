@@ -373,3 +373,28 @@ def test_generated_browser_links_use_screener_path_without_credentials(monkeypat
     assert "https://elite.finviz.com/screener/stocks" in report
     assert "/export/" not in report and "auth" not in report
     assert "synthetic-export-key" not in url + report
+
+
+@pytest.mark.parametrize("batch", [False, True])
+async def test_mcp_etf_values_reach_user(client, monkeypatch, batch):
+    from src import server
+
+    def get(url, params, **kwargs):
+        if params["type"] == "stocks":
+            return csv_response(STOCK_HEADERS, [STOCK_ROW] if batch else [])
+        return csv_response(ETF_DETAIL_HEADERS, [ETF_DETAIL_ROW])
+
+    client.session.get = Mock(side_effect=get)
+    monkeypatch.setattr(server, "finviz_client", client)
+    fields = ["aum", "expense_ratio", "nav", "nav_percent", "total_holdings"]
+    name = "get_multiple_stocks_fundamentals" if batch else "get_stock_fundamentals"
+    args = {"tickers": ["SPY", "AAPL"]} if batch else {"ticker": "SPY"}
+    response = await server.server.call_tool(name, dict(args, data_fields=fields))
+    content = response[0] if isinstance(response, tuple) else response
+    text = "\n".join(item.text for item in content)
+    assert "SPY" in text
+    for field, value in zip(fields, ["1000000000", "0.09", "495.5", "0.0", "500"]):
+        assert f"{field}: {value}" in text
+    if batch:
+        assert "AAPL" in text
+        assert "aum:" not in text.rsplit("AAPL", 1)[1]
