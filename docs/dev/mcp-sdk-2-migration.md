@@ -28,9 +28,9 @@ Verified in isolated virtual environments with `mcp==2.4.0` and the package runt
   top-level `mcp` client (`ClientSession`, `StdioServerParameters`).
 - `ToolError` moved from `mcp.server.fastmcp.exceptions` to `mcp.server.mcpserver.exceptions`.
 - `MCPServer` differences addressed by this migration (see Inventory):
-  - `get_context()` was removed. `MCPServer.call_tool(name, arguments, context=None)` receives the
-    context explicitly; the `FinvizFastMCP.call_tool(self, name, arguments)` override both rejects
-    the extra argument and relies on `self.get_context()` for the per-request key resolver.
+  - SDK 2.x removed `get_context()`. The `FinvizFastMCP.call_tool(name, arguments, context=None)`
+    override accepts the SDK context and passes it to the per-request key resolver. For direct
+    calls without a context, it creates one if a resolver is configured.
   - `MCPServer.settings` exists, but its configurable fields changed. `host`, `port`,
     `transport_security`, `stateless_http` and `json_response` are no longer settings fields;
     pass them to `run(transport=..., host=..., port=..., transport_security=...)`, `sse_app(...)`
@@ -58,17 +58,20 @@ Verified in isolated virtual environments with `mcp==2.4.0` and the package runt
 | Prompt definitions | baseline | match |
 | Free URL text output | normal | normal |
 | Free URL `structuredContent` | present | present |
-| Python 3.11 offline suite | — | 934 passed, 81 skipped |
-| Python 3.12 offline suite | — | 934 passed, 81 skipped |
-| Coverage | — | 92.43% (90% gate) |
+| Local suite | — | 936 passed, 81 skipped (92.47% coverage) |
+| [CI offline suite](https://github.com/tradermonty/finviz-mcp-server/actions/runs/50695401554) (Python 3.11 and 3.12) | — | 940 passed, 1 skipped, 76 deselected per version (92.49% coverage, 90% gate) |
 | Hosted OAuth + Redis tests | — | 17 passed |
 | MCPB build + smoke | — | passed (48 tools) |
 | CI Docker build | — | passed |
 
-Structured output is preserved by making `FinvizFastMCP.tool()` default to
-`structured_output=True`, matching the 1.x behavior for every tool. Unexpected
-tool errors are converted while the per-request key context is active, with
-credential redaction and a generic message for non-validation failures.
+All 48 tool decorators explicitly set `structured_output=True`. The free URL tool
+returned the same `structuredContent.result` over stdio in both versions. The SDK
+2.4.0 output schema adds optional `annotations.lastModified` and defaults
+`TextContent.type` to `text` instead of requiring that field.
+
+While the request key is active, the server sanitizes messages from `ValueError`,
+`TypeError` and `FinvizError` wrapped in `UnexpectedToolError`. Other wrapped
+failures return `Tool execution failed`.
 
 ## Migration inventory (completed)
 
@@ -76,11 +79,11 @@ credential redaction and a generic message for non-validation failures.
 |---|---|---|
 | `src/server.py:20` | `from mcp.server.fastmcp import Context, FastMCP` | `from mcp.server.mcpserver import Context, MCPServer` |
 | `src/server.py` `FinvizFastMCP.call_tool` | `self.get_context()` and implicit context | Explicit `context` argument and context-scoped key resolver |
-| `src/server.py` tool decorators | default structured output | `structured_output=True` default preserved |
+| `src/server.py` tool decorators | default structured output | 43 decorators explicitly set `structured_output=True` |
 | `src/server.py` `cli_main` | `server.settings.host/port/transport_security` | `host`, `port`, `transport_security` passed to `run(...)` |
 | `src/server_instructions.py` | `FastMCP` type hint | `MCPServer` type hint; 3 prompts verified |
 | `src/transport_security.py` | `TransportSecuritySettings` | unchanged |
-| `src/field_discovery/tools.py` | `mcp.types.TextContent` | unchanged |
+| `src/field_discovery/tools.py` | default structured output | 5 decorators explicitly set `structured_output=True` |
 | `deploy/cloud/finviz_cloud/app.py` | post-import auth/settings mutation | constructor auth/provider and shared tool/prompt registries |
 | `deploy/cloud/finviz_cloud/provider.py` | auth provider classes | verified under 2.4.0 |
 | `scripts/check_mcpb.py` | `serverInfo`, `isError` | `server_info`, `is_error` |
