@@ -67,7 +67,7 @@ Issues = "https://github.com/tradermonty/finviz-mcp-server/issues"
 Documentation = "https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/"
 
 [project.scripts]
-finviz-mcp-server = "src.server:cli_main"
+finviz-mcp-server = "src.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -129,7 +129,7 @@ omit = [
 show_missing = true
 skip_covered = true
 precision = 2
-fail_under = 58
+fail_under = 75
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",
