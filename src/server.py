@@ -31,6 +31,12 @@ from .finviz_client.news import FinvizNewsClient
 from .finviz_client.screener import FinvizScreener
 from .finviz_client.sec_filings import FinvizSECFilingsClient
 from .finviz_client.sector_analysis import FinvizSectorAnalysisClient
+from .garp import build_garp_filters, format_garp_report, rank_garp
+from .institutional_flow import (
+    build_institutional_flow_filters,
+    format_institutional_flow_report,
+    rank_institutional_flows,
+)
 from .kanchi_dividend import (
     build_kanchi_dividend_filters,
     format_kanchi_dividend_report,
@@ -4303,6 +4309,214 @@ def earnings_trade_analyzer(
     except Exception as e:
         _raise_if_sensitive(e)
         logger.error(f"Error in earnings_trade_analyzer: {str(e)}")
+        raise
+
+
+@server.tool()
+def garp_screener(
+    market_cap: str = "midover",
+    min_price: float = 10.0,
+    min_avg_volume: str = "o500",
+    max_forward_pe: float = 25.0,
+    max_peg: float = 2.0,
+    max_pfcf: float = 40.0,
+    min_eps_growth_next_y: float = 12.0,
+    min_eps_growth_next_5y: float = 10.0,
+    min_sales_growth_5y: float = 5.0,
+    min_roe: float = 10.0,
+    min_profit_margin: float = 5.0,
+    max_debt_to_equity: float = 2.0,
+    min_score: float = 60.0,
+    max_results: int = 20,
+) -> List[TextContent]:
+    """Screen GARP / undervalued-growth stocks using Finviz fundamentals.
+
+    This is a Finviz approximation of the us-undervalued-growth-screener:
+    it scores growth, valuation, and financial quality from the Finviz
+    snapshot. It does not perform FMP forward-estimate, SEC, SBC, or
+    cycle-normalization deep dives. Candidates require a finite, positive
+    P/FCF at or below max_pfcf.
+
+    Args:
+        market_cap: Finviz market-cap filter (default midover).
+        min_price: Minimum stock price (default 10).
+        min_avg_volume: Finviz average-volume filter (default o500).
+        max_forward_pe: Maximum forward P/E (default 25).
+        max_peg: Maximum PEG (default 2.0).
+        max_pfcf: Maximum P/FCF (default 40).
+        min_eps_growth_next_y: Minimum next-year EPS growth percent (default 12).
+        min_eps_growth_next_5y: Minimum next-5Y EPS growth percent (default 10).
+        min_sales_growth_5y: Minimum 5Y sales growth percent (default 5).
+        min_roe: Minimum ROE percent (default 10).
+        min_profit_margin: Minimum profit margin percent (default 5).
+        max_debt_to_equity: Maximum debt/equity (default 2.0).
+        min_score: Minimum composite score (default 60).
+        max_results: Maximum results (1-100, default 20).
+    """
+    try:
+        if not validate_market_cap(market_cap):
+            raise ValueError(f"Invalid market_cap: {market_cap}")
+        if not validate_price_range(min_price, None):
+            raise ValueError(f"Invalid min_price: {min_price}")
+        if not validate_volume(min_avg_volume):
+            raise ValueError(f"Invalid min_avg_volume: {min_avg_volume}")
+        for name, value in (
+            ("max_forward_pe", max_forward_pe),
+            ("max_peg", max_peg),
+            ("max_pfcf", max_pfcf),
+            ("min_eps_growth_next_y", min_eps_growth_next_y),
+            ("min_eps_growth_next_5y", min_eps_growth_next_5y),
+            ("min_sales_growth_5y", min_sales_growth_5y),
+            ("min_roe", min_roe),
+            ("min_profit_margin", min_profit_margin),
+            ("max_debt_to_equity", max_debt_to_equity),
+            ("min_score", min_score),
+        ):
+            if not isinstance(value, (int, float)) or value < 0:
+                raise ValueError(f"Invalid {name}: {value}")
+        if min_score > 100:
+            raise ValueError("min_score must be <= 100")
+        if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
+            raise ValueError("max_results must be between 1 and 100")
+
+        filters = build_garp_filters(
+            market_cap,
+            float(min_price),
+            min_avg_volume,
+            float(min_eps_growth_next_y),
+            float(min_eps_growth_next_5y),
+            float(min_sales_growth_5y),
+        )
+        rows = finviz_screener.screen_stocks_raw(
+            filters, order="-epsyoy1", max_results=500
+        )
+        ranked = rank_garp(
+            rows,
+            max_forward_pe=float(max_forward_pe),
+            max_peg=float(max_peg),
+            max_pfcf=float(max_pfcf),
+            min_eps_growth_next_y=float(min_eps_growth_next_y),
+            min_eps_growth_next_5y=float(min_eps_growth_next_5y),
+            min_sales_growth_5y=float(min_sales_growth_5y),
+            min_roe=float(min_roe),
+            min_profit_margin=float(min_profit_margin),
+            max_debt_to_equity=float(max_debt_to_equity),
+            min_score=float(min_score),
+            max_results=max_results,
+        )
+        lines = format_garp_report(
+            ranked,
+            filters,
+            max_forward_pe=float(max_forward_pe),
+            max_peg=float(max_peg),
+            max_pfcf=float(max_pfcf),
+            min_score=float(min_score),
+        )
+        return [TextContent(type="text", text="\n".join(lines))]
+    except FinvizError:
+        raise
+    except Exception as e:
+        _raise_if_sensitive(e)
+        logger.error(f"Error in garp_screener: {str(e)}")
+        raise
+
+
+@server.tool()
+def institutional_flow_tracker(
+    direction: str = "accumulation",
+    market_cap: str = "midover",
+    min_price: float = 10.0,
+    min_avg_volume: str = "o500",
+    min_change_percent: float = 5.0,
+    min_ownership: float = 10.0,
+    max_ownership: float = 90.0,
+    min_ipo_age_days: int = 365,
+    max_results: int = 20,
+) -> List[TextContent]:
+    """Screen stocks by Finviz institutional-ownership flow snapshot.
+
+    This is a Finviz approximation of the institutional-flow-tracker:
+    it uses Institutional Transactions, Institutional Ownership, and Insider
+    Transactions. It is not a 13F quarter-over-quarter ownership-change
+    analysis and has no holder-level or multi-quarter trend data.
+
+    Args:
+        direction: accumulation, distribution, or all (default accumulation).
+        market_cap: Finviz market-cap filter (default midover).
+        min_price: Minimum stock price (default 10).
+        min_avg_volume: Finviz average-volume filter (default o500).
+        min_change_percent: Minimum absolute institutional transaction percent (default 5).
+        min_ownership: Minimum institutional ownership percent (default 10).
+        max_ownership: Maximum institutional ownership percent (default 90).
+        min_ipo_age_days: Minimum IPO age in calendar days (default 365; use 0 to include recent IPOs).
+        max_results: Maximum results (1-100, default 20).
+    """
+    try:
+        if direction not in ("accumulation", "distribution", "all"):
+            raise ValueError("direction must be accumulation, distribution, or all")
+        if not validate_market_cap(market_cap):
+            raise ValueError(f"Invalid market_cap: {market_cap}")
+        if not validate_price_range(min_price, None):
+            raise ValueError(f"Invalid min_price: {min_price}")
+        if not validate_volume(min_avg_volume):
+            raise ValueError(f"Invalid min_avg_volume: {min_avg_volume}")
+        for name, value in (
+            ("min_change_percent", min_change_percent),
+            ("min_ownership", min_ownership),
+            ("max_ownership", max_ownership),
+        ):
+            if not isinstance(value, (int, float)) or value < 0:
+                raise ValueError(f"Invalid {name}: {value}")
+        if min_ownership >= max_ownership:
+            raise ValueError("min_ownership must be less than max_ownership")
+        if (
+            not isinstance(min_ipo_age_days, int)
+            or min_ipo_age_days < 0
+            or min_ipo_age_days > 3650
+        ):
+            raise ValueError("min_ipo_age_days must be between 0 and 3650")
+        if not isinstance(max_results, int) or max_results < 1 or max_results > 100:
+            raise ValueError("max_results must be between 1 and 100")
+
+        filters = build_institutional_flow_filters(
+            market_cap,
+            float(min_price),
+            min_avg_volume,
+        )
+        orders = ["-insttrans"] if direction == "accumulation" else ["insttrans"]
+        if direction == "all":
+            orders = ["-insttrans", "insttrans"]
+        candidates: Dict[str, Any] = {}
+        for order in orders:
+            for row in finviz_screener.screen_stocks_raw(
+                filters, order=order, max_results=500
+            ):
+                candidates.setdefault(row.ticker, row)
+        ranked = rank_institutional_flows(
+            candidates.values(),
+            direction=direction,
+            min_change_percent=float(min_change_percent),
+            min_ownership=float(min_ownership),
+            max_ownership=float(max_ownership),
+            max_results=max_results,
+            min_ipo_age_days=min_ipo_age_days,
+            as_of=datetime.now(ZoneInfo("America/New_York")).date(),
+        )
+        lines = format_institutional_flow_report(
+            ranked,
+            filters,
+            direction=direction,
+            min_change_percent=float(min_change_percent),
+            min_ownership=float(min_ownership),
+            max_ownership=float(max_ownership),
+            min_ipo_age_days=min_ipo_age_days,
+        )
+        return [TextContent(type="text", text="\n".join(lines))]
+    except FinvizError:
+        raise
+    except Exception as e:
+        _raise_if_sensitive(e)
+        logger.error(f"Error in institutional_flow_tracker: {str(e)}")
         raise
 
 
