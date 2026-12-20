@@ -4,6 +4,8 @@
 
 A Model Context Protocol (MCP) server that provides stock and ETF screening, fundamental analysis, news, sector analysis, SEC filings, and EDGAR data for AI assistants.
 
+**[Quick Start Guide](https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-en.html)** · **[簡単利用ガイド（日本語）](https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-ja.html)**
+
 ## Features
 
 - **48 MCP tools** for stock/ETF screening, fundamentals, news, sector analysis, SEC/EDGAR filings, field discovery, and custom raw Finviz screens

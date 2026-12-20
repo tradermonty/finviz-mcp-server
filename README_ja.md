@@ -4,6 +4,8 @@
 
 株式・ETFのスクリーニング、ファンダメンタル分析、ニュース、セクター分析、SECファイリング、EDGARデータをAIアシスタントから利用するためのModel Context Protocol（MCP）サーバーです。
 
+**[簡単利用ガイド（日本語）](https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-ja.html)** · **[Quick Start Guide](https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-en.html)**
+
 ## 機能
 
 - **48個のMCPツール**：株式/ETFスクリーニング、ファンダメンタル、ニュース、セクター分析、SEC/EDGAR、フィールド探索、カスタム生フィルタ
