@@ -67,7 +67,9 @@ class FinvizClient:
 
     def _require_api_key(self) -> str:
         # Check at request time so EDGAR and server startup remain independent.
-        api_key = (self.api_key or os.getenv("FINVIZ_API_KEY") or "").strip()
+        api_key = (self.api_key or "").strip() or (
+            os.getenv("FINVIZ_API_KEY") or ""
+        ).strip()
         if not api_key:
             raise FinvizAuthenticationError(
                 "FINVIZ_API_KEY is required for all Finviz tools. "
@@ -82,8 +84,9 @@ class FinvizClient:
     def _check_export_response(response: requests.Response) -> None:
         if response.status_code in (401, 403):
             raise FinvizAuthenticationError(
-                "Finviz authorization failed (HTTP 401/403). "
-                "Check FINVIZ_API_KEY and your Finviz Elite subscription."
+                "Finviz authorization failed (HTTP 401/403); the API key was "
+                "rejected or lacks Finviz Elite access. Check FINVIZ_API_KEY "
+                "and your Finviz Elite subscription."
             )
         # Keep HTTP failures in the normal retry path before checking HTML.
         response.raise_for_status()
@@ -93,8 +96,9 @@ class FinvizClient:
             re.IGNORECASE,
         ):
             raise FinvizAuthenticationError(
-                "Finviz returned HTML instead of CSV; authentication may have failed. "
-                "Check FINVIZ_API_KEY and your Finviz Elite subscription."
+                "Finviz returned HTML instead of CSV (login page); authentication "
+                "may have failed or the API key was rejected. Check FINVIZ_API_KEY "
+                "and your Finviz Elite subscription."
             )
 
     def _make_request(
