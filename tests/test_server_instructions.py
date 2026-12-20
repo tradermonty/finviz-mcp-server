@@ -67,7 +67,7 @@ def test_configuration_status_omits_key_and_edgar_contact(monkeypatch):
 @pytest.mark.parametrize("criteria", [" ", "synthetic-key", "auth=demo-secret"])
 async def test_free_prompt_rejects_blank_or_sensitive_criteria(monkeypatch, criteria):
     monkeypatch.setenv("FINVIZ_API_KEY", "synthetic-key")
-    with pytest.raises(ValueError, match="without credentials") as error:
+    with pytest.raises(ValueError, match="Error rendering prompt") as error:
         await server.get_prompt("free_screener_link", {"criteria": criteria})
     assert "synthetic-key" not in str(error.value)
     assert "demo-secret" not in str(error.value)

@@ -31,7 +31,7 @@ from typing import Any, Awaitable, Callable, Optional, cast
 from urllib.parse import urlparse
 
 import anyio
-from mcp.server.auth.provider import ProviderTokenVerifier, construct_redirect_uri
+from mcp.server.auth.provider import construct_redirect_uri
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl
@@ -220,6 +220,28 @@ it. Never paste it into a chat.</small></p>
 </body></html>"""
 
 
+def _hosted_server(
+    source: FinvizFastMCP,
+    *,
+    auth: AuthSettings,
+    provider: FinvizOAuthProvider,
+    instructions: str,
+) -> FinvizFastMCP:
+    """Clone the package server with 2.x constructor auth and shared registries."""
+    server = FinvizFastMCP(
+        getattr(source, "name", "Finviz MCP Server"),
+        title=getattr(source, "title", None),
+        description=getattr(source, "description", None),
+        version=getattr(source, "version", ""),
+        instructions=instructions,
+        auth=auth,
+        auth_server_provider=provider,
+    )
+    server._tool_manager = source._tool_manager
+    server._prompt_manager = source._prompt_manager
+    return server
+
+
 def build_app(
     settings: CloudSettings,
     server: FinvizFastMCP = finviz_server,
@@ -248,10 +270,7 @@ def build_app(
     )
     host = urlparse(settings.base_url).netloc
 
-    # FastMCP takes auth only in its constructor; the package builds the
-    # server at import time, so attach auth here. Covered by the end-to-end
-    # test, which fails if an SDK upgrade changes these attributes.
-    server.settings.auth = AuthSettings(
+    auth_settings = AuthSettings(
         issuer_url=AnyHttpUrl(settings.base_url),
         resource_server_url=AnyHttpUrl(f"{settings.base_url}/mcp"),
         validate_token_resource=False,  # tokens are sealed for this server only
@@ -260,11 +279,13 @@ def build_app(
         ),
         required_scopes=[SCOPE],
     )
-    server._auth_server_provider = provider
-    server._token_verifier = ProviderTokenVerifier(cast(Any, provider))
-    server.settings.stateless_http = True  # any Cloud Run instance can serve
-    server.settings.json_response = True
-    server.settings.transport_security = TransportSecuritySettings(
+    server = _hosted_server(
+        server,
+        auth=auth_settings,
+        provider=provider,
+        instructions=server_instructions(hosted=True),
+    )
+    transport_security = TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
         allowed_hosts=[host],
         allowed_origins=[settings.base_url],
@@ -279,7 +300,6 @@ def build_app(
         limiter.check(_user_id(key))
         return key
 
-    server._mcp_server.instructions = server_instructions(hosted=True)
     server.api_key_resolver = resolve_key
     offload_sync_tools(server)
 
@@ -346,7 +366,15 @@ def build_app(
     async def healthz(request: Request) -> Response:
         return JSONResponse({"ok": True})
 
-    return cast(Starlette, server.streamable_http_app())
+    return cast(
+        Starlette,
+        server.streamable_http_app(
+            stateless_http=True,
+            json_response=True,
+            transport_security=transport_security,
+            host=host,
+        ),
+    )
 
 
 def create_app() -> Starlette:

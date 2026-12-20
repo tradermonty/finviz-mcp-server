@@ -11,11 +11,11 @@ from unittest.mock import patch
 
 import pytest
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-# FastMCP wraps tool exceptions in mcp.server.fastmcp.exceptions.ToolError
+# FastMCP wraps tool exceptions in mcp.server.mcpserver.exceptions.ToolError
 # when invoked through ``server.call_tool``.
-from mcp.server.fastmcp.exceptions import ToolError as McpToolError
+from mcp.server.mcpserver.exceptions import ToolError as McpToolError
 from mcp.types import TextContent
 from src.finviz_client.base import FinvizClient
 from src.finviz_client.news import FinvizNewsClient
@@ -28,7 +28,11 @@ logger = logging.getLogger(__name__)
 
 
 def _content_list(result):
-    return result[0] if isinstance(result, tuple) else result
+    return (
+        result.content
+        if hasattr(result, "content")
+        else (result[0] if isinstance(result, tuple) else result)
+    )
 
 
 @pytest.mark.parametrize("batch", [False, True])
@@ -94,7 +98,7 @@ class TestMCPServerIntegration:
     async def test_server_initialization(self):
         """Test that the MCP server initializes correctly."""
         assert server is not None
-        assert isinstance(server, FastMCP)
+        assert isinstance(server, MCPServer)
         assert server.name == "Finviz MCP Server"
 
     @pytest.mark.asyncio
@@ -138,6 +142,17 @@ class TestMCPServerIntegration:
         assert not missing, f"Expected tools not registered: {missing}"
 
     @pytest.mark.asyncio
+    async def test_all_tools_keep_structured_output_schema(self):
+        tools = await server.list_tools()
+        assert len(tools) == 48
+        assert all(tool.output_schema for tool in tools)
+        result = await server.call_tool(
+            "build_finviz_screener_url", {"filters": "cap_small,fa_div_o3"}
+        )
+        assert result.structured_content
+        assert "finviz.com/screener/stocks" in str(result.structured_content)
+
+    @pytest.mark.asyncio
     async def test_tool_metadata(self):
         """Test that tools have proper metadata."""
         tools = await server.list_tools()
@@ -152,7 +167,7 @@ class TestMCPServerIntegration:
             assert len(tool.description) > 0
 
             # Tools should have input schema
-            assert tool.inputSchema is not None
+            assert tool.input_schema is not None
 
     @pytest.mark.asyncio
     async def test_mcp_protocol_compliance(self):

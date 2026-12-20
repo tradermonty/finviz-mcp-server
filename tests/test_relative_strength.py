@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from src import server as server_module
 from src.finviz_client.base import FinvizClient
 from src.finviz_client.screener import FinvizScreener
@@ -91,7 +91,11 @@ def exports(monkeypatch):
 
 async def _screen(**kwargs):
     result = await server_module.server.call_tool("relative_strength_screener", kwargs)
-    content = result[0] if isinstance(result, tuple) else result
+    content = (
+        result.content
+        if hasattr(result, "content")
+        else (result[0] if isinstance(result, tuple) else result)
+    )
     return content[0].text
 
 

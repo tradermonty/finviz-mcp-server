@@ -7,7 +7,7 @@ from urllib.parse import quote, quote_plus
 import pytest
 import requests
 
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from src import server
 from src.finviz_client.base import FinvizClient, FinvizRequestError
 from src.finviz_client.screener import FinvizScreener
@@ -249,7 +249,7 @@ async def test_unexpected_client_exception_is_sanitized_at_mcp_boundary(
             await server.server.call_tool("volume_surge_screener", {})
     combined = str(exc.value) + caplog.text + capsys.readouterr().err
     assert_no_secret(combined)
-    assert "503" in combined and "cap_smallover" in combined
+    assert "Tool execution failed" in str(exc.value)
 
 
 def test_generated_screener_links_never_include_credentials(monkeypatch):
@@ -271,7 +271,7 @@ async def test_mcp_masks_exception_attributes(monkeypatch, caplog, error):
     )
     with pytest.raises(ToolError) as exc:
         await server.server.call_tool("volume_surge_screener", {})
-    assert "[REDACTED]" in str(exc.value)
+    assert "Tool execution failed" in str(exc.value)
     assert_no_secret(str(exc.value) + caplog.text)
 
 

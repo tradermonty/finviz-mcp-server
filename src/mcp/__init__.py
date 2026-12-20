@@ -4,7 +4,7 @@
 The official MCP (Model Context Protocol) Python package is not available on
 PyPI yet, but the test-suite expects the following public interface:
 
-* `mcp.server.fastmcp.FastMCP` class with a ``tool`` decorator
+* `mcp.server.mcpserver.MCPServer` class with ``tool`` and ``prompt`` decorators
 * `mcp.types.TextContent` dataclass-like object (with ``type`` and ``text``)
 
 This stub provides those symbols so that importing modules (and the extensive
@@ -49,17 +49,38 @@ class _ToolDecorator:  # pylint: disable=too-few-public-methods
         return func
 
 
-class FastMCP:  # pylint: disable=too-few-public-methods
-    """Minimal stub replicating the public interface of FastMCP."""
+class Context:  # pylint: disable=too-few-public-methods
+    """Minimal Context type placeholder."""
 
-    def __init__(self, _name: str):
+    def __class_getitem__(cls, _item: Any) -> Any:
+        return cls
+
+
+class MCPServer:  # pylint: disable=too-few-public-methods
+    """Minimal stub replicating the public interface of MCPServer."""
+
+    def __init__(
+        self, _name: str | None = None, instructions: str | None = None, **_kwargs: Any
+    ):
         self._name = _name
+        self.instructions = instructions
 
-    def tool(self) -> _ToolDecorator:  # noqa: D401
+    def tool(self, *_args: Any, **_kwargs: Any) -> _ToolDecorator:  # noqa: D401
         """Return a decorator that leaves the function unchanged."""
         return _ToolDecorator()
 
-    # 以前追加した互換 run メソッドを削除し、元の状態に戻す
+    def prompt(self, *_args: Any, **_kwargs: Any) -> _ToolDecorator:  # noqa: D401
+        """Return a decorator that leaves the prompt function unchanged."""
+        return _ToolDecorator()
+
+    def custom_route(self, *_args: Any, **_kwargs: Any) -> Callable[[Any], Any]:
+        return lambda fn: fn
+
+    def run(self, *_args: Any, **_kwargs: Any) -> None:
+        return None
+
+
+FastMCP = MCPServer
 
 
 # ----------------------------------------------------------------------------
@@ -70,12 +91,22 @@ class FastMCP:  # pylint: disable=too-few-public-methods
 
 # mcp.server sub-module tree
 server_module = ModuleType("mcp.server")
+mcpserver_module = ModuleType("mcp.server.mcpserver")
+mcpserver_module.MCPServer = MCPServer  # type: ignore[attr-defined]
+mcpserver_module.Context = Context  # type: ignore[attr-defined]
+exceptions_module = ModuleType("mcp.server.mcpserver.exceptions")
+exceptions_module.ToolError = Exception  # type: ignore[attr-defined]
+exceptions_module.UnexpectedToolError = Exception  # type: ignore[attr-defined]
+mcpserver_module.exceptions = exceptions_module  # type: ignore[attr-defined]
+server_module.mcpserver = mcpserver_module  # type: ignore[attr-defined]
 fastmcp_module = ModuleType("mcp.server.fastmcp")
 fastmcp_module.FastMCP = FastMCP  # type: ignore[attr-defined]
 server_module.fastmcp = fastmcp_module  # type: ignore[attr-defined]
 
 # Register in sys.modules so that future imports resolve correctly
 sys.modules.setdefault("mcp.server", server_module)
+sys.modules.setdefault("mcp.server.mcpserver", mcpserver_module)
+sys.modules.setdefault("mcp.server.mcpserver.exceptions", exceptions_module)
 sys.modules.setdefault("mcp.server.fastmcp", fastmcp_module)
 
 # mcp.types module
@@ -84,4 +115,4 @@ types_module.TextContent = TextContent  # type: ignore[attr-defined]
 sys.modules.setdefault("mcp.types", types_module)
 
 # Re-export for ``from mcp import FastMCP, TextContent`` convenience
-__all__ = ["FastMCP", "TextContent"]
+__all__ = ["FastMCP", "MCPServer", "TextContent"]

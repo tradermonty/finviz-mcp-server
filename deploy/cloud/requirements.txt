@@ -1,8 +1,8 @@
 # Runtime extras for the hosted server (the package itself is installed from
 # the repository root by the Dockerfile).
-# The app attaches auth to FastMCP's internals; upgrade the SDK only together
-# with a passing `pytest deploy/cloud`.
-mcp==1.30.0
+# The hosted app uses MCPServer 2.x constructor auth; upgrade the SDK only
+# together with a passing `pytest deploy/cloud`.
+mcp==2.4.0
 cryptography>=44
 redis>=5,<7
 uvicorn[standard]>=0.30

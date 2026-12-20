@@ -112,7 +112,7 @@ def _probe(path, credential):
 
 def _check_price(result, key):
     _check_output(result, key)
-    _check(not result.isError)
+    _check(not result.is_error)
     text = "\n".join(getattr(item, "text", "") for item in result.content)
     match = re.search(r"^Price\s*:\s*\$(\d+(?:\.\d+)?)\s*$", text, re.M)
     _check("AAPL" in text and match and _positive(float(match.group(1))))
@@ -140,7 +140,7 @@ async def _stdio(key):
                     "get_stock_fundamentals", {"ticker": "INVALID"}
                 )
                 _check_output(error, key)
-                _check(error.isError is True)
+                _check(error.is_error is True)
                 return len(tools.tools)
 
 

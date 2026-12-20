@@ -156,7 +156,7 @@ mypy src/  # CI requires zero errors across src/
 
 ## Architecture Overview
 
-- `src/server.py`: FastMCP tool registration and orchestration (48 tools); response formatting is delegated
+- `src/server.py`: MCPServer tool registration and orchestration (48 tools); response formatting is delegated
 - `src/server_formatters.py`: Earnings/screening response formatting and browser screener URL generation
 - `src/finviz_client/base.py`: Finviz HTTP client, retry/rate limiting, CSV contracts, and field mapping
 - `src/finviz_client/filter_builder.py`: Internal filter dictionary to Finviz URL parameter conversion

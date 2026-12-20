@@ -11,10 +11,10 @@ from unittest.mock import patch
 import pytest
 from requests.exceptions import ConnectionError, HTTPError, Timeout
 
-# FastMCP wraps tool exceptions in mcp.server.fastmcp.exceptions.ToolError when
+# FastMCP wraps tool exceptions in mcp.server.mcpserver.exceptions.ToolError when
 # invoked through ``server.call_tool``. Import it under an alias so tests can
 # distinguish boundary errors from local domain errors (src.utils.exceptions).
-from mcp.server.fastmcp.exceptions import ToolError as McpToolError
+from mcp.server.mcpserver.exceptions import ToolError as McpToolError
 from src.finviz_client.screener import FinvizScreener
 from src.server import server
 from src.utils.validators import validate_ticker
@@ -24,7 +24,11 @@ logger = logging.getLogger(__name__)
 
 
 def _content_list(result):
-    return result[0] if isinstance(result, tuple) else result
+    return (
+        result.content
+        if hasattr(result, "content")
+        else (result[0] if isinstance(result, tuple) else result)
+    )
 
 
 def _first_text(result) -> str:

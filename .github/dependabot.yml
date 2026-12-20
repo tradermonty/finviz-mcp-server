@@ -12,9 +12,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    ignore:
-      - dependency-name: "mcp"
-        update-types: ["version-update:semver-major"]
     groups:
       python-dependencies:
         patterns: ["*"]
@@ -23,9 +20,6 @@ updates:
     directory: "/deploy/cloud"
     schedule:
       interval: "weekly"
-    ignore:
-      - dependency-name: "mcp"
-        update-types: ["version-update:semver-major"]
     groups:
       hosted-python-dependencies:
         patterns: ["*"]

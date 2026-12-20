@@ -39,7 +39,11 @@ async def test_public_filter_examples_round_trip():
     for example in examples:
         args = json.loads(example)
         result = await server.server.call_tool("build_finviz_screener_url", args)
-        content = result[0] if isinstance(result, tuple) else result
+        content = (
+            result.content
+            if hasattr(result, "content")
+            else (result[0] if isinstance(result, tuple) else result)
+        )
         url = urlsplit(content[0].text)
         assert url.hostname == "finviz.com"
         query = parse_qs(url.query)
@@ -50,7 +54,9 @@ async def test_public_filter_examples_round_trip():
 
 async def test_workflow_examples_use_registered_arguments():
     guide = (REFERENCES / "screening-workflows.md").read_text(encoding="utf-8")
-    schemas = {tool.name: tool.inputSchema for tool in await server.server.list_tools()}
+    schemas = {
+        tool.name: tool.input_schema for tool in await server.server.list_tools()
+    }
     examples = re.findall(r"`(\w+)`[^`]*?```json\n(.*?)\n```", guide, re.DOTALL)
     assert len(examples) == guide.count("```json") > 0
     for name, raw in examples:

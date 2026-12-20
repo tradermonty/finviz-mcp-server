@@ -30,17 +30,21 @@ async def check(root: Path) -> None:
         async with ClientSession(read, write) as session:
             hello = await session.initialize()
             names = {tool.name for tool in (await session.list_tools()).tools}
-            print(f"Initialized {hello.serverInfo.name} with {len(names)} tools")
+            print(f"Initialized {hello.server_info.name} with {len(names)} tools")
             if not {"build_finviz_screener_url", "list_available_fields"} <= names:
                 raise RuntimeError("Missing free tools")
             fields = await session.call_tool("list_available_fields", arguments={})
-            if fields.isError or not fields.content:
+            if fields.is_error or not fields.content:
                 raise RuntimeError("Field discovery failed")
             filters = "cap_small,fa_div_o3"
             result = await session.call_tool(
                 "build_finviz_screener_url", arguments={"filters": filters}
             )
-            if result.isError or not result.content or result.content[0].type != "text":
+            if (
+                result.is_error
+                or not result.content
+                or result.content[0].type != "text"
+            ):
                 raise RuntimeError("Public link generation failed")
             url = urlsplit(result.content[0].text)
             if (

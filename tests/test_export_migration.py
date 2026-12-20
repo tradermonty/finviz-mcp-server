@@ -390,7 +390,11 @@ async def test_mcp_etf_values_reach_user(client, monkeypatch, batch):
     name = "get_multiple_stocks_fundamentals" if batch else "get_stock_fundamentals"
     args = {"tickers": ["SPY", "AAPL"]} if batch else {"ticker": "SPY"}
     response = await server.server.call_tool(name, dict(args, data_fields=fields))
-    content = response[0] if isinstance(response, tuple) else response
+    content = (
+        response.content
+        if hasattr(response, "content")
+        else (response[0] if isinstance(response, tuple) else response)
+    )
     text = "\n".join(item.text for item in content)
     assert "SPY" in text
     for field, value in zip(fields, ["1000000000", "0.09", "495.5", "0.0", "500"]):

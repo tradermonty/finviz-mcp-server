@@ -34,7 +34,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "mcp>=1.10.0,<2",
+    "mcp>=2.4.0,<3",
     "requests>=2.31.0",
     "pandas>=2.0.0",
     "beautifulsoup4>=4.12.0",

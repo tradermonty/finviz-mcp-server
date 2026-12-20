@@ -247,7 +247,7 @@ jobs:
       - name: Launch the uploaded bundle with blank settings
         shell: bash
         run: |
-          python -m pip install uv "mcp>=1.10,<2"
+          python -m pip install uv "mcp>=2.4,<3"
           python scripts/check_mcpb.py build/mcpb/*.mcpb
 
   cloud:

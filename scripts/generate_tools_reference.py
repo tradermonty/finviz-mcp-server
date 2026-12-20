@@ -47,7 +47,7 @@ async def main():
     lines = [
         "# Finviz MCP Server - Tools Reference",
         "",
-        "Generated from the registered FastMCP tools by "
+        "Generated from the registered MCPServer tools by "
         "`scripts/generate_tools_reference.py`.",
         "",
         f"Total tools: {len(tools)}",
@@ -55,7 +55,7 @@ async def main():
     ]
     for tool in tools:
         lines.extend([f"## `{tool.name}`", "", _summary(tool.description), ""])
-        schema = tool.inputSchema or {}
+        schema = tool.input_schema or {}
         props = schema.get("properties", {})
         required = set(schema.get("required", []))
         if props:

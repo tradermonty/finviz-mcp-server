@@ -55,7 +55,7 @@ pytest
 
 See [deploy/cloud/README.md](deploy/cloud/README.md) for local Redis setup, deployment, and configuration details.
 
-The MCP Python SDK stays on the 1.x line until the 2.x migration checklist passes; see [docs/dev/mcp-sdk-2-migration.md](docs/dev/mcp-sdk-2-migration.md) for the compatibility findings, concrete blockers, and rollback plan.
+The MCP Python SDK uses the 2.x line (`mcp>=2.4.0,<3`; hosted `mcp==2.4.0`). See [docs/dev/mcp-sdk-2-migration.md](docs/dev/mcp-sdk-2-migration.md) for compatibility findings and rollback notes.
 
 ## Generated documentation
 

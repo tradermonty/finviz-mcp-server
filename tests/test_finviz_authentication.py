@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 import requests
 
-from mcp.server.fastmcp.exceptions import ToolError as McpToolError
+from mcp.server.mcpserver.exceptions import ToolError as McpToolError
 from src import server
 from src.finviz_client.base import FinvizAuthenticationError, FinvizClient
 from src.finviz_client.news import FinvizNewsClient

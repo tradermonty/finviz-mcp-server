@@ -37,7 +37,7 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 - Key verification on `/connect` is limited per client IP per instance (default
   10 attempts per minute). Other instances do not share the counter.
 - Changing your Finviz key means reconnecting the connector.
-- The app attaches auth to FastMCP internals; `mcp` is pinned in
+- The hosted app uses `MCPServer` 2.x constructor auth; `mcp` is pinned in
   `requirements.txt` and the tests fail if an SDK upgrade breaks this.
 
 ## Staging verification

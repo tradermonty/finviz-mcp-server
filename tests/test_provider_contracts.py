@@ -38,7 +38,7 @@ def test_output_failure_does_not_echo_key(value):
 
 
 def _result(error, text):
-    return SimpleNamespace(isError=error, content=[SimpleNamespace(text=text)])
+    return SimpleNamespace(is_error=error, content=[SimpleNamespace(text=text)])
 
 
 @pytest.mark.parametrize(

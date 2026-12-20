@@ -23,7 +23,11 @@ logger = logging.getLogger(__name__)
 
 
 def _content_list(result):
-    return result[0] if isinstance(result, tuple) else result
+    return (
+        result.content
+        if hasattr(result, "content")
+        else (result[0] if isinstance(result, tuple) else result)
+    )
 
 
 def _first_text(result) -> str:
