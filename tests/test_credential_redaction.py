@@ -257,3 +257,25 @@ def test_generated_screener_links_never_include_credentials(monkeypatch):
     url = server._generate_finviz_url("smallover", "thisweek")
     assert_no_secret(url)
     assert "auth" not in url
+
+
+@pytest.mark.parametrize(
+    "error",
+    [OSError(5, SECRET), UnicodeDecodeError("utf8", b"x", 0, 1, SECRET)],
+)
+async def test_mcp_masks_exception_attributes(monkeypatch, caplog, error):
+    monkeypatch.setenv("FINVIZ_API_KEY", SECRET)
+    monkeypatch.setattr(
+        server.finviz_screener, "volume_surge_screener", Mock(side_effect=error)
+    )
+    with pytest.raises(ToolError) as exc:
+        await server.server.call_tool("volume_surge_screener", {})
+    assert "[REDACTED]" in str(exc.value)
+    assert_no_secret(str(exc.value) + caplog.text)
+
+
+def test_unquoted_bearer_header():
+    message = sanitize_diagnostics(
+        "Authorization: Bearer test-only.token+value=, status 403"
+    )
+    assert message == "Authorization: Bearer [REDACTED], status 403"
