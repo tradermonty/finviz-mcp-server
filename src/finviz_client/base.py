@@ -1,5 +1,6 @@
 import csv
 import logging
+import math
 import os
 import re
 import time
@@ -74,12 +75,17 @@ class FinvizClient:
                 "Invalid RATE_LIMIT_REQUESTS_PER_MINUTE=%r; using default", raw
             )
             return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
-        if requests_per_minute <= 0:
+        if not math.isfinite(requests_per_minute) or requests_per_minute <= 0:
             logger.warning(
-                "RATE_LIMIT_REQUESTS_PER_MINUTE must be positive; using default"
+                "RATE_LIMIT_REQUESTS_PER_MINUTE must be finite and positive; using default"
             )
             return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
-        return 60.0 / requests_per_minute
+        delay = 60.0 / requests_per_minute
+        # time.sleep converts seconds to signed 64-bit nanoseconds.
+        if not 0 < delay < (2**63 - 1) / 1e9:
+            logger.warning("Rate limit delay outside sleep range; using default")
+            return 60.0 / cls.DEFAULT_RATE_LIMIT_REQUESTS_PER_MINUTE
+        return delay
 
     def _require_api_key(self) -> str:
         # Check at request time so EDGAR and server startup remain independent.
