@@ -380,7 +380,9 @@ def test_uninstall_dry_run_and_missing_entry(tmp_path, capsys):
 def test_validate_finviz_key_paths(monkeypatch):
     fake_client = Mock()
     fake_client.get_stock_fundamentals.return_value = {"price": 100.0}
-    monkeypatch.setattr(cli, "FinvizClient", Mock(return_value=fake_client))
+    monkeypatch.setattr(
+        "src.finviz_client.base.FinvizClient", Mock(return_value=fake_client)
+    )
     assert cli.validate_finviz_key("synthetic-key")[0] is True
 
     fake_client.get_stock_fundamentals.return_value = None

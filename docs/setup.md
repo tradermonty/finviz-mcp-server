@@ -39,6 +39,10 @@ finviz-mcp-server doctor --free --client claude-desktop
 
 返されたリンクをブラウザで開き、適用された条件を確認してください。検索結果はAIに送信されません。一部の条件はElite限定です。既存のAPIキーは保持されます。
 
+## AIエージェント向けスキル
+
+[スキルの導入手順と利用例](../README_ja.md#aiエージェント向けスキルとmcpプロンプト)を参照してください。Claude Code は `setup --client claude-code --with-skill` で登録と導入をまとめて実行できます。Codex ではMCP登録とスキル導入を別々に行います。
+
 ## 3. ソースから導入して手動設定する場合
 
 この節は開発者向けです。pipxで登録済みの方は手動設定は不要です。

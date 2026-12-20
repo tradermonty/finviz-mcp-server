@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy the application code and package metadata
 COPY src/ ./src/
+COPY skills/finviz-mcp/ ./skills/finviz-mcp/
 COPY pyproject.toml .
 COPY README.md README_ja.md LICENSE ./
 COPY run_server.py .

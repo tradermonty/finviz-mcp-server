@@ -72,11 +72,12 @@ finviz-mcp-server = "src.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["src", "src.*"]
-namespaces = false
+include = ["src", "src.*", "skills.finviz-mcp", "skills.finviz-mcp.references"]
+namespaces = true
 
 [tool.setuptools.package-data]
 src = ["*.txt", "*.md"]
+"*" = ["*.md"]
 
 [tool.black]
 line-length = 88
