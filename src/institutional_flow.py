@@ -189,8 +189,24 @@ def rank_institutional_flows(
         )
     if direction == "distribution":
         rows.sort(key=lambda row: (row.composite, row.stock.ticker))
-    else:
-        rows.sort(key=lambda row: (-row.composite, row.stock.ticker))
+        return rows[:max_results]
+    if direction == "all":
+        accumulation = [
+            row for row in rows if (row.stock.institutional_transactions or 0.0) >= 0
+        ]
+        distribution = [
+            row for row in rows if (row.stock.institutional_transactions or 0.0) < 0
+        ]
+        accumulation.sort(key=lambda row: (-row.composite, row.stock.ticker))
+        distribution.sort(key=lambda row: (row.composite, row.stock.ticker))
+        mixed: List[InstitutionalFlowRow] = []
+        for index in range(max(len(accumulation), len(distribution))):
+            if index < len(accumulation):
+                mixed.append(accumulation[index])
+            if index < len(distribution):
+                mixed.append(distribution[index])
+        return mixed[:max_results]
+    rows.sort(key=lambda row: (-row.composite, row.stock.ticker))
     return rows[:max_results]
 
 
@@ -213,11 +229,19 @@ def format_institutional_flow_report(
         f"ownership range: {min_ownership:g}-{max_ownership:g}% | "
         f"minimum IPO age: {min_ipo_age_days} days",
         "Note: Finviz Institutional Transactions is a snapshot metric, not a 13F quarter-over-quarter flow.",
-        f"Selected: {len(rows)}",
-        "",
-        "| # | Ticker | Company | Sector | Price | Score | Signal | InstOwn | InstTrans | InsiderTrans | 3M Perf | IPO Date | Flags |",
-        "|---:|---|---|---|---:|---:|---|---:|---:|---:|---:|---|---|",
     ]
+    if direction == "all":
+        lines.append(
+            "Mixed direction mode interleaves the strongest accumulation and distribution rows."
+        )
+    lines.extend(
+        [
+            f"Selected: {len(rows)}",
+            "",
+            "| # | Ticker | Company | Sector | Price | Score | Signal | InstOwn | InstTrans | InsiderTrans | 3M Perf | IPO Date | Flags |",
+            "|---:|---|---|---|---:|---:|---|---:|---:|---:|---:|---|---|",
+        ]
+    )
     for index, row in enumerate(rows, 1):
         stock = row.stock
         price = f"${stock.price:.2f}" if stock.price is not None else "N/A"
