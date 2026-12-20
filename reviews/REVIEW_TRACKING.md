@@ -36,6 +36,21 @@
 | 19 | project-quality-rescore-2026-05-09.md (PR D2) | Medium | flake8 残 violation 111 件 + lint job が `continue-on-error` で gate 化されていない。 | (PR 内対応) | [#47](https://github.com/tradermonty/finviz-mcp-server/pull/47) | 🟢 Done | autoflake で F401/F811 除去、F541 は AST col-based に leading `f` を除去、E712 は `is True/False` 化、E303/E304/W391 は黒残処理、E402 / F841 は構造的に必要な箇所に `# noqa` (理由コメント付き) を貼った。**flake8 0 findings** 達成。lint job を hard gate 昇格、pyproject dev extras に `isort`/`pre-commit`/`autoflake` 追加。typecheck は引き続き informational（mypy strict 化は 85 到達後）。 |
 | 20 | project-quality-rescore-2026-05-09.md (PR E) | High | `EdgarClientStub` が disabled-error を固定で返し、登録済み 5 EDGAR API tools が機能していない。`EDGAR_USER_AGENT` 必須化も未実装。 | (PR 内対応) | [#48](https://github.com/tradermonty/finviz-mcp-server/pull/48) | 🟢 Done | stub 削除、`_get_edgar_client()` の lazy init 追加（`EDGAR_USER_AGENT` 未設定なら `ValueError`、PR B 後の error model で boundary wrap）。**5 EDGAR API tools のみ** 切替（`get_edgar_filing_content` / `..._multiple_..._contents` / `..._company_filings` / `..._company_facts` / `..._company_concept`）。**Finviz SEC tools 4 本は touch せず**（`get_sec_filings` / `..._major_...` / `..._insider_...` / `..._summary` は `FinvizSECFilingsClient` 経由で USER_AGENT 不要）。`tests/test_edgar_lazy_init.py` 3 件追加（`monkeypatch.setattr(server_module, "_edgar_client", None)` の autouse fixture でテスト順依存を防止）。 |
 | 21 | project-quality-rescore-2026-05-09.md (PR F) | High | HTTP/SSE bind が `MCP_HOST` default `0.0.0.0` で全 NIC 公開（host 直接実行時）。 | (PR 内対応) | [#49](https://github.com/tradermonty/finviz-mcp-server/pull/49) | 🟢 Done | 直接実行時の default を **`127.0.0.1`** に変更。`MCP_HOST=0.0.0.0` を明示設定したときは安全な代替策（host port 制限 `-p 127.0.0.1:8000:8000`）と DNS rebinding (Finding #6) を案内する warning を出力。**Dockerfile はそのまま**（コンテナ内 loopback bind を強制すると port publishing が壊れるため）。README に Docker 利用パターンと security note 追記。 |
+| 22 | pr-changes-review-last-5-days-2026-12-20.md (F-01) | P1 | PR #72 の `test_mcp_masks_exception_attributes` が共有 `server.finviz_screener` にインスタンス属性を残し、後続テスト2件が失敗 | [#95](https://github.com/tradermonty/finviz-mcp-server/issues/95) | [#99](https://github.com/tradermonty/finviz-mcp-server/pull/99) | 🟢 Done | クラス patch に変更しテスト間の状態汚染を解消。 |
+| 23 | pr-changes-review-last-5-days-2026-12-20.md (F-02) | P2 | PR #94 の設定バックアップが既存ファイルの緩い権限を引き継ぐ | (PR #94 内対応) | [#94](https://github.com/tradermonty/finviz-mcp-server/pull/94) | 🟢 Done | `_backup_config` で 0600 の排他作成に変更し、古いバックアップを整理。 |
+| 24 | pr-changes-review-last-5-days-2026-12-20.md (F-03) | P2 | PR #94 の setup が既存 `finviz` エントリの `cwd` / `disabled` を失う | (PR #94 内対応) | [#94](https://github.com/tradermonty/finviz-mcp-server/pull/94) | 🟢 Done | 既存 dict をベースに command/args/env のみ更新。 |
+| 25 | pr-changes-review-last-5-days-2026-12-20.md (F-04) | P2 | PR #73 の別名マップに `pe_ratio` がなく `data_fields=["pe_ratio"]` が None | [#96](https://github.com/tradermonty/finviz-mcp-server/issues/96) | [#99](https://github.com/tradermonty/finviz-mcp-server/pull/99) | 🟢 Done | `pe_ratio -> p_e` を追加し、列名の完全一致選択に変更。 |
+| 26 | pr-changes-review-last-5-days-2026-12-20.md (F-05) | P3 | PR #72 の SEC サマリーが返却辞書に生の例外文字列を残す | [#97](https://github.com/tradermonty/finviz-mcp-server/issues/97) | [#99](https://github.com/tradermonty/finviz-mcp-server/pull/99) | 🟢 Done | 返却辞書も `_safe_error` に統一。 |
+| 27 | pr-changes-review-last-5-days-2026-12-20.md (F-06) | P2 | PR #92 / #94 が非 main ブランチを base にしており CI が未実行 | (マージ順序で解消) | [#119](https://github.com/tradermonty/finviz-mcp-server/pull/119) / [#120](https://github.com/tradermonty/finviz-mcp-server/pull/120) | 🟢 Done | スタックを main へ再統合し CI を実行。 |
+| 28 | audit 2026-12-20 (F-01) | P2 | EDGAR の `accession_number` / `primary_document` を未検証で URL パスに連結（sec.gov 内の任意パスへ GET） | (PR 内対応) | [#125](https://github.com/tradermonty/finviz-mcp-server/pull/125) | 🟢 Done | 数字/ハイフンの accession と `xsl.../` 付きファイル名のみ許可。 |
+| 29 | audit 2026-12-20 (F-02) | P2 | hosted `/connect` の鍵検証に回数制限がなく、未認証で外部 Finviz 呼び出しを無制限に発生可能 | (PR 内対応) | [#129](https://github.com/tradermonty/finviz-mcp-server/pull/129) | 🟢 Done | `FINVIZ_CLOUD_VERIFY_PER_MINUTE`（既定 10/分/IP）で制限し 429 を返す。 |
+| 30 | audit 2026-12-20 (F-03) | P3 | `get_sec_filings` が `days_back` / `max_results` を未検証（`max_results <= 0` で全件返却） | [#123](https://github.com/tradermonty/finviz-mcp-server/issues/123) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 正の整数のみ許可（bool 拒否）をクライアントと MCP 双方で検証。 |
+| 31 | audit 2026-12-20 (F-04) | P3 | hosted `PerUserRateLimiter._calls` がキーごとに増加し続ける | [#124](https://github.com/tradermonty/finviz-mcp-server/issues/124) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 期限切れウィンドウを定期クリーンアップ。 |
+| 32 | audit 2026-12-20 (F-05) | P2 | GARP が NaN / inf の必須指標をフィルタ通過させる | [#128](https://github.com/tradermonty/finviz-mcp-server/issues/128) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | 必須指標の有限性を検証。 |
+| 33 | audit 2026-12-20 (F-06) | P3 | `institutional_flow_tracker(direction="all")` で distribution が結果上限に押し出される | [#127](https://github.com/tradermonty/finviz-mcp-server/issues/127) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | accumulation / distribution を交互に並べて採用。 |
+| 34 | audit 2026-12-20 (F-07) | P3 | MCPB 起動時の dotenv 無効化が古い python-dotenv で効かない | [#126](https://github.com/tradermonty/finviz-mcp-server/issues/126) | [#130](https://github.com/tradermonty/finviz-mcp-server/pull/130) | 🟢 Done | `load_dotenv()` 前にフラグを明示確認。 |
+| 35 | pr-changes-review-last-5-days-2026-12-20-v2.md | P2 | SEC ファイリング日付が M/D/YYYY を解釈できず古いファイリングが期間フィルタを素通り | (PR 内対応) | [#119](https://github.com/tradermonty/finviz-mcp-server/pull/119) | 🟢 Done | `%m/%d/%Y` を追加し、解釈不能日付は `datetime.min` として除外。 |
+| 36 | pr-changes-review-last-5-days-2026-12-20-v2.md | P2 | `validate_ticker` が BRK-B 等の株式クラス表記を拒否 | (PR 内対応) | [#120](https://github.com/tradermonty/finviz-mcp-server/pull/120) | 🟢 Done | `^[A-Z]{1,5}(?:-[A-Z])?$` に拡張。 |
 
 ## Remaining Risks (Deferred)
 
@@ -43,7 +58,7 @@
 |---|------|--------|-------|
 | ~~R1~~ | ~~`tests/test_mcp_integration.py` が現行の `mcp` API とずれており複数失敗~~ | 🟢 Resolved | PR #54 で FastMCP tuple return helper と current tool signatures に同期。`tests/test_mcp_integration.py` は 18 passed / 1 intentional skipped。 |
 | ~~R2~~ | ~~ネットワーク / API キー前提テストが unit テストと混在~~ | 🟢 Resolved | PR #45 (PR C) で CI test job を `pytest -m "not e2e"` に切替し、`tests/conftest.py` の `LIVE_TEST_FILENAME_PATTERNS` auto-mark を活用。 |
-| R3 | `src/server.py` が肥大（MCPツール層・validation・formatting・client が密結合） | ⚪ Deferred | ツール毎の formatter / validation の分割をリファクタリング issue として整理。85+ phase で対応予定。 |
+| R3 | `src/server.py` が肥大（4,647 行。formatter は `server_formatters.py` へ分離済みだが tool 登録が集中） | ⚪ Deferred | ドメイン別の tool モジュール分割を `REFACTORING_TODO.md` の High Priority に記載。 |
 
 ## Quality Infrastructure
 
@@ -62,23 +77,21 @@ PR #30 のフォローアップ完了状況:
 2. ~~Marker separation (Deferred Risk R2)~~ → **PR #45 で完了**（`pytest -m "not e2e"` を CI test gate に）
 3. **mypy strictness 調整** → 残課題（85+ phase で対応）
 
-## Snapshot (2026-05-09)
+## Snapshot (2026-12-20)
 
 | 観点 | 値 |
 |---|---|
-| Findings | 21（🟢 Done 21） |
+| Findings | 36（🟢 Done 36） |
 | Open PRs | 0 |
 | Open Issues | 0 |
-| Quality Infrastructure | 7/7 main 取り込み済み + lint hard gate 化済み |
-| `pytest -q` (default) | **261 passed / 79 skipped / 0 failed**（旧: 13 failed） |
-| `pytest --run-e2e -m e2e tests/test_e2e_screeners.py` | **39 passed / 0 failed**（live-data/time-dependent duration 変動あり） |
-| `black --check` / `isort --check-only` / `flake8` | 全て **0 findings** |
-| CI test job scope | `pytest -m "not e2e"`（旧: 7-file allowlist） |
-| EDGAR tools | 5 EDGAR API tools が `EDGAR_USER_AGENT` lazy init で稼働可能（Finviz SEC tools 4 本は不変） |
-| HTTP/SSE bind default (host 直接実行) | `127.0.0.1` + 0.0.0.0 設定時の warning |
-| Score | **91 / 100**（default test / CI / lint / #42 quarantine / EDGAR / HTTP hardening 完了後の再評価） |
-
-PR #3 由来の blocked findings (#6 / #7 / #8) は、該当 PR が main に取り込まれず Open PR も 0 になったため解消扱い。Open Issue #42 も close 済み。現在の #42 quarantine は 0 marker occurrences / 実効 0 tests。
+| Quality Infrastructure | lint / mypy / coverage gate を CI hard gate 化済み |
+| `pytest -q` | **842 passed / 77 skipped / 0 failed**（PyYAML 必須の `test_registry_workflow.py` はローカル除外。CI は dev extra で全件実行） |
+| `pytest -m "not e2e" --cov=src` | **82.82%**（ゲート 75%） |
+| `black --check` / `isort --check-only` / `flake8` / `mypy src/` | 全て **0 findings** |
+| 登録 MCP ツール | 48 |
+| CI ジョブ | lint / typecheck / test (3.11, 3.12) / package / mcpb / cloud / live-smoke / publish / release-mcpb / deploy-pages |
+| Hosted cloud | `deploy/cloud/` に OAuth + per-request キー実装（PoC、`mcp==1.30.0` 固定） |
+| Score | **87 / 100**（`reviews/project-completeness-review-2026-12-20.md`） |
 
 ### Issue #42 Quarantine Inventory
 
@@ -123,3 +136,4 @@ PR #3 由来の blocked findings (#6 / #7 / #8) は、該当 PR が main に取�
 - 2026-05-09: Issue #42 fifth batch として `tests/test_comprehensive_parameters.py` の 18 skip を復帰。存在しない high-level wrapper 引数は `custom_screener` の raw Finviz filter forwarding に移し、`screen_stocks_raw` に渡る filter string を strict assertion。既存 technical tests も `technical_analysis_screener` の現行 flat signature / `screen_stocks` delegation に同期し、live API leak を防止。`pytest tests/test_comprehensive_parameters.py -q` は **22 passed / 0 skipped / 0 failed**、default pytest は **246 passed / 94 skipped / 0 failed**。#42 quarantine は **1 marker occurrence / 実効 15 tests** に減少。
 - 2026-05-09: Issue #42 final batch として `tests/test_financial_parameters.py` の module-level skip（実効 15 tests）を復帰。P/E・PEG・P/B・Debt/Equity・ROE/ROA・margin・ownership・short/option・target price の各 financial filter coverage を `custom_screener` + `screen_stocks_raw` forwarding の strict assertion に置換し、旧 `earnings_screener` unknown args false-pass を除去。`pytest tests/test_financial_parameters.py -q` は **15 passed / 0 skipped / 0 failed**、default pytest は **261 passed / 79 skipped / 0 failed**。#42 quarantine は **0 marker occurrences / 実効 0 tests** に到達。
 - 2026-05-09: PR #59 merge と Issue #42 close 後の final cleanup。PR #3 由来の blocked findings (#6 / #7 / #8) は、該当 PR が main に取り込まれず Open PR も 0 になったため解消扱いに更新。BOM なし (`run_server.py` / `run_release_tests.py` / `src/server.py` 先頭 bytes `23 21 2f`)、churn 文字列なし、HTTP/SSE default `127.0.0.1` を確認。Snapshot を Open PR 0 / Open Issues 0 / Findings 21 Done / Score 91 に更新。
+- 2026-12-20: 5 日間 PR レビュー（#72〜#130）とコード監査を反映。Findings #22〜#36 を追加（すべて 🟢 Done、PR #94 / #99 / #119 / #120 / #125 / #129 / #130）。Snapshot を 2026-12-20 時点へ更新し、完了度評価 87/100（`reviews/project-completeness-review-2026-12-20.md`）を記録。
