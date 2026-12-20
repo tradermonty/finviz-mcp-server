@@ -46,7 +46,7 @@ python scripts/generate_tools_reference.py
 black --check --line-length=88 src/ tests/
 isort --check-only --profile=black --line-length=88 src/ tests/
 flake8 src/ tests/
-mypy src/  # currently informational; see repository issues
+mypy src/  # CI requires zero errors across src/
 ```
 
 ## Architecture Overview

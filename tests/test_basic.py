@@ -54,6 +54,14 @@ def test_validators():
     assert validate_ticker("TOOLONG") is False  # too long
     assert validate_ticker("") is False  # empty
 
+    # Test list ticker validation
+    from src.utils.validators import parse_tickers, validate_tickers
+
+    assert validate_tickers(["AAPL", "MSFT"]) is True
+    assert validate_tickers("AAPL,MSFT") is True
+    assert validate_tickers(["AAPL", "bad!"]) is False
+    assert parse_tickers(["aapl", " msft "]) == ["AAPL", "MSFT"]
+
     # Test market cap validation
     assert validate_market_cap("large") is True
     assert validate_market_cap("invalid") is False
@@ -132,3 +140,11 @@ def main():
 if __name__ == "__main__":
     success = main()
     sys.exit(0 if success else 1)
+
+
+def test_ticker_list_rejects_malformed_entries():
+    from src.utils.validators import parse_tickers, validate_tickers
+
+    for batch in (["AAPL", None], [True], ["AAPL", " "], 123):
+        assert not validate_tickers(batch)
+        assert parse_tickers(batch) == []

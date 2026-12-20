@@ -22,7 +22,7 @@ def validate_ticker(ticker: str) -> bool:
     return bool(re.match(pattern, ticker.upper()))
 
 
-def validate_tickers(tickers: str) -> bool:
+def validate_tickers(tickers: Union[str, List[str]]) -> bool:
     """
     複数のティッカーシンボルの妥当性をチェック
 
@@ -32,20 +32,11 @@ def validate_tickers(tickers: str) -> bool:
     Returns:
         すべてのティッカーが有効かどうか
     """
-    if not tickers or not isinstance(tickers, str):
-        return False
-
-    # カンマで分割して各ティッカーを検証
-    ticker_list = [t.strip() for t in tickers.split(",") if t.strip()]
-
-    if not ticker_list:
-        return False
-
-    # すべてのティッカーが有効かチェック
-    return all(validate_ticker(ticker) for ticker in ticker_list)
+    ticker_list = parse_tickers(tickers)
+    return bool(ticker_list) and all(validate_ticker(t) for t in ticker_list)
 
 
-def parse_tickers(tickers: str) -> List[str]:
+def parse_tickers(tickers: Union[str, List[str]]) -> List[str]:
     """
     カンマ区切りのティッカー文字列をリストに変換
 
@@ -55,11 +46,17 @@ def parse_tickers(tickers: str) -> List[str]:
     Returns:
         ティッカーシンボルのリスト
     """
-    if not tickers or not isinstance(tickers, str):
+    if not tickers:
         return []
 
-    # カンマで分割して空白を除去し、大文字に変換
-    return [t.strip().upper() for t in tickers.split(",") if t.strip()]
+    if isinstance(tickers, str):
+        return [t.strip().upper() for t in tickers.split(",") if t.strip()]
+    # Reject the entire malformed batch. str(None) would become ticker NONE.
+    if not isinstance(tickers, list) or not all(
+        isinstance(t, str) and t.strip() for t in tickers
+    ):
+        return []
+    return [t.strip().upper() for t in tickers]
 
 
 def validate_price_range(
@@ -77,7 +74,7 @@ def validate_price_range(
         有効な価格範囲かどうか
     """
 
-    def _convert_to_float(value):
+    def _convert_to_float(value: Any) -> Optional[float]:
         """価格値を数値に変換（Finviz形式も対応）"""
         if value is None:
             return None
@@ -274,7 +271,7 @@ def validate_volume(volume: Union[int, float, str]) -> bool:
 
         return False
 
-    return False
+    return False  # type: ignore[unreachable]
 
 
 def validate_screening_params(params: Dict[str, Any]) -> List[str]:
@@ -488,7 +485,9 @@ def validate_data_fields(fields: List[str]) -> List[str]:
         import sys
 
         sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-        from constants import FINVIZ_COMPREHENSIVE_FIELD_MAPPING
+        from constants import (  # type: ignore[import-not-found,no-redef]
+            FINVIZ_COMPREHENSIVE_FIELD_MAPPING,
+        )
 
     valid_fields = set(FINVIZ_COMPREHENSIVE_FIELD_MAPPING.keys())
 

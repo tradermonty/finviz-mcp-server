@@ -3,7 +3,7 @@
 import logging
 import os
 import re
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping, Optional
 
 _SENSITIVE = re.compile(
     r"^(?:auth|authorization|api[_-]?key|token|access_token)$", re.I
@@ -109,7 +109,9 @@ def sanitize_exception(error: BaseException, secrets: Iterable[str] = ()) -> str
 class RequestLogFilter(logging.Filter):
     """Prevent request/transport log records from exposing credentials."""
 
-    def __init__(self, secrets_provider=None):
+    def __init__(
+        self, secrets_provider: Optional[Callable[[], Iterable[str]]] = None
+    ) -> None:
         super().__init__()
         self._secrets_provider = secrets_provider
 

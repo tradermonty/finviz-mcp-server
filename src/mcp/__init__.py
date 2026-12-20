@@ -17,7 +17,7 @@ placing this file inside ``src/mcp`` is safe.
 
 import sys
 from types import ModuleType
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 # ----------------------------------------------------------------------------
 # Public replacement types
@@ -31,17 +31,17 @@ class TextContent:  # pylint: disable=too-few-public-methods
         self.type = type
         self.text = text
 
-    def __repr__(self):  # pragma: no cover – str representation only
+    def __repr__(self) -> str:  # pragma: no cover – str representation only
         return f"<TextContent type={self.type!r} text={self.text[:30]!r}…>"
 
 
 class _ToolDecorator:  # pylint: disable=too-few-public-methods
     """No-op decorator returned by ``FastMCP.tool``."""
 
-    def __call__(self, func: Optional[Callable] = None):  # noqa: D401
+    def __call__(self, func: Optional[Callable[..., Any]] = None) -> Any:  # noqa: D401
         if func is None:
             # Usage pattern: ``@server.tool()`` – decorator with parentheses
-            def wrapper(f):
+            def wrapper(f: Callable[..., Any]) -> Callable[..., Any]:
                 return f
 
             return wrapper
@@ -55,7 +55,7 @@ class FastMCP:  # pylint: disable=too-few-public-methods
     def __init__(self, _name: str):
         self._name = _name
 
-    def tool(self):  # noqa: D401
+    def tool(self) -> _ToolDecorator:  # noqa: D401
         """Return a decorator that leaves the function unchanged."""
         return _ToolDecorator()
 

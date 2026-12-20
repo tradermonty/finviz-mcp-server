@@ -196,7 +196,7 @@ def format_earnings_summary(stocks: List[StockData]) -> str:
     summary_lines = [f"Earnings Summary ({len(stocks)} stocks):", "=" * 50, ""]
 
     # セクター別集計
-    sector_counts = {}
+    sector_counts: Dict[str, int] = {}
     positive_surprises = 0
     negative_surprises = 0
 

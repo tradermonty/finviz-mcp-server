@@ -412,7 +412,7 @@ class FinvizSectorAnalysisClient(FinvizClient):
             )
             return None
 
-    def _safe_parse_percentage(self, value) -> float:
+    def _safe_parse_percentage(self, value: Any) -> float:
         """
         安全にパーセンテージを解析
 
@@ -468,7 +468,7 @@ class FinvizSectorAnalysisClient(FinvizClient):
             )
             return None
 
-    def _safe_parse_number(self, value) -> int:
+    def _safe_parse_number(self, value: Any) -> int:
         """
         安全に数値を解析
 

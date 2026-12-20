@@ -266,7 +266,7 @@ class EdgarAPIClient:
             accession = filing_data.get("accession_number")
             primary_doc = filing_data.get("primary_document")
 
-            if not all([ticker, accession, primary_doc]):
+            if not ticker or not accession or not primary_doc:
                 results.append(
                     {
                         "content": "",
@@ -317,7 +317,7 @@ class EdgarAPIClient:
 
             # Get concept data
             concept_data = self.client.get_company_concept(
-                cik=cik, taxonomy=taxonomy, concept=concept
+                cik=cik, taxonomy=taxonomy, tag=concept
             )
 
             return concept_data
