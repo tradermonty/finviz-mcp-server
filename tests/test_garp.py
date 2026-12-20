@@ -77,12 +77,26 @@ def test_valuation_ignores_missing_pfcf():
     assert "NO-P/FCF" in _flags_for(without_pfcf)
 
 
-def test_rank_garp_filters_valuation_and_quality():
-    expensive = make_stock_data(
+@pytest.mark.parametrize(
+    "forward_pe, peg, pfcf, expected",
+    [
+        (40, 0.8, 14, 0),
+        (12, 3, 14, 0),
+        (12, 0.8, None, 1),
+        (12, 0.8, 0, 0),
+        (12, 0.8, -10, 0),
+        (12, 0.8, float("nan"), 0),
+        (12, 0.8, float("inf"), 0),
+        (12, 0.8, 40.01, 0),
+        (12, 0.8, 40, 1),
+    ],
+)
+def test_rank_garp_valuation_limits(forward_pe, peg, pfcf, expected):
+    candidate = make_stock_data(
         "EXP",
-        forward_pe=40.0,
-        peg=3.0,
-        price_to_free_cash_flow=50.0,
+        forward_pe=forward_pe,
+        peg=peg,
+        price_to_free_cash_flow=pfcf,
         eps_growth_next_y=25.0,
         eps_growth_next_5y=18.0,
         sales_past_5y=12.0,
@@ -91,7 +105,7 @@ def test_rank_garp_filters_valuation_and_quality():
         debt_to_equity=0.3,
     )
     rows = rank_garp(
-        [expensive],
+        [candidate],
         max_forward_pe=25,
         max_peg=2,
         max_pfcf=40,
@@ -101,10 +115,10 @@ def test_rank_garp_filters_valuation_and_quality():
         min_roe=10,
         min_profit_margin=5,
         max_debt_to_equity=2,
-        min_score=60,
+        min_score=0,
         max_results=10,
     )
-    assert rows == []
+    assert len(rows) == expected
 
 
 def test_format_garp_report():

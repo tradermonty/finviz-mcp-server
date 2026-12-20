@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Iterable, List, Sequence, Tuple
 
@@ -179,9 +180,9 @@ def rank_garp(
             continue
         if stock.peg <= 0 or stock.peg > max_peg:
             continue
-        if (
-            stock.price_to_free_cash_flow is not None
-            and stock.price_to_free_cash_flow > max_pfcf
+        if stock.price_to_free_cash_flow is not None and (
+            not math.isfinite(stock.price_to_free_cash_flow)
+            or not 0 < stock.price_to_free_cash_flow <= max_pfcf
         ):
             continue
         if stock.eps_growth_next_y < min_eps_growth_next_y:
@@ -232,7 +233,7 @@ def format_garp_report(
         "=" * 130,
         f"Finviz filters: {filters}",
         f"Criteria: Forward P/E <= {max_forward_pe:g}, PEG <= {max_peg:g}, "
-        f"P/FCF <= {max_pfcf:g}, minimum composite {min_score:g}",
+        f"0 < P/FCF <= {max_pfcf:g} when available, minimum composite {min_score:g}",
         f"Selected: {len(rows)}",
         "",
         "| # | Ticker | Company | Sector | Price | Score | Rating | Growth | Valuation | Quality | FwdPE | PEG | P/FCF | EPS NextY | EPS Next5Y | Sales5Y | ROE | Margin | D/E | Flags |",

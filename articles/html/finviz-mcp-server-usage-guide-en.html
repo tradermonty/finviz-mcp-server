@@ -347,7 +347,7 @@
         </div>
 
         <h3>Quick setup (recommended)</h3>
-        <p>After installing from source (Steps 1-3 below), run <code>finviz-mcp-server setup</code> to validate your Finviz Elite API key and write the <code>finviz</code> entry into your MCP client configuration. It detects Claude Desktop / Claude Code / Cursor / Windsurf, backs up existing files, and supports <code>--dry-run</code> previews. A PyPI release is pending; install from a checkout first.</p>
+        <p>After installing from source (Steps 1-3 below), run <code>finviz-mcp-server setup</code> to validate your Finviz Elite API key and write the <code>finviz</code> entry into your MCP client configuration. It detects Claude Desktop / Claude Code / Cursor / Windsurf, backs up existing files, and supports <code>--dry-run</code> previews. A PyPI release is pending, so install from a checkout first.</p>
 <pre><code># Install from the repository checkout
 pip install -e .
 
@@ -691,6 +691,7 @@ Sort by yield. If consecutive-dividend-increase years are available, include tha
 )</code></pre>
 
         <hr>
+        <hr>
 
         <h2 id="portfolio">6. Portfolio Checks</h2>
 
@@ -785,7 +786,7 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
             <thead><tr><th>Category</th><th>Tools</th><th>Purpose</th></tr></thead>
             <tbody>
                 <tr><td>Market overview</td><td><code>get_market_overview</code>, <code>get_sector_performance</code>, <code>get_industry_performance</code>, <code>get_country_performance</code>, <code>get_capitalization_performance</code>, <code>get_sector_specific_industry_performance</code></td><td>MCP tools grouped by workflow</td></tr>
-                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>kanchi_dividend_screener</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code>, <code>earnings_afterhours_screener</code>, <code>earnings_trading_screener</code>, <code>earnings_winners_screener</code>, <code>upcoming_earnings_screener</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>Fundamentals / technical</td><td><code>get_stock_fundamentals</code>, <code>get_multiple_stocks_fundamentals</code>, <code>get_moving_average_position</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>News</td><td><code>get_stock_news</code>, <code>get_market_news</code>, <code>get_sector_news</code></td><td>MCP tools grouped by workflow</td></tr>
