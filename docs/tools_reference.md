@@ -1,304 +1,529 @@
 # Finviz MCP Server - Tools Reference
 
-## 🔍 スクリーニングツール
+Generated from the registered FastMCP tools by `scripts/generate_tools_reference.py`.
 
-### `earnings_screener`
-決算発表予定銘柄の基本スクリーニング
+Total tools: 40
 
-**パラメータ:**
-- `earnings_date` (必須): 決算発表日 (`today_after`, `tomorrow_before`, `this_week`, `within_2_weeks`)
-- `market_cap`: 時価総額フィルタ (`small`, `mid`, `large`, `mega`)
-- `min_price`: 最低株価
-- `min_volume`: 最低出来高
-- `sectors`: 対象セクター
+## `earnings_screener`
 
-### `volume_surge_screener`
-出来高急増を伴う上昇銘柄のスクリーニング
+決算発表予定銘柄のスクリーニング
 
-**パラメータ:**
-- `market_cap`: 時価総額フィルタ (デフォルト: `smallover`)
-- `min_price`: 最低株価 (デフォルト: 10)
-- `min_relative_volume`: 最低相対出来高倍率 (デフォルト: 1.5)
-- `min_price_change`: 最低価格変動率 (デフォルト: 2.0%)
-- `sma_filter`: 移動平均線フィルタ (デフォルト: `above_sma200`)
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `earnings_date` | `string` | yes | `-` |
+| `market_cap` | `string` | no | `null` |
+| `min_price` | `integer | number | string` | no | `null` |
+| `max_price` | `integer | number | string` | no | `null` |
+| `min_volume` | `integer | number | string` | no | `null` |
+| `sectors` | `list[string]` | no | `null` |
+| `premarket_price_change` | `object` | no | `null` |
+| `afterhours_price_change` | `object` | no | `null` |
 
-### `trend_reversion_screener`
+## `volume_surge_screener`
+
+出来高急増を伴う上昇銘柄のスクリーニング（固定条件）
+
+    固定フィルタ条件（変更不可）：
+    f=cap_smallover,ind_stocksonly,sh_avgvol_o100,sh_price_o10,sh_relvol_o1.5,ta_change_u2,ta_sma200_pa&ft=4&o=-change
+
+    - 時価総額：スモール以上 ($300M+)
+    - 株式のみ：ETF除外
+    - 平均出来高：100,000以上
+    - 株価：$10以上
+    - 相対出来高：1.5倍以上
+    - 価格変動：2%以上上昇
+    - 200日移動平均線上
+    - 価格変動降順ソート
+    - 全件取得（制限なし）
+
+    パラメーターなし - 全ての条件は固定されています
+
+No parameters.
+
+## `get_stock_fundamentals`
+
+個別銘柄のファンダメンタルデータ取得（拡張カラム対応）
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `data_fields` | `list[string]` | no | `null` |
+
+## `get_multiple_stocks_fundamentals`
+
+複数銘柄のファンダメンタルデータ一括取得（拡張カラム対応）
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `tickers` | `list[string]` | yes | `-` |
+| `data_fields` | `list[string]` | no | `null` |
+
+## `trend_reversion_screener`
+
 トレンド反転候補銘柄のスクリーニング
 
-**パラメータ:**
-- `market_cap`: 時価総額フィルタ (デフォルト: `mid_large`)
-- `eps_growth_qoq`: EPS成長率(QoQ)最低値
-- `revenue_growth_qoq`: 売上成長率(QoQ)最低値
-- `rsi_max`: RSI上限値
-- `sectors`, `exclude_sectors`: セクターフィルタ
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `market_cap` | `string` | no | `mid_large` |
+| `eps_growth_qoq` | `number` | no | `null` |
+| `revenue_growth_qoq` | `number` | no | `null` |
+| `rsi_max` | `number` | no | `null` |
+| `sectors` | `list[string]` | no | `null` |
+| `exclude_sectors` | `list[string]` | no | `null` |
 
-### `uptrend_screener`
-上昇トレンド銘柄のスクリーニング
+## `uptrend_screener`
 
-**パラメータ:**
-- `trend_type`: トレンドタイプ (`strong_uptrend`, `breakout`, `momentum`)
-- `sma_period`: 移動平均期間 (`20`, `50`, `200`)
-- `relative_volume`: 相対出来高最低値
-- `price_change`: 価格変化率最低値
+上昇トレンド銘柄のスクリーニング（固定条件）
 
-### `dividend_growth_screener`
+    固定フィルタ条件：
+    - 時価総額：マイクロ以上（$50M+）
+    - 平均出来高：100K以上
+    - 株価：10以上
+    - 52週高値から30%以内
+    - 4週パフォーマンス上昇
+    - 20日移動平均線上
+    - 200日移動平均線上
+    - 50日移動平均線が200日移動平均線上
+    - 株式のみ
+    - EPS成長率（年次）降順ソート
+
+    パラメーターなし - 全ての条件は固定されています
+
+No parameters.
+
+## `dividend_growth_screener`
+
 配当成長銘柄のスクリーニング
 
-**パラメータ:**
-- `min_dividend_yield`, `max_dividend_yield`: 配当利回り範囲
-- `min_dividend_growth`: 最低配当成長率
-- `min_roe`: 最低ROE
-- `max_debt_equity`: 最高負債比率
+    デフォルト条件（変更可能）：
+    - 時価総額：ミッド以上 ($2B+)
+    - 配当利回り：2%以上
+    - EPS 5年成長率：プラス
+    - EPS QoQ成長率：プラス
+    - EPS YoY成長率：プラス
+    - PBR：5以下
+    - PER：30以下
+    - 売上5年成長率：プラス
+    - 売上QoQ成長率：プラス
+    - 地域：アメリカ
+    - 株式のみ
+    - 200日移動平均でソート
 
-### `etf_screener`
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `market_cap` | `string` | no | `midover` |
+| `min_dividend_yield` | `number` | no | `2.0` |
+| `max_dividend_yield` | `number` | no | `null` |
+| `min_dividend_growth` | `number` | no | `null` |
+| `min_payout_ratio` | `number` | no | `null` |
+| `max_payout_ratio` | `number` | no | `null` |
+| `min_roe` | `number` | no | `null` |
+| `max_debt_equity` | `number` | no | `null` |
+| `max_pb_ratio` | `number` | no | `5.0` |
+| `max_pe_ratio` | `number` | no | `30.0` |
+| `eps_growth_5y_positive` | `boolean` | no | `true` |
+| `eps_growth_qoq_positive` | `boolean` | no | `true` |
+| `eps_growth_yoy_positive` | `boolean` | no | `true` |
+| `sales_growth_5y_positive` | `boolean` | no | `true` |
+| `sales_growth_qoq_positive` | `boolean` | no | `true` |
+| `country` | `string` | no | `USA` |
+| `stocks_only` | `boolean` | no | `true` |
+| `sort_by` | `string` | no | `sma200` |
+| `sort_order` | `string` | no | `asc` |
+| `max_results` | `integer` | no | `100` |
+
+## `etf_screener`
+
 ETF戦略用スクリーニング
 
-**パラメータ:**
-- `strategy_type`: 戦略タイプ (`long`, `short`)
-- `asset_class`: 資産クラス (`equity`, `bond`, `commodity`, `currency`)
-- `min_aum`: 最低運用資産額
-- `max_expense_ratio`: 最高経費率
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `strategy_type` | `string` | no | `long` |
+| `asset_class` | `string` | no | `equity` |
+| `min_aum` | `number` | no | `null` |
+| `max_expense_ratio` | `number` | no | `null` |
 
-## 📈 決算関連スクリーニング
+## `earnings_premarket_screener`
 
-### `earnings_premarket_screener`
-寄り付き前決算発表で上昇している銘柄
+寄り付き前決算発表で上昇している銘柄のスクリーニング（固定条件）
 
-**パラメータ:**
-- `earnings_timing`: 決算発表タイミング (デフォルト: `today_before`)
-- `min_price_change`: 最低価格変動率 (デフォルト: 2.0%)
-- `include_premarket_data`: 寄り付き前取引データを含める
-- `max_results`: 最大取得件数 (デフォルト: 60)
+    固定フィルタ条件（変更不可）：
+    f=cap_largeover,earningsdate_todaybefore,sh_avgvol_o100,sh_price_o30,ta_change_u2&ft=4&o=-change
 
-### `earnings_afterhours_screener`
-引け後決算発表で時間外取引上昇銘柄
+    - 時価総額：ラージ以上（$10B+）
+    - 決算発表：今日の寄り付き前
+    - 平均出来高：100K以上
+    - 株価：$30以上
+    - 価格変動：2%以上上昇
+    - 株式のみ
+    - 価格変動降順ソート
 
-**パラメータ:**
-- `earnings_timing`: 決算発表タイミング (デフォルト: `today_after`)
-- `min_afterhours_change`: 最低時間外価格変動率 (デフォルト: 2.0%)
-- `include_afterhours_data`: 時間外取引データを含める
-- `max_results`: 最大取得件数 (デフォルト: 60)
+    パラメーターなし - 全ての条件は固定されています
 
-### `earnings_trading_screener`
-決算トレード対象銘柄（予想上方修正・サプライズ重視）
+No parameters.
 
-**パラメータ:**
-- `earnings_window`: 決算発表期間 (デフォルト: `yesterday_after_today_before`)
-- `earnings_revision`: 決算予想修正フィルタ (デフォルト: `eps_revenue_positive`)
-- `price_trend`: 価格トレンドフィルタ (デフォルト: `positive_change`)
-- `sort_by`: ソート基準 (デフォルト: `eps_surprise`)
+## `earnings_afterhours_screener`
 
-### `earnings_winners_screener`
-決算勝ち組銘柄のスクリーニング（週間パフォーマンス・EPSサプライズ・売上サプライズを含む詳細一覧）
+引け後決算発表で時間外取引上昇銘柄のスクリーニング（固定条件）
 
-**パラメータ:**
-- `earnings_period`: 決算発表期間 (デフォルト: `this_week`)
-- `market_cap`: 時価総額フィルタ (デフォルト: `smallover`)
-- `min_price`: 最低株価 (デフォルト: $10)
-- `min_avg_volume`: 最低平均出来高 (デフォルト: o500 = 500,000以上)
-- `min_eps_growth_qoq`: 最低EPS前四半期比成長率(%) (デフォルト: 10%)
-- `min_eps_revision`: 最低EPS予想改訂率(%) (デフォルト: 5%)
-- `min_sales_growth_qoq`: 最低売上前四半期比成長率(%) (デフォルト: 5%)
-- `min_weekly_performance`: 週次パフォーマンスフィルタ (デフォルト: 5to-1w)
-- `sma200_filter`: 200日移動平均線上のフィルタ (デフォルト: True)
-- `target_sectors`: 対象セクター (デフォルト: 主要6セクター)
-- `max_results`: 最大取得件数 (デフォルト: 50)
-- `sort_by`: ソート基準 (`performance_1w`, `eps_growth_qoq`, `eps_surprise`, `price_change`, `volume`)
-- `sort_order`: ソート順序 (`asc`, `desc`)
+    固定フィルタ条件（変更不可）：
+    f=ah_change_u2,cap_largeover,earningsdate_todayafter,sh_avgvol_o100,sh_price_o30&ft=4&o=-afterchange&ar=60
 
-### `upcoming_earnings_screener`
-来週決算予定銘柄のスクリーニング（決算トレンド事前準備用）
+    - 時間外変動：2%以上上昇
+    - 時価総額：ラージ以上（$10B+）
+    - 決算発表：今日の引け後
+    - 平均出来高：100K以上
+    - 株価：$30以上
+    - 株式のみ
+    - 時間外変動降順ソート
+    - 最大結果：60件
 
-**パラメータ:**
-- `earnings_period`: 決算発表期間 (デフォルト: `next_week`)
-- `market_cap`: 時価総額フィルタ (デフォルト: `smallover`)
-- `min_price`: 最低株価 (デフォルト: $10)
-- `min_avg_volume`: 最低平均出来高 (デフォルト: 500,000)
-- `target_sectors`: 対象セクター（8セクター）
-- `max_results`: 最大取得件数 (デフォルト: 100)
-- `sort_by`: ソート基準 (`earnings_date`, `market_cap`, `target_price_upside`, `volatility`)
-- `include_chart_view`: 週足チャートビューを含める (デフォルト: True)
-- `earnings_calendar_format`: 決算カレンダー形式で出力 (デフォルト: False)
+    パラメーターなし - 全ての条件は固定されています
 
-## 📊 ファンダメンタル分析
+No parameters.
 
-### `get_stock_fundamentals`
-個別銘柄のファンダメンタルデータ取得
+## `earnings_trading_screener`
 
-**パラメータ:**
-- `ticker` (必須): 銘柄ティッカー
-- `data_fields`: 取得データフィールドのリスト
+決算トレード対象銘柄のスクリーニング（固定条件）
 
-### `get_multiple_stocks_fundamentals`
-複数銘柄のファンダメンタルデータ一括取得
+    固定フィルタ条件（変更不可）：
+    f=cap_largeover,earningsdate_yesterdayafter|todaybefore,fa_epsrev_ep,fa_netmargin_3to,sh_avgvol_o200,sh_price_o30,ta_change_u,ta_perf_0to-4w&ft=4&o=-epssurprise&ar=60
 
-**パラメータ:**
-- `tickers` (必須): 銘柄ティッカーのリスト
-- `data_fields`: 取得データフィールドのリスト
+    - 時価総額：ラージ以上 ($10B+)
+    - 決算発表：昨日の引け後または今日の寄り付き前
+    - EPS予想：上方修正
+    - ネットマージン：3%以上
+    - 平均出来高：200,000以上
+    - 株価：$30以上
+    - 価格変動：上昇トレンド
+    - 4週パフォーマンス：0%から下落（下落後回復候補）
+    - 株式のみ
+    - EPSサプライズ降順ソート
+    - 最大結果件数：60件
 
-## 📄 SECファイリング分析
+    パラメーターなし - 全ての条件は固定されています
 
-### `get_sec_filings`
-指定銘柄のSECファイリングリストを取得
+No parameters.
 
-**パラメータ:**
-- `ticker` (必須): 銘柄ティッカー
-- `form_types`: フォームタイプフィルタ (例: `["10-K", "10-Q", "8-K"]`)
-- `days_back`: 過去何日分のファイリング (デフォルト: 30)
-- `max_results`: 最大取得件数 (デフォルト: 50)
-- `sort_by`: ソート基準 (`filing_date`, `report_date`, `form`)
-- `sort_order`: ソート順序 (`asc`, `desc`)
+## `get_stock_news`
 
-### `get_major_sec_filings`
-主要SECファイリング（10-K, 10-Q, 8-K等）を取得
-
-**パラメータ:**
-- `ticker` (必須): 銘柄ティッカー
-- `days_back`: 過去何日分のファイリング (デフォルト: 90)
-
-### `get_insider_sec_filings`
-インサイダー取引関連SECファイリング（フォーム3, 4, 5等）を取得
-
-**パラメータ:**
-- `ticker` (必須): 銘柄ティッカー
-- `days_back`: 過去何日分のファイリング (デフォルト: 30)
-
-### `get_sec_filing_summary`
-指定期間のSECファイリング概要とサマリーを取得
-
-**パラメータ:**
-- `ticker` (必須): 銘柄ティッカー
-- `days_back`: 過去何日分の概要 (デフォルト: 90)
-
-## 📰 ニュース分析
-
-### `get_stock_news`
 銘柄関連ニュースの取得
 
-**パラメータ:**
-- `ticker` (必須): 銘柄ティッカー
-- `days_back`: 過去何日分のニュース (デフォルト: 7)
-- `news_type`: ニュースタイプ (`all`, `earnings`, `analyst`, `insider`, `general`)
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `tickers` | `string | list[string]` | yes | `-` |
+| `days_back` | `integer` | no | `7` |
+| `news_type` | `string` | no | `all` |
 
-### `get_market_news`
+## `get_market_news`
+
 市場全体のニュースを取得
 
-**パラメータ:**
-- `days_back`: 過去何日分のニュース (デフォルト: 3)
-- `max_items`: 最大取得件数 (デフォルト: 20)
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `days_back` | `integer` | no | `3` |
+| `max_items` | `integer` | no | `20` |
 
-### `get_sector_news`
+## `get_sector_news`
+
 特定セクターのニュースを取得
 
-**パラメータ:**
-- `sector` (必須): セクター名
-- `days_back`: 過去何日分のニュース (デフォルト: 5)
-- `max_items`: 最大取得件数 (デフォルト: 15)
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `sector` | `string` | yes | `-` |
+| `days_back` | `integer` | no | `5` |
+| `max_items` | `integer` | no | `15` |
 
-## 🏭 セクター・業界分析
+## `get_sector_performance`
 
-### `get_sector_performance`
 セクター別パフォーマンス分析
 
-**パラメータ:**
-- `timeframe`: 分析期間 (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`)
-- `sectors`: 対象セクターのリスト
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `sectors` | `list[string]` | no | `null` |
 
-### `get_industry_performance`
+## `get_industry_performance`
+
 業界別パフォーマンス分析
 
-**パラメータ:**
-- `timeframe`: 分析期間 (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`)
-- `industries`: 対象業界のリスト
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `industries` | `list[string]` | no | `null` |
 
-### `get_country_performance`
+## `get_country_performance`
+
 国別市場パフォーマンス分析
 
-**パラメータ:**
-- `timeframe`: 分析期間 (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`)
-- `countries`: 対象国のリスト
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `countries` | `list[string]` | no | `null` |
 
-### `get_market_overview`
-市場全体の概要を取得
+## `get_sector_specific_industry_performance`
 
-**パラメータ:** なし
-
-## 📉 テクニカル分析
-
-### `get_relative_volume_stocks`
-相対出来高異常銘柄の検出
-
-**パラメータ:**
-- `min_relative_volume` (必須): 最低相対出来高
-- `min_price`: 最低株価
-- `sectors`: 対象セクター
-- `max_results`: 最大取得件数 (デフォルト: 50)
-
-### `technical_analysis_screener`
-テクニカル分析ベースのスクリーニング
-
-**パラメータ:**
-- `rsi_min`, `rsi_max`: RSI範囲
-- `price_vs_sma20`, `price_vs_sma50`, `price_vs_sma200`: 移動平均線との関係 (`above`, `below`)
-- `min_price`: 最低株価
-- `min_volume`: 最低出来高
-- `sectors`: 対象セクター
-- `max_results`: 最大取得件数 (デフォルト: 50)
-
-## 🔧 ユーティリティ
-
-### `get_capitalization_performance`
-時価総額別パフォーマンス分析
-
-**パラメータ:** なし
-
-### `get_sector_specific_industry_performance`
 特定セクター内の業界別パフォーマンス分析
 
-**パラメータ:**
-- `sector` (必須): セクター名
-- `timeframe`: 分析期間 (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`)
+    利用可能なセクター:
+    - basicmaterials (Basic Materials)
+    - communicationservices (Communication Services)
+    - consumercyclical (Consumer Cyclical)
+    - consumerdefensive (Consumer Defensive)
+    - energy (Energy)
+    - financial (Financial)
+    - healthcare (Healthcare)
+    - industrials (Industrials)
+    - realestate (Real Estate)
+    - technology (Technology)
+    - utilities (Utilities)
 
-## 📋 使用例
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `sector` | `string` | yes | `-` |
 
-### 基本的なスクリーニング
-```python
-# 決算発表予定銘柄を検索
-earnings_screener(
-    earnings_date="today_after",
-    market_cap="large",
-    min_price=50
-)
+## `get_capitalization_performance`
 
-# 出来高急増銘柄を検索
-volume_surge_screener(
-    min_relative_volume=3.0,
-    min_price_change=5.0
-)
-```
+時価総額別パフォーマンス分析
 
-### 決算関連分析
-```python
-# 決算勝ち組銘柄を分析
-earnings_winners_screener(
-    earnings_period="this_week",
-    sort_by="eps_surprise"
-)
+No parameters.
 
-# 来週決算予定を確認
-upcoming_earnings_screener(
-    earnings_period="next_week",
-    include_chart_view=True
-)
-```
+## `get_market_overview`
 
-### ファンダメンタル分析
-```python
-# 個別銘柄の詳細データ
-get_stock_fundamentals(ticker="AAPL")
+市場全体の概要を取得（実際のデータ）
 
-# 複数銘柄の比較
-get_multiple_stocks_fundamentals(
-    tickers=["AAPL", "MSFT", "GOOGL"]
-)
-``` 
+No parameters.
+
+## `get_relative_volume_stocks`
+
+相対出来高異常銘柄の検出
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `min_relative_volume` | `any` | yes | `-` |
+| `min_price` | `integer | number | string` | no | `null` |
+| `sectors` | `list[string]` | no | `null` |
+| `max_results` | `integer` | no | `50` |
+
+## `technical_analysis_screener`
+
+テクニカル分析ベースのスクリーニング
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `rsi_min` | `integer | number | string` | no | `null` |
+| `rsi_max` | `integer | number | string` | no | `null` |
+| `price_vs_sma20` | `string` | no | `null` |
+| `price_vs_sma50` | `string` | no | `null` |
+| `price_vs_sma200` | `string` | no | `null` |
+| `min_price` | `integer | number | string` | no | `null` |
+| `min_volume` | `number | integer` | no | `null` |
+| `sectors` | `list[string]` | no | `null` |
+| `max_results` | `integer` | no | `50` |
+
+## `earnings_winners_screener`
+
+決算勝ち組銘柄のスクリーニング - 週間パフォーマンス、EPSサプライズ、売上サプライズを含む詳細一覧
+
+    Finviz URLと同一の条件・データで決算後に上昇した銘柄を検索し、表形式で詳細データを表示します。
+    取得データには以下が含まれます：
+    - 週間パフォーマンス（Performance Week）
+    - EPSサプライズ（EPS Surprise）
+    - 売上サプライズ（Revenue Surprise）
+    - EPS前四半期比成長率（EPS QoQ Growth）
+    - 売上前四半期比成長率（Sales QoQ Growth）
+    - 基本的な株価・出来高データ
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `earnings_period` | `string` | no | `this_week` |
+| `market_cap` | `string` | no | `smallover` |
+| `min_price` | `integer | number | string` | no | `10.0` |
+| `min_avg_volume` | `string` | no | `o500` |
+| `min_eps_growth_qoq` | `number` | no | `10.0` |
+| `min_eps_revision` | `number` | no | `5.0` |
+| `min_sales_growth_qoq` | `number` | no | `5.0` |
+| `min_weekly_performance` | `string` | no | `5to-1w` |
+| `sma200_filter` | `boolean` | no | `true` |
+| `target_sectors` | `list[string]` | no | `null` |
+| `max_results` | `integer` | no | `50` |
+| `sort_by` | `string` | no | `performance_1w` |
+| `sort_order` | `string` | no | `desc` |
+
+## `upcoming_earnings_screener`
+
+来週決算予定銘柄のスクリーニング（決算トレード事前準備用）
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `earnings_period` | `string` | no | `next_week` |
+| `market_cap` | `string` | no | `smallover` |
+| `min_price` | `integer | number | string` | no | `10` |
+| `min_avg_volume` | `string` | no | `o500` |
+| `target_sectors` | `list[string]` | no | `null` |
+| `pre_earnings_analysis` | `object` | no | `null` |
+| `risk_assessment` | `object` | no | `null` |
+| `data_fields` | `list[string]` | no | `null` |
+| `max_results` | `integer` | no | `100` |
+| `sort_by` | `string` | no | `earnings_date` |
+| `sort_order` | `string` | no | `asc` |
+| `include_chart_view` | `boolean` | no | `true` |
+| `earnings_calendar_format` | `boolean` | no | `false` |
+| `custom_date_range` | `string` | no | `null` |
+| `start_date` | `string` | no | `null` |
+| `end_date` | `string` | no | `null` |
+
+## `get_sec_filings`
+
+指定銘柄のSECファイリングデータを取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `form_types` | `list[string]` | no | `null` |
+| `days_back` | `integer` | no | `30` |
+| `max_results` | `integer` | no | `50` |
+| `sort_by` | `string` | no | `filing_date` |
+| `sort_order` | `string` | no | `desc` |
+
+## `get_major_sec_filings`
+
+主要なSECファイリング（10-K, 10-Q, 8-K等）を取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `days_back` | `integer` | no | `90` |
+
+## `get_insider_sec_filings`
+
+インサイダー取引関連のSECファイリング（フォーム3, 4, 5等）を取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `days_back` | `integer` | no | `30` |
+
+## `get_sec_filing_summary`
+
+指定期間のSECファイリング概要とサマリーを取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `days_back` | `integer` | no | `90` |
+
+## `get_edgar_filing_content`
+
+EDGAR API経由でSECファイリングドキュメント内容を取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `accession_number` | `string` | yes | `-` |
+| `primary_document` | `string` | yes | `-` |
+| `max_length` | `integer` | no | `50000` |
+
+## `get_multiple_edgar_filing_contents`
+
+複数のSECファイリングドキュメント内容をEDGAR API経由で一括取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `filings_data` | `list[object]` | yes | `-` |
+| `max_length` | `integer` | no | `20000` |
+
+## `get_edgar_company_filings`
+
+EDGAR API経由で企業のファイリング一覧を取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `form_types` | `list[string]` | no | `null` |
+| `max_count` | `integer` | no | `50` |
+| `days_back` | `integer` | no | `365` |
+
+## `get_edgar_company_facts`
+
+EDGAR API経由で企業の基本情報とファクトデータを取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+
+## `get_edgar_company_concept`
+
+EDGAR API経由で企業の特定の財務コンセプトデータを取得
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+| `concept` | `string` | yes | `-` |
+| `taxonomy` | `string` | no | `us-gaap` |
+
+## `list_available_fields`
+
+List all available data fields for stock fundamentals.
+
+    Returns:
+        Complete list of field names that can be used with
+        get_stock_fundamentals and get_multiple_stocks_fundamentals
+
+No parameters.
+
+## `get_field_categories`
+
+Get available data fields organized by category.
+
+    Returns:
+        Fields grouped by functionality (valuation, performance,
+        technical, fundamental, etc.)
+
+No parameters.
+
+## `describe_field`
+
+Get detailed description and metadata for a specific field.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `field_name` | `string` | yes | `-` |
+
+## `search_fields`
+
+Search for fields matching a keyword or pattern.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `keyword` | `string` | yes | `-` |
+| `category` | `string` | no | `null` |
+
+## `validate_fields`
+
+Validate a list of field names and suggest corrections.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `field_names` | `list[string]` | yes | `-` |
+
+## `get_moving_average_position`
+
+Return current price and its percentage distance to 20-, 50-, and 200-day SMAs.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `ticker` | `string` | yes | `-` |
+
+## `custom_screener`
+
+Screen stocks using raw FinViz filter codes for maximum flexibility.
+
+    Unlike the preset screener tools, this accepts raw FinViz filter tokens
+    directly so you can combine any filters that FinViz supports.
+
+| Parameter | Type | Required | Default |
+|---|---|---|---|
+| `filters` | `string` | yes | `-` |
+| `signal` | `string` | no | `null` |
+| `order` | `string` | no | `null` |
+| `max_results` | `integer` | no | `50` |
+

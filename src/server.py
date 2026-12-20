@@ -31,8 +31,14 @@ from .utils.validators import (
     validate_volume,
 )
 
+
 # Configure logging
-logging.basicConfig(level=logging.INFO)
+def _resolve_log_level(level_name: Optional[str]) -> int:
+    level = getattr(logging, str(level_name or "INFO").strip().upper(), None)
+    return level if isinstance(level, int) else logging.INFO
+
+
+logging.basicConfig(level=_resolve_log_level(os.getenv("LOG_LEVEL", "INFO")))
 logger = logging.getLogger(__name__)
 
 server = FastMCP("Finviz MCP Server")
@@ -327,7 +333,7 @@ def get_stock_fundamentals(
     ticker: str, data_fields: Optional[List[str]] = None
 ) -> List[TextContent]:
     """
-    個別銘柄のファンダメンタルデータ取得（全128カラム対応）
+    個別銘柄のファンダメンタルデータ取得（拡張カラム対応）
 
     Args:
         ticker: 銘柄ティッカー
@@ -540,7 +546,7 @@ def get_multiple_stocks_fundamentals(
     tickers: List[str], data_fields: Optional[List[str]] = None
 ) -> List[TextContent]:
     """
-    複数銘柄のファンダメンタルデータ一括取得（全128カラム対応）
+    複数銘柄のファンダメンタルデータ一括取得（拡張カラム対応）
 
     Args:
         tickers: 銘柄ティッカーリスト
@@ -995,10 +1001,6 @@ def dividend_growth_screener(
         if results:
             logger.info(
                 f"Debug: First 3 results dividend yields: {[(stock.ticker, stock.dividend_yield) for stock in results[:3]]}"
-            )
-            # Add a unique marker to verify code changes are active
-            print(
-                f"CLAUDE_DEBUG_MARKER: First 3 results dividend yields: {[(stock.ticker, stock.dividend_yield) for stock in results[:3]]}"
             )
 
         if not results:

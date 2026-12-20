@@ -1,157 +1,86 @@
 # Development Guide
 
-This file provides guidance for developers working with the Finviz MCP Server codebase.
+Guidance for developing and testing the Finviz MCP Server.
 
-## Development Commands
+## Environment Setup
 
-### Environment Setup
 ```bash
-# Create virtual environment with Python 3.11+
 python3.11 -m venv venv
-source venv/bin/activate  # On macOS/Linux
-# or
-venv\Scripts\activate     # On Windows
+source venv/bin/activate  # macOS/Linux
+# Windows: venv\Scripts\activate
 
-# Install dependencies in development mode
-pip install -e .
+pip install -e ".[dev]"
 ```
 
-### Running the Server
+Python 3.11 or higher is required.
+
+## Running the Server
+
 ```bash
-# Start the MCP server (stdio mode)
+# Installed entry point (stdio)
 finviz-mcp-server
 
-# Alternative: Run directly with Python
-python3 run_server.py
-
-# Alternative: Run as module
-python3 -m src.server
+# Alternative entry points
+python -m src.server
+python run_server.py
 ```
 
-### Testing
+## Testing
+
+The default test suite is offline-safe; live/E2E tests are auto-marked and skipped.
+
 ```bash
-# Basic functionality test
-python3 test_basic.py
+# Offline tests
+pytest -q
 
-# All features test
-python3 test_all_features.py
+# Live / E2E tests (requires FINVIZ_API_KEY; some require EDGAR_USER_AGENT)
+pytest --run-e2e -m e2e
 
-# Live features test (requires API access)
-python3 test_live_features.py
+# Generate/update the tool reference
+python scripts/generate_tools_reference.py
 ```
 
-### Code Quality
+## Code Quality
+
 ```bash
-# Code formatting (if available)
-black src/ --line-length 88
-
-# Type checking (if mypy configured)
-mypy src/
-
-# Linting (if flake8 configured)
-flake8 src/
+black --check --line-length=88 src/ tests/
+isort --check-only --profile=black --line-length=88 src/ tests/
+flake8 src/ tests/
+mypy src/  # currently informational; see repository issues
 ```
 
 ## Architecture Overview
 
-### Core Components
-
-**Server Architecture (src/server.py)**
-- FastMCP-based MCP server with 20+ financial screening tools
-- Each tool is a decorated function that returns `List[TextContent]`
-- Comprehensive error handling and logging for all tools
-- Validates inputs using `src/utils/validators.py`
-
-**Client Architecture (src/finviz_client/)**
-- `base.py`: Core HTTP client with rate limiting and retry logic
-- `screener.py`: Stock screening functionality with various filters
-- `news.py`: News retrieval and processing
-- `sector_analysis.py`: Sector and market performance analysis
-
-**Data Models (src/models.py)**
-- `StockData`: Comprehensive stock information with 70+ fields
-- `NewsData`: News article information
-- `SectorPerformance`: Sector performance metrics
-- `EarningsData`: Earnings-specific data
-- `UpcomingEarningsData`: Pre-earnings analysis data
-- Field mappings for Finviz API integration
-
-**Utilities (src/utils/)**
-- `validators.py`: Input validation for all parameters
-- `formatters.py`: Output formatting utilities
-
-### Key Design Patterns
-
-**Tool Implementation Pattern**
-```python
-@server.tool()
-def tool_name(param1: type, param2: Optional[type] = None) -> List[TextContent]:
-    try:
-        # Parameter validation
-        # Call appropriate client method
-        # Format results
-        return [TextContent(type="text", text=formatted_output)]
-    except Exception as e:
-        logger.error(f"Error in tool_name: {str(e)}")
-        return [TextContent(type="text", text=f"Error: {str(e)}")]
-```
-
-**Screening Workflow**
-1. Validate input parameters using validators
-2. Build Finviz URL filters
-3. Make HTTP request with rate limiting
-4. Parse HTML/CSV response
-5. Convert to StockData objects
-6. Format for display
-
-### MCP Tool Categories
-
-**Stock Screening (7 tools)**
-- `earnings_screener`: Basic earnings date filtering
-- `volume_surge_screener`: High volume with price movement
-- `trend_reversion_screener`: Oversold stocks with good fundamentals
-- `uptrend_screener`: Strong uptrend identification
-- `dividend_growth_screener`: Dividend growth stocks
-- `etf_screener`: ETF screening
-- `technical_analysis_screener`: Technical indicator based
-
-**Earnings-Focused Tools (5 tools)**
-- `earnings_premarket_screener`: Pre-market earnings reactions
-- `earnings_afterhours_screener`: After-hours earnings reactions
-- `earnings_trading_screener`: Earnings trading opportunities
-- `upcoming_earnings_screener`: Next week earnings calendar
-
-**Fundamental Analysis (2 tools)**
-- `get_stock_fundamentals`: Single stock data
-- `get_multiple_stocks_fundamentals`: Batch stock data
-
-**News Analysis (3 tools)**
-- `get_stock_news`: Stock-specific news
-- `get_market_news`: General market news
-- `get_sector_news`: Sector-specific news
-
-**Market Analysis (5 tools)**
-- `get_sector_performance`: Sector performance metrics
-- `get_industry_performance`: Industry performance
-- `get_country_performance`: Country market performance
-- `get_market_overview`: Overall market status
-- `get_relative_volume_stocks`: Unusual volume detection
+- `src/server.py`: FastMCP tool registration, validation, and response formatting (40 tools)
+- `src/finviz_client/base.py`: Finviz HTTP client, retry/rate limiting, CSV contracts, and field mapping
+- `src/finviz_client/screener.py`: Preset screeners and ETF routing
+- `src/finviz_client/news.py`: News retrieval
+- `src/finviz_client/sector_analysis.py`: Sector/industry/country performance
+- `src/finviz_client/sec_filings.py`: Finviz SEC listing tools
+- `src/finviz_client/edgar_client.py`: SEC EDGAR API client
+- `src/field_discovery/`: Field discovery metadata and tools
+- `src/models.py`: Data models (`StockData`, `NewsData`, `SECFilingData`, etc.)
+- `src/constants.py`: Finviz filter/field constants
+- `src/utils/validators.py`, `src/utils/formatters.py`, `src/utils/diagnostics.py`: Validation, formatting, credential-safe diagnostics
 
 ## Configuration
 
-### Environment Variables
-- `FINVIZ_API_KEY`: Finviz Elite API key (required for all Finviz-backed tools)
-- `EDGAR_USER_AGENT`: Required only for EDGAR tools (e.g. `Your Name your.email@example.com`); EDGAR does not require a Finviz key
-- `LOG_LEVEL`: Logging level (INFO, DEBUG, WARNING, ERROR)
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Currently not read by the Finviz client; it uses a fixed one-second delay before each request attempt
-- `MCP_SERVER_PORT`: Server port (default: stdio mode)
+Environment variables:
 
-The server can start without either credential. Finviz credentials are checked when a Finviz-backed tool makes a request; EDGAR credentials are checked independently when an EDGAR tool is used.
+- `FINVIZ_API_KEY`: Finviz Elite API key (required for all Finviz tools)
+- `EDGAR_USER_AGENT`: Required for the EDGAR API tools only
+- `MCP_TRANSPORT`: `stdio` (default), `sse`, or `streamable-http`
+- `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)
+- `MCP_PORT`: HTTP/SSE port (default `8000`)
+- `LOG_LEVEL`: `INFO` (default), `DEBUG`, `WARNING`, or `ERROR`
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Delay each request attempt by 60 divided by this value in seconds (default 100, or 0.6 seconds). Concurrent requests do not share a global quota.
 
-### MCP Integration
+## MCP Integration
 
-#### For Claude Desktop
-Configure in `~/Library/Application Support/Claude/claude_desktop_config.json`:
+### Claude Desktop
+
+Configure `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
+
 ```json
 {
   "mcpServers": {
@@ -161,79 +90,29 @@ Configure in `~/Library/Application Support/Claude/claude_desktop_config.json`:
       "cwd": "/path/to/finviz-mcp-server",
       "env": {
         "FINVIZ_API_KEY": "your_finviz_elite_api_key",
-        "LOG_LEVEL": "INFO"
+        "LOG_LEVEL": "INFO",
+        "RATE_LIMIT_REQUESTS_PER_MINUTE": "100"
       }
     }
   }
 }
 ```
 
-#### For Claude Code
-Claude Code automatically detects this development guide and the MCP server configuration.
+### Claude Code
 
-**MCP Server Configuration for Claude Code:**
-```json
-{
-  "mcpServers": {
-    "finviz": {
-      "command": "/path/to/finviz-mcp-server/venv/bin/finviz-mcp-server",
-      "args": [],
-      "cwd": "/path/to/finviz-mcp-server",
-      "env": {
-        "FINVIZ_API_KEY": "${FINVIZ_API_KEY}",
-        "LOG_LEVEL": "INFO"
-      }
-    }
-  }
-}
-```
-
-**Environment Setup:**
-Create `.env` file in project root:
-```env
-FINVIZ_API_KEY=your_finviz_elite_api_key_here
-LOG_LEVEL=INFO
-```
-
-**Requirements:**
-- **Finviz Elite Subscription Required**: Every Finviz-backed tool requires a Finviz Elite subscription and a valid `FINVIZ_API_KEY`. EDGAR tools require `EDGAR_USER_AGENT` independently
+Claude Code can use the same MCP server configuration. Keep secrets in your environment or `.env` file, never in committed files.
 
 ## Troubleshooting
 
-### Common Issues
-1. **Import Errors**: Ensure all dependencies are installed with `pip install -e .`
-2. **Authentication Errors**: A missing key raises an explicit `FINVIZ_API_KEY is required` error. HTTP 401/403 responses and HTML login pages also raise authentication errors; check the key and your Finviz Elite subscription. These failures do not mean that a screen has no matches.
-3. **Rate Limiting**: The client waits one second before each request attempt and makes up to three attempts for request failures, including HTTP 429/503, with exponential backoff between attempts. Adding a key does not configure this delay; `RATE_LIMIT_REQUESTS_PER_MINUTE` is currently unused
-4. **Connection Issues**: Check network connectivity and Finviz server status
-5. **Data Parsing Errors**: Verify Finviz response format hasn't changed
-
-### Debug Mode
-```bash
-export LOG_LEVEL=DEBUG
-python3 run_server.py
-```
-
-### Performance Optimization
-- Reduce repeated requests by reusing results where appropriate
-- Implement caching for frequently accessed data
-- Batch multiple stock requests when possible
+- **Import errors**: Run `pip install -e ".[dev]"` with Python 3.11+.
+- **Authentication**: Set `FINVIZ_API_KEY` to a valid Finviz Elite key. Missing or rejected keys produce an explicit authentication error.
+- **EDGAR errors**: Set `EDGAR_USER_AGENT` to a non-empty SEC-compliant User-Agent.
+- **Rate limits**: Adjust `RATE_LIMIT_REQUESTS_PER_MINUTE` or the client delay.
+- **Data parsing errors**: Check `docs/dev/finviz-export-migration.md` for provider contract notes.
 
 ## Contributing
 
-### Code Style
-- Follow PEP 8 guidelines
-- Use type hints for all functions
-- Include docstrings for public methods
-- Add comprehensive error handling
-
-### Testing
-- Write unit tests for new functionality
-- Test with real Finviz data
-- Verify MCP integration compatibility
-- Check performance with large result sets
-
-### Documentation
-- Update this guide for new features
-- Document API changes in README files
-- Include examples in tool reference
-- Update setup instructions as needed 
+- Follow PEP 8 and the existing black/isort/flake8 configuration.
+- Add tests for new behavior and keep live tests opt-in via `pytest.mark.e2e`.
+- Update `docs/tools_reference.md` with `scripts/generate_tools_reference.py` when tool signatures change.
+- Keep credentials out of logs, diagnostics, examples, and MCP responses.

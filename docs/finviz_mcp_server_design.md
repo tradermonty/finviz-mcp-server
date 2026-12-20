@@ -1,3 +1,5 @@
+> **Note**: This is the original design document. For current tool contracts and setup, see `README.md`, `docs/tools_reference.md`, and `docs/development_guide.md`.
+
 # Finviz MCP Server 設計書
 
 ## 1. 概要
@@ -1197,7 +1199,9 @@ class UpcomingEarningsData:
 
 ```bash
 FINVIZ_API_KEY=your_finviz_api_key_here
-MCP_SERVER_PORT=8080
+MCP_TRANSPORT=stdio
+MCP_HOST=127.0.0.1
+MCP_PORT=8000
 LOG_LEVEL=INFO
 RATE_LIMIT_REQUESTS_PER_MINUTE=100
 ```

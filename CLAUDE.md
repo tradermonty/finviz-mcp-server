@@ -144,8 +144,10 @@ def tool_name(param1: type, param2: Optional[type] = None) -> List[TextContent]:
 - `FINVIZ_API_KEY`: Finviz Elite API key (required for all Finviz-backed tools)
 - `EDGAR_USER_AGENT`: Required only for EDGAR tools (e.g. `Your Name your.email@example.com`); EDGAR does not require a Finviz key
 - `LOG_LEVEL`: Logging level (INFO, DEBUG, WARNING, ERROR)
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Currently not read by the Finviz client; it uses a fixed one-second delay before each request attempt
-- `MCP_SERVER_PORT`: Server port (default: stdio mode)
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Delay each request attempt by 60 divided by this value in seconds (default 100, or 0.6 seconds). Concurrent requests do not share a global quota.
+- `MCP_TRANSPORT`: Transport mode (`stdio` default, `sse`, `streamable-http`)
+- `MCP_HOST`: HTTP/SSE bind host (default: 127.0.0.1)
+- `MCP_PORT`: HTTP/SSE port (default: 8000)
 
 The server can start without either credential. Finviz credentials are checked when a Finviz-backed tool makes a request; EDGAR credentials are checked independently when an EDGAR tool is used.
 
@@ -204,7 +206,7 @@ LOG_LEVEL=INFO
 ### Common Issues
 1. **Import Errors**: Ensure all dependencies are installed with `pip install -e .`
 2. **Authentication Errors**: A missing key raises an explicit `FINVIZ_API_KEY is required` error. HTTP 401/403 responses and HTML login pages also raise authentication errors; check the key and your Finviz Elite subscription. These failures do not mean that a screen has no matches.
-3. **Rate Limiting**: The client waits one second before each request attempt and makes up to three attempts for request failures, including HTTP 429/503, with exponential backoff between attempts. Adding a key does not configure this delay; `RATE_LIMIT_REQUESTS_PER_MINUTE` is currently unused
+3. **Rate Limiting**: The client waits 60 / RATE_LIMIT_REQUESTS_PER_MINUTE seconds before each request attempt (default 0.6 seconds) and makes up to three attempts for request failures, including HTTP 429/503, with exponential backoff between attempts. Concurrent requests do not share a global quota
 4. **Connection Issues**: Check network connectivity and Finviz server status
 5. **Data Parsing Errors**: Verify Finviz response format hasn't changed
 

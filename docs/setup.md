@@ -1,128 +1,89 @@
 # Finviz MCP Server セットアップガイド
 
-## 1. 環境確認
+## 1. 前提条件
 
-Pythonがインストールされていることを確認:
+- Python 3.11以上
+- Finviz Elite契約とAPIキー（すべてのFinvizツールで必須）
+- EDGAR APIツールを使う場合は `EDGAR_USER_AGENT`（SECが要求するUser-Agent）
+
+## 2. インストール
+
 ```bash
-python3 --version
+git clone https://github.com/tradermonty/finviz-mcp-server.git
+cd finviz-mcp-server
+
+python3.11 -m venv venv
+source venv/bin/activate  # macOS/Linux
+# Windows: venv\Scripts\activate
+
+pip install -e .
 ```
 
-## 2. 依存関係のインストール
+## 3. 環境設定（必須）
 
-```bash
-pip3 install -r requirements.txt
-```
-
-## 3. 環境設定（オプション）
-
-Finviz Elite APIキーを持っている場合:
 ```bash
 cp .env.example .env
-# .envファイルを編集してAPIキーを追加
+# .env を編集して FINVIZ_API_KEY を設定
 ```
 
-## 4. 基本テストの実行
+```env
+FINVIZ_API_KEY=your_finviz_elite_api_key_here
+```
+
+## 4. 動作確認
 
 ```bash
-python3 test_basic.py
+pytest tests/test_basic.py -q
 ```
 
-## 5. サーバーの起動
+## 5. サーバー起動
 
-### 方法1: 直接起動
 ```bash
-python3 run_server.py
+# インストール済みエントリーポイント（stdio）
+finviz-mcp-server
+
+# 代替
+python -m src.server
+python run_server.py
 ```
 
-### 方法2: モジュールとして起動
-```bash
-python3 -m src.server
-```
+## 6. MCPクライアント接続
 
-## 6. MCP クライアントとの接続
-
-サーバーが起動したら、MCP対応のクライアント（Claude Desktop等）から接続できます。
-
-### Claude Desktop での設定例
-
-`claude_desktop_config.json` に以下を追加:
+Claude Desktop の `claude_desktop_config.json` 例:
 
 ```json
 {
   "mcpServers": {
     "finviz": {
-      "command": "python3",
-      "args": ["/path/to/finviz-mcp-server/run_server.py"],
-      "env": {}
+      "command": "/absolute/path/to/finviz-mcp-server/venv/bin/finviz-mcp-server",
+      "args": [],
+      "cwd": "/absolute/path/to/finviz-mcp-server",
+      "env": {
+        "FINVIZ_API_KEY": "your_finviz_elite_api_key"
+      }
     }
   }
 }
 ```
 
-## 7. 利用可能なツール
+## 7. 主なツール
 
-### 基本的なスクリーニング
-- `earnings_screener`: 決算発表予定銘柄
-- `volume_surge_screener`: 出来高急増銘柄
-- `get_stock_fundamentals`: 個別銘柄データ
-- `get_multiple_stocks_fundamentals`: 複数銘柄一括取得
+- スクリーニング: `earnings_screener`, `volume_surge_screener`, `trend_reversion_screener`, `uptrend_screener`, `dividend_growth_screener`, `etf_screener`, `custom_screener`
+- 決算: `earnings_premarket_screener`, `earnings_afterhours_screener`, `earnings_trading_screener`, `earnings_winners_screener`, `upcoming_earnings_screener`
+- ファンダメンタル: `get_stock_fundamentals`, `get_multiple_stocks_fundamentals`, `get_moving_average_position`
+- ニュース/市場: `get_stock_news`, `get_market_news`, `get_sector_news`, `get_sector_performance`, `get_industry_performance`, `get_country_performance`, `get_capitalization_performance`, `get_market_overview`, `get_relative_volume_stocks`
+- SEC/EDGAR: `get_sec_filings`, `get_major_sec_filings`, `get_insider_sec_filings`, `get_sec_filing_summary`, `get_edgar_company_filings`, `get_edgar_company_facts`, `get_edgar_company_concept`, `get_edgar_filing_content`, `get_multiple_edgar_filing_contents`
+- フィールド探索: `list_available_fields`, `get_field_categories`, `describe_field`, `search_fields`, `validate_fields`
 
-### 高度なスクリーニング（設計書に基づく）
-- `earnings_premarket_screener`: 寄り付き前決算
-- `earnings_afterhours_screener`: 引け後決算
-- `earnings_trading_screener`: 決算トレード対象
+全ツールの引数は [tools_reference.md](tools_reference.md) を参照してください。
 
-## 8. 使用例
+## 8. トラブルシューティング
 
-### 決算スクリーニング
-```
-earnings_screener(
-    earnings_date="today_after",
-    market_cap="large", 
-    min_price=10,
-    sectors=["Technology"]
-)
-```
-
-### 出来高急増銘柄
-```
-volume_surge_screener(
-    min_relative_volume=2.0,
-    min_price_change=5.0,
-    market_cap="mid"
-)
-```
-
-### 個別銘柄データ
-```
-get_stock_fundamentals(ticker="AAPL")
-```
-
-## 9. トラブルシューティング
-
-### 依存関係エラー
-```bash
-pip3 install --upgrade pip
-pip3 install -r requirements.txt
-```
-
-### 環境変数の問題
-.envファイルが正しく設置されているか確認
-
-### レート制限エラー
-Finviz Elite APIキーを設定するか、リクエスト間隔を調整
-
-## 10. ログとデバッグ
-
-ログレベルを変更するには、環境変数を設定:
-```bash
-export LOG_LEVEL=DEBUG
-python3 run_server.py
-```
+- **認証エラー**: `FINVIZ_API_KEY` が未設定または拒否されています。Finviz Eliteの有効なキーを設定してください。
+- **EDGARエラー**: `EDGAR_USER_AGENT` に名前と連絡先を含む文字列を設定してください。
+- **レート制限**: `RATE_LIMIT_REQUESTS_PER_MINUTE` を調整してください。
+- **ログ確認**: `LOG_LEVEL=DEBUG` を設定すると詳細ログがstderrに出力されます。
 
 ## 注意事項
 
-1. このツールは教育・研究目的のものです
-2. 投資判断は自己責任で行ってください
-3. Finvizの利用規約を遵守してください
-4. 過度なリクエストを避け、適切な間隔でAPIを使用してください 
+本ツールは教育・研究目的です。投資判断はご自身の責任で行い、Finvizの利用規約を遵守してください。
