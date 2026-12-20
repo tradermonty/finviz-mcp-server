@@ -346,16 +346,16 @@
             <strong>⚠️ 注意:</strong> 現在の finviz-mcp-server は <strong>Finviz Elite API キーが必須</strong>です。無料版では動作しません。
         </div>
 
-                <h3>簡単セットアップ（推奨）</h3>
-<pre><code># pipx でインストール（チェックアウトからは pip install -e .）
-pipx install finviz-mcp-server
+        <h3>クイックセットアップ（推奨）</h3>
+        <p>ステップ1〜3でソースからインストールした後、<code>finviz-mcp-server setup</code> を実行すると、Finviz Elite APIキーを検証してMCPクライアント設定に <code>finviz</code> エントリを書き込みます。Claude Desktop / Claude Code / Cursor / Windsurf を自動検出し、既存ファイルをバックアップします。<code>--dry-run</code> で変更予定だけを確認できます。PyPI リリースは準備中のため、まずはチェックアウトからインストールしてください。</p>
+<pre><code># リポジトリのチェックアウトでインストール
+pip install -e .
 
 # APIキーを検証してMCPクライアント設定を書き込む
 finviz-mcp-server setup
 
 # 後から認証情報と接続を診断
 finviz-mcp-server doctor</code></pre>
-        <p><code>setup</code> はFinviz Elite APIキーを入力（または環境変数から読み取り）して検証し、Claude Desktop / Claude Code / Cursor / Windsurf の設定パスを検出して既存ファイルをバックアップし、<code>finviz</code> エントリをマージします。<code>finviz-mcp-server setup --dry-run</code> は書き込みと検証を行わず変更予定だけを表示します。</p>
 
         <h3>Step 1: プロジェクト環境構築</h3>
 <pre><code># プロジェクトディレクトリ作成
@@ -625,21 +625,16 @@ stock_fundamentals = get_stock_fundamentals(
             <strong>ℹ️</strong> <code>data_fields</code> は <strong>内部キー（snake_case）</strong>で指定します。利用可能なキーの一覧は <code>mcp__finviz__list_available_fields</code> または <code>mcp__finviz__search_fields</code> で取得できます。
         </div>
 
-        <h3>4.3 REIT への絞り込み</h3>
-        <p><code>dividend_growth_screener</code> 自体にはセクター指定機能がないため、REIT に絞り込む場合は次のいずれかで対応します:</p>
-        <ul>
-            <li><code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code> でセクター条件を含めたカスタムフィルタを作る</li>
-            <li><code>dividend_growth_screener</code> の結果を取得後、<code>get_multiple_stocks_fundamentals</code> でセクターを取得して post-filter する</li>
-        </ul>
+                <h3>4.3 REIT への絞り込み</h3>
+        <p><code>custom_screener</code> で不動産セクターの銘柄を抽出します。不動産セクターには一般の不動産会社も含まれるため、各銘柄の業種を確認して REIT に絞り込みます。</p>
 
-<pre><code># custom_screener は raw な Finviz フィルタ文字列を受け取ります（カンマ区切り）
-# 例: REIT セクター・配当利回り 4-12%・時価総額 mid 以上
+<pre><code># 不動産セクター、配当利回り 4～12%、時価総額 mid 以上
 reit_results = custom_screener(
     filters="sec_realestate,fa_div_o4,fa_div_u12,cap_midover"
 )</code></pre>
 
         <div class="highlight-box">
-            <strong>ℹ️</strong> <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code> の <code>filters</code> は dict ではなく <strong>Finviz の raw フィルタ文字列</strong>（例: <code>"sec_realestate,fa_div_o4"</code>）です。プレフィックス: <code>cap_</code>（時価総額）/ <code>fa_</code>（ファンダ）/ <code>ta_</code>（テクニカル）/ <code>sec_</code>（セクター）/ <code>ind_</code>（業種）/ <code>geo_</code>（国）/ <code>sh_</code>（取引データ）。
+            <strong>ℹ️</strong> <code>custom_screener</code> の <code>filters</code> には Finviz のフィルタコードをカンマ区切りの文字列で指定します。主な接頭辞は <code>cap_</code>（時価総額）、<code>fa_</code>（ファンダメンタルズ）、<code>ta_</code>（テクニカル）、<code>sec_</code>（セクター）、<code>ind_</code>（業種）、<code>geo_</code>（国）、<code>sh_</code>（取引データ）です。
         </div>
 
         <h3>配当株分析プロンプト例</h3>
@@ -687,6 +682,16 @@ reit_results = custom_screener(
             <strong>ℹ️</strong> <code>etf_screener</code> は <code>data_fields</code> パラメータを取りません。出力フォーマットは固定です。
         </div>
 
+        <h3>5.4 相対強度でベンチマークを上回る銘柄</h3>
+<pre><code>leaders = relative_strength_screener(
+    benchmark_ticker="SPY",
+    market_cap="smallover",
+    min_price=10,
+    min_avg_volume="o500",
+    max_results=30,
+)</code></pre>
+
+        <hr>
         <hr>
 
         <h2 id="portfolio">6. ポートフォリオ確認</h2>
@@ -759,6 +764,7 @@ reit_results = custom_screener(
                 <tr><td>スクリーニング</td><td><code>technical_analysis_screener</code></td><td>テクニカル条件指定</td></tr>
                 <tr><td>スクリーニング</td><td><code>dividend_growth_screener</code></td><td>配当成長株</td></tr>
                 <tr><td>スクリーニング</td><td><code>etf_screener</code></td><td>ETF</td></tr>
+                <tr><td>スクリーニング</td><td><code>relative_strength_screener</code></td><td>3カ月・6カ月ともにベンチマークを上回る銘柄の順位</td></tr>
                 <tr><td>スクリーニング</td><td><code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code>, <code>dividend_growth_pullback_screener</code>, <code>canslim_screener</code>, <code>earnings_trade_analyzer</code>, <code>garp_screener</code>, <code>institutional_flow_tracker</code></td><td>任意条件のカスタム</td></tr>
                 <tr><td>決算</td><td><code>upcoming_earnings_screener</code></td><td>決算カレンダー</td></tr>
                 <tr><td>決算</td><td><code>earnings_premarket_screener</code></td><td>寄り付き前決算反応</td></tr>
@@ -795,6 +801,7 @@ reit_results = custom_screener(
             <li>認証付きURLを共有しないでください。ブラウザ用スクリーナーリンクに <code>auth=</code> パラメータを含めないでください。</li>
             <li><code>finviz-mcp-server doctor</code> はキーを表示せずに未設定・拒否・接続状態を診断します。</li>
             <li>DockerやリモートHTTP/SSEでは <code>MCP_TRANSPORT=sse</code>（または <code>streamable-http</code>）を使い、意図して公開する場合を除き <code>MCP_HOST=127.0.0.1</code> を維持し、外部ホスト名には <code>MCP_ALLOWED_HOSTS</code> / <code>MCP_ALLOWED_ORIGINS</code> を設定してください。localhost外へ公開する場合はリバースプロキシでTLSと認証を追加してください。</li>
+            <li>リバースプロキシ経由では、サーバーが受け取るHostヘッダーがバインドポートと異なる場合があります（例: サーバーは8000でバインドし、Hostヘッダーは443の <code>your-domain.example</code>）。公開側の形式を <code>MCP_ALLOWED_HOSTS</code> に追加してください。<code>:*</code> サフィックス（例: <code>your-domain.example:*</code>）で任意のポートを許可できます。<code>MCP_ALLOWED_ORIGINS</code> にはサイトのオリジン（例: <code>https://your-domain.example</code>）を設定してください。</li>
             <li>HTTP/SSEではDNSリバインディング対策としてHost/Originヘッダーを検証し、loopbackホストはデフォルトで許可します。</li>
         </ul>
 

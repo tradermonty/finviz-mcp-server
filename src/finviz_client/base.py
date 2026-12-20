@@ -498,6 +498,8 @@ class FinvizClient(FinvizFilterBuilderMixin):
         signal: Optional[str] = None,
         order: Optional[str] = None,
         max_results: Optional[int] = None,
+        *,
+        required_columns: tuple[str, ...] = (),
     ) -> List[StockData]:
         """
         Screen stocks using raw FinViz filter codes, bypassing _convert_filters_to_finviz().
@@ -508,6 +510,7 @@ class FinvizClient(FinvizFilterBuilderMixin):
             signal: Optional FinViz signal (e.g. "ta_topgainers").
             order: Optional sort order (e.g. "-marketcap" for descending market cap).
             max_results: Maximum number of results (1-500). None means no limit.
+            required_columns: Additional CSV headers required by this screen.
 
         Returns:
             List of StockData objects.
@@ -539,6 +542,12 @@ class FinvizClient(FinvizFilterBuilderMixin):
 
             df = self._fetch_csv_from_url(self.EXPORT_URL, params)
 
+            missing = set(required_columns).difference(df.columns)
+            if missing:
+                raise FinvizDataError(
+                    f"Finviz stock export ({order or 'default'}) missing required columns: "
+                    + ", ".join(sorted(missing))
+                )
             if df.empty:
                 logger.warning("No data returned from raw CSV export")
                 return []
@@ -558,12 +567,20 @@ class FinvizClient(FinvizFilterBuilderMixin):
                     )
                     continue
 
+            if required_columns and not stocks:
+                raise FinvizDataError(
+                    "No readable rows in non-empty Finviz stock export"
+                )
             logger.info(f"Successfully screened {len(stocks)} stocks using raw filters")
             return stocks
 
         except FinvizError:
             raise
         except Exception as e:
+            if required_columns:
+                raise FinvizDataError(
+                    f"Failed to read Finviz stock export: {self._safe_error(e)}"
+                ) from None
             logger.error(f"Error in raw stock screening: {self._safe_error(e)}")
             return []
 

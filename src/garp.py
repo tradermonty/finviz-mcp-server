@@ -70,22 +70,23 @@ def _growth_score(stock: StockData) -> float:
 
 
 def _valuation_score(stock: StockData) -> float:
-    peg = stock.peg or 0.0
-    forward_pe = stock.forward_pe or 0.0
-    pfcf = stock.price_to_free_cash_flow or 0.0
     peg_score = _threshold_score(
-        -peg,
+        -(stock.peg or 0.0),
         ((-0.8, 100), (-1.2, 85), (-1.5, 70), (-2.0, 50), (float("-inf"), 20)),
     )
     fpe_score = _threshold_score(
-        -forward_pe,
+        -(stock.forward_pe or 0.0),
         ((-12, 100), (-15, 85), (-20, 70), (-25, 50), (float("-inf"), 20)),
     )
-    pfcf_score = _threshold_score(
-        -pfcf,
-        ((-15, 100), (-20, 85), (-30, 70), (-40, 50), (float("-inf"), 20)),
-    )
-    return round((peg_score * 0.40) + (fpe_score * 0.30) + (pfcf_score * 0.30), 1)
+    components = [(peg_score, 0.40), (fpe_score, 0.30)]
+    if stock.price_to_free_cash_flow is not None:
+        pfcf_score = _threshold_score(
+            -stock.price_to_free_cash_flow,
+            ((-15, 100), (-20, 85), (-30, 70), (-40, 50), (float("-inf"), 20)),
+        )
+        components.append((pfcf_score, 0.30))
+    total_weight = sum(weight for _, weight in components)
+    return round(sum(score * weight for score, weight in components) / total_weight, 1)
 
 
 def _quality_score(stock: StockData) -> float:

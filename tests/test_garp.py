@@ -7,6 +7,7 @@ import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 from src import server as server_module
 from src.garp import (
+    _flags_for,
     _growth_score,
     _quality_score,
     _valuation_score,
@@ -56,6 +57,24 @@ def test_garp_sub_scores_and_rank():
     )
     assert len(rows) == 1
     assert rows[0].rating in ("GARP-LEADER", "QUALITY-GARP")
+
+
+def test_valuation_ignores_missing_pfcf():
+    base = dict(
+        peg=1.3,
+        forward_pe=18.0,
+        eps_growth_next_y=25.0,
+        eps_growth_next_5y=18.0,
+        sales_past_5y=12.0,
+        roe=22.0,
+        profit_margin=18.0,
+        debt_to_equity=0.3,
+    )
+    with_pfcf = make_stock_data("P", price_to_free_cash_flow=14.0, **base)
+    without_pfcf = make_stock_data("N", price_to_free_cash_flow=None, **base)
+    assert _valuation_score(without_pfcf) == 70.0
+    assert _valuation_score(with_pfcf) == 79.0
+    assert "NO-P/FCF" in _flags_for(without_pfcf)
 
 
 def test_rank_garp_filters_valuation_and_quality():
