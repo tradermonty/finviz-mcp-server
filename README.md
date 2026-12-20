@@ -287,7 +287,7 @@ pip install -e ".[dev]"
 # Offline tests (live/E2E tests are skipped by default)
 pytest -q
 
-# Offline tests with coverage baseline gate (75%)
+# Offline tests with coverage baseline gate (85%)
 pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
 # Lint and formatting
@@ -326,6 +326,8 @@ More details:
 - [Finviz Export Migration Notes](https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/dev/finviz-export-migration.md)
 - [GitHub Pages Usage Guide](https://tradermonty.github.io/finviz-mcp-server/)
 - [Changelog](https://github.com/tradermonty/finviz-mcp-server/blob/main/CHANGELOG.md)
+- [Contributing Guide](https://github.com/tradermonty/finviz-mcp-server/blob/main/CONTRIBUTING.md)
+- [Security Policy](https://github.com/tradermonty/finviz-mcp-server/blob/main/SECURITY.md)
 
 ## Error Handling and Security
 

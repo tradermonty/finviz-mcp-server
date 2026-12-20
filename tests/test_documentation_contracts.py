@@ -16,6 +16,8 @@ DOCS = [
     ROOT / "docs" / "setup.md",
     ROOT / "tests" / "README.md",
     ROOT / "deploy" / "cloud" / "README.md",
+    ROOT / "CONTRIBUTING.md",
+    ROOT / "SECURITY.md",
 ]
 LEGACY_STRINGS = (
     "finviz_get_",
@@ -136,3 +138,24 @@ def test_hosted_staging_checklist_covers_required_scenarios():
         "redacted",
     ):
         assert topic.lower() in checklist.lower(), f"checklist missing: {topic}"
+    assert "old key kept second" in checklist
+    assert "removing the old key" in checklist.lower()
+
+
+def test_readmes_link_contributing_and_security_policies():
+    for name, targets in {
+        "README.md": ("CONTRIBUTING.md", "SECURITY.md"),
+        "README_ja.md": ("CONTRIBUTING.md", "SECURITY.md"),
+    }.items():
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for target in targets:
+            assert target in text, f"{name} is missing a link to {target}"
+
+
+def test_security_policy_advertises_private_reporting():
+    text = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    assert (
+        "https://github.com/tradermonty/finviz-mcp-server/security/advisories/new"
+        in text
+    )
+    assert "Do not open a public issue" in text

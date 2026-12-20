@@ -59,7 +59,7 @@ pass/fail evidence.
 
 | # | Check | Expected |
 |---|---|---|
-| 15 | Key rotation: prepend a new key to `FINVIZ_CLOUD_TOKEN_KEYS` and redeploy | Existing tokens still work (old key kept second); new tokens use the new key |
+| 15 | Key rotation: prepend a new key to `FINVIZ_CLOUD_TOKEN_KEYS`, keep the old key second, and redeploy | Existing tokens still work until expiry (old key kept second); new tokens use the new key |
 | 16 | User disconnect (client-side) | Connector can no longer call tools with the old token; note the server cannot revoke one token individually (see gaps) |
 | 17 | Rollback to the previous revision | Service starts, tokens issued by the current keys still verify, no spent-code reuse |
 | 18 | Redis outage | Code exchange fails closed with `invalid_grant`; no token is issued; recovery restores exchange |
@@ -68,7 +68,8 @@ pass/fail evidence.
 ## Known gaps to record
 
 - Individual token revocation is not supported: tokens are stateless and encrypted with `FINVIZ_CLOUD_TOKEN_KEYS`.
-  Access tokens expire after 1 hour and refresh tokens after 30 days; rotating the token keys revokes everything.
+  Access tokens expire after 1 hour and refresh tokens after 30 days. Prepending a new key while keeping the old key
+  second preserves existing tokens until expiry; removing the old key revokes every token encrypted with it.
   Record whether this is acceptable for the rollout.
 - Per-user and per-IP rate limits are per instance, not global.
 - The hosted app attaches auth to FastMCP internals and pins `mcp==1.30.0`; record the SDK version that passed.

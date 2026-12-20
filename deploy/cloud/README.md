@@ -29,8 +29,10 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 
 ### Known limits (PoC)
 
-- Tokens cannot be revoked one by one. Access tokens last 1 hour; rotating
-  `FINVIZ_CLOUD_TOKEN_KEYS` revokes everything.
+- Tokens cannot be revoked one by one. Access tokens last 1 hour; refresh tokens
+  last 30 days. Prepending a new key while keeping the old key second keeps
+  existing tokens valid until they expire. Removing the old key invalidates
+  every token encrypted with it.
 - The per-user rate limit is per instance, not global.
 - Key verification on `/connect` is limited per client IP per instance (default
   10 attempts per minute). Other instances do not share the counter.

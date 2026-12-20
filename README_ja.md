@@ -285,7 +285,7 @@ pip install -e ".[dev]"
 # オフラインテスト（ライブ/E2Eはデフォルトでスキップ）
 pytest -q
 
-# カバレッジ計測（ベースライン75%のゲート）
+# カバレッジ計測（ベースライン85%のゲート）
 pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
 # Lint・フォーマット
@@ -324,6 +324,8 @@ pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 - [Finvizエクスポート移行メモ](docs/dev/finviz-export-migration.md)
 - [GitHub Pages活用ガイド](https://tradermonty.github.io/finviz-mcp-server/)
 - [変更履歴](CHANGELOG.md)
+- [コントリビューションガイド](CONTRIBUTING.md)
+- [セキュリティポリシー](SECURITY.md)
 
 ## エラーハンドリングとセキュリティ
 

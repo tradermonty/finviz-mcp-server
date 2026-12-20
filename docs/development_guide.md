@@ -83,7 +83,7 @@ The default test suite is offline-safe; live/E2E tests are auto-marked and skipp
 # Offline tests
 pytest -q
 
-# Offline tests with coverage (baseline gate: 75%)
+# Offline tests with coverage (baseline gate: 85%)
 pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
 # Live / E2E tests (requires FINVIZ_API_KEY; some require EDGAR_USER_AGENT)
@@ -98,10 +98,20 @@ python scripts/generate_tools_reference.py
 
 ### Offline coverage policy
 
-Both CI Python versions must reach 75% line coverage across `src/`. The
+Both CI Python versions must reach 85% line coverage across `src/`. The
 initial offline measurement was 59.28%. Coverage is evaluated to two decimal
 places. The Python 3.11 job publishes `coverage.xml` as `coverage-xml` even
 when tests or the threshold fail, provided the report was generated.
+
+Coverage improvement after the P2 test pass (identical on Python 3.11 and 3.12):
+
+- Before: 82.83% (1,072 missed statements out of 6,244)
+- After: 85.89% (881 missed statements out of 6,244)
+- Remaining gap to 90%: 257 statements (about 4.11 percentage points)
+
+The remaining gap is concentrated in untested MCP tool result branches and
+provider error paths. Raise `fail_under` again only after both Python versions
+consistently exceed the next threshold.
 
 The offline run deselects tests marked `e2e`. The package launcher
 (`src/__main__.py`) and fallback MCP stub (`src/mcp/__init__.py`) are omitted.
@@ -220,6 +230,8 @@ Claude Code can use the same MCP server configuration. Keep secrets in your envi
 - **Data parsing errors**: Check `docs/dev/finviz-export-migration.md` for provider contract notes.
 
 ## Contributing
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the contributor entry point and dependency-update policy.
 
 - Follow PEP 8 and the existing black/isort/flake8 configuration.
 - Add tests for new behavior and keep live tests opt-in via `pytest.mark.e2e`.
