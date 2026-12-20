@@ -43,6 +43,10 @@ finviz-mcp-server doctor --free --client claude-desktop
 
 [スキルの導入手順と利用例](../README_ja.md#aiエージェント向けスキルとmcpプロンプト)を参照してください。Claude Code は `setup --client claude-code --with-skill` で登録と導入をまとめて実行できます。Codex ではMCP登録とスキル導入を別々に行います。
 
+> **バージョン注意:** `install-skill`、`setup --with-skill`、接続時のツール案内、MCPプロンプトは 1.0.2 以降で利用できます。PyPI 1.0.1 には `setup`、`doctor`、`serve`/`run`、`uninstall` のみ含まれます。1.0.1 では、リポジトリの `skills/finviz-mcp` フォルダを `~/.claude/skills/finviz-mcp`（Claude Code）または `~/.agents/skills/finviz-mcp`（Codex）へコピーして導入してください。
+
+コマンド・フラグ・環境変数の一覧は [CLI リファレンス](cli.md) を参照してください。
+
 ## 3. ソースから導入して手動設定する場合
 
 この節は開発者向けです。pipxで登録済みの方は手動設定は不要です。
@@ -89,6 +93,8 @@ pipx upgrade finviz-mcp-server
 ```
 
 更新後はMCPクライアントを再起動します。GitHub版からPyPI版に切り替える場合は、インストール元を `pipx list --json` で確認し、`pipx install --force finviz-mcp-server` で入れ替えます。切り替え後は、利用するモードの `doctor` で設定を確認してください。
+
+1.0.2 以降のコマンド（`install-skill`、`setup --with-skill`）やMCPプロンプトを使うには `pipx upgrade finviz-mcp-server` で更新します。Claude Desktop 拡張（MCPB）は [GitHub Releases](https://github.com/tradermonty/finviz-mcp-server/releases) から新しい版をダウンロードして入れ替えてください。
 
 ## 5. 登録解除とアンインストール
 
