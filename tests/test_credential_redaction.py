@@ -266,7 +266,7 @@ def test_generated_screener_links_never_include_credentials(monkeypatch):
 async def test_mcp_masks_exception_attributes(monkeypatch, caplog, error):
     monkeypatch.setenv("FINVIZ_API_KEY", SECRET)
     monkeypatch.setattr(
-        server.finviz_screener, "volume_surge_screener", Mock(side_effect=error)
+        FinvizScreener, "volume_surge_screener", Mock(side_effect=error)
     )
     with pytest.raises(ToolError) as exc:
         await server.server.call_tool("volume_surge_screener", {})
@@ -279,3 +279,22 @@ def test_unquoted_bearer_header():
         "Authorization: Bearer test-only.token+value=, status 403"
     )
     assert message == "Authorization: Bearer [REDACTED], status 403"
+
+
+def test_shared_screener_has_no_instance_method_override():
+    assert "volume_surge_screener" not in server.finviz_screener.__dict__
+
+
+def test_filing_summary_error_dict_does_not_expose_credentials(monkeypatch):
+    from src.finviz_client.sec_filings import FinvizSECFilingsClient
+
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    client = FinvizSECFilingsClient(api_key=SECRET)
+    monkeypatch.setattr(
+        client,
+        "get_sec_filings",
+        Mock(side_effect=RuntimeError(f"request failed: auth={SECRET}")),
+    )
+    summary = client.get_filing_summary("AAPL")
+    assert_no_secret(str(summary))
+    assert "[REDACTED]" in summary["error"]
