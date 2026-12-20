@@ -37,6 +37,33 @@ source venv/bin/activate  # macOS/Linux
 pip install -e .
 ```
 
+## One-Command Setup
+
+For a faster setup, let the CLI detect your MCP client and write the configuration for you:
+
+```bash
+# From a published/pipx install
+pipx install finviz-mcp-server
+finviz-mcp-server setup
+
+# Or from a source checkout
+pip install -e .
+finviz-mcp-server setup
+```
+
+`setup` prompts for your Finviz Elite API key (or reads `FINVIZ_API_KEY`), validates it, detects existing Claude Desktop / Claude Code / Cursor / Windsurf configurations, backs up existing files, and writes the `finviz` server entry.
+
+Useful commands:
+
+```bash
+finviz-mcp-server setup --dry-run
+finviz-mcp-server setup --client cursor
+finviz-mcp-server doctor
+finviz-mcp-server uninstall --client claude-desktop
+```
+
+The generated configuration stores `FINVIZ_API_KEY` in the client config file with user-only permissions where supported. Restart your MCP client after setup.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and set your Finviz Elite API key:

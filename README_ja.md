@@ -37,6 +37,33 @@ source venv/bin/activate  # macOS/Linux
 pip install -e .
 ```
 
+## ワンコマンドセットアップ
+
+MCPクライアントの設定ファイルを自動検出して書き込むCLIを用意しています。
+
+```bash
+# 公開パッケージ / pipx の場合
+pipx install finviz-mcp-server
+finviz-mcp-server setup
+
+# ソースチェックアウトの場合
+pip install -e .
+finviz-mcp-server setup
+```
+
+`setup` はFinviz Elite APIキーを入力（または `FINVIZ_API_KEY` を読み取り）して検証し、Claude Desktop / Claude Code / Cursor / Windsurf の既存設定を検出して、バックアップを作成したうえで `finviz` エントリを書き込みます。
+
+便利なコマンド:
+
+```bash
+finviz-mcp-server setup --dry-run
+finviz-mcp-server setup --client cursor
+finviz-mcp-server doctor
+finviz-mcp-server uninstall --client claude-desktop
+```
+
+生成される設定には `FINVIZ_API_KEY` が保存されます（対応環境ではユーザー限定権限に設定）。設定後はMCPクライアントを再起動してください。
+
 ## 設定
 
 `.env.example` を `.env` にコピーし、Finviz Elite APIキーを設定します。

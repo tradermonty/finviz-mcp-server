@@ -65,7 +65,7 @@ Issues = "https://github.com/tradermonty/finviz-mcp-server/issues"
 Documentation = "https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/"
 
 [project.scripts]
-finviz-mcp-server = "src.server:cli_main"
+finviz-mcp-server = "src.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
