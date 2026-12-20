@@ -88,6 +88,8 @@ FINVIZ_API_KEY=your_finviz_elite_api_key_here
 - `MCP_TRANSPORT`: トランスポート（デフォルト `stdio`、`sse`、`streamable-http`）
 - `MCP_HOST`: HTTP/SSEバインドホスト（デフォルト `127.0.0.1`）
 - `MCP_PORT`: HTTP/SSEポート（デフォルト `8000`）
+- `MCP_ALLOWED_HOSTS`: HTTP/SSEで許可する追加Hostヘッダー（カンマ区切り）
+- `MCP_ALLOWED_ORIGINS`: HTTP/SSEで許可する追加Originヘッダー（カンマ区切り）
 - `LOG_LEVEL`: ログレベル（`INFO`、`DEBUG`、`WARNING`、`ERROR`。デフォルト `INFO`）
 - `RATE_LIMIT_REQUESTS_PER_MINUTE`: 各リクエストの試行前に 60 ÷ 設定値 秒待機します（既定値 100 で 0.6 秒）。並行リクエスト全体の上限は制御しません。
 
@@ -141,7 +143,7 @@ docker run -d -p 127.0.0.1:8000:8000 \
   finviz-mcp-server
 ```
 
-ホスト上で直接実行する場合、`MCP_HOST` のデフォルトは `127.0.0.1` です。`MCP_HOST=0.0.0.0` は外部公開が本当に必要な場合のみ設定し、ホスト側のファイアウォールやリバースプロキシでアクセスを制限してください。
+ホスト上で直接実行する場合、`MCP_HOST` のデフォルトは `127.0.0.1` です。`MCP_HOST=0.0.0.0` は外部公開が本当に必要な場合のみ設定し、ホスト側のファイアウォールやリバースプロキシでアクセスを制限してください。HTTP/SSEではDNSリバインディング対策としてHost/Origin検証を行い、loopbackのHostはデフォルト許可、外部ホスト名・Originは `MCP_ALLOWED_HOSTS` / `MCP_ALLOWED_ORIGINS` にカンマ区切りで指定します。
 
 ## ツール例
 

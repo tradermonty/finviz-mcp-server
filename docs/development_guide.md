@@ -89,8 +89,10 @@ mypy src/  # CI requires zero errors across src/
 
 ## Architecture Overview
 
-- `src/server.py`: FastMCP tool registration, validation, and response formatting (40 tools)
+- `src/server.py`: FastMCP tool registration and orchestration (40 tools); response formatting is delegated
+- `src/server_formatters.py`: Earnings/screening response formatting and browser screener URL generation
 - `src/finviz_client/base.py`: Finviz HTTP client, retry/rate limiting, CSV contracts, and field mapping
+- `src/finviz_client/filter_builder.py`: Internal filter dictionary to Finviz URL parameter conversion
 - `src/finviz_client/screener.py`: Preset screeners and ETF routing
 - `src/finviz_client/news.py`: News retrieval
 - `src/finviz_client/sector_analysis.py`: Sector/industry/country performance
@@ -99,7 +101,10 @@ mypy src/  # CI requires zero errors across src/
 - `src/field_discovery/`: Field discovery metadata and tools
 - `src/models.py`: Data models (`StockData`, `NewsData`, `SECFilingData`, etc.)
 - `src/constants.py`: Finviz filter/field constants
+- `src/transport_security.py`: HTTP/SSE Host/Origin validation settings
 - `src/utils/validators.py`, `src/utils/formatters.py`, `src/utils/diagnostics.py`: Validation, formatting, credential-safe diagnostics
+
+See [docs/dev/module-architecture.md](dev/module-architecture.md) for ownership and size targets.
 
 ## Configuration
 
@@ -110,6 +115,8 @@ Environment variables:
 - `MCP_TRANSPORT`: `stdio` (default), `sse`, or `streamable-http`
 - `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)
 - `MCP_PORT`: HTTP/SSE port (default `8000`)
+- `MCP_ALLOWED_HOSTS`: Extra Host headers allowed for HTTP/SSE (comma-separated)
+- `MCP_ALLOWED_ORIGINS`: Extra Origin headers allowed for HTTP/SSE (comma-separated)
 - `LOG_LEVEL`: `INFO` (default), `DEBUG`, `WARNING`, or `ERROR`
 - `RATE_LIMIT_REQUESTS_PER_MINUTE`: Delay each request attempt by 60 divided by this value in seconds (default 100, or 0.6 seconds). Concurrent requests do not share a global quota.
 
