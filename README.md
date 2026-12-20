@@ -6,6 +6,8 @@ A Model Context Protocol (MCP) server that provides stock and ETF screening, fun
 
 **[Quick Start Guide](https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-en.html)** · **[簡単利用ガイド（日本語）](https://tradermonty.github.io/finviz-mcp-server/html/finviz-mcp-server-usage-guide-ja.html)**
 
+[PyPI](https://pypi.org/project/finviz-mcp-server/) · [Installation](#install-with-pipx)
+
 ## Features
 
 - **48 MCP tools** for stock/ETF screening, fundamentals, news, sector analysis, SEC/EDGAR filings, field discovery, and custom raw Finviz screens
@@ -28,13 +30,15 @@ Public links, EDGAR and field discovery work without a Finviz key. The server ca
 
 ## Install with pipx
 
-Use Python 3.11+, Git and [pipx](https://pipx.pypa.io/stable/installation/). Until the first PyPI release, install directly from GitHub.
+Use Python 3.11+ and [pipx](https://pipx.pypa.io/stable/installation/) to install from [PyPI](https://pypi.org/project/finviz-mcp-server/). pipx creates the environment for you. Git is optional.
 
 ```bash
-pipx install "git+https://github.com/tradermonty/finviz-mcp-server.git@main"
+pipx install finviz-mcp-server
 ```
 
-If the command is missing, run `pipx ensurepath` and reopen your terminal. Use `pipx upgrade finviz-mcp-server` to update.
+Choose **free** to view results in your browser or **Elite** to fetch Finviz data in Claude.
+
+If the command is missing, run `pipx ensurepath` and reopen your terminal. Update the PyPI installation with `pipx upgrade finviz-mcp-server`.
 
 <details><summary>Alternative for developers working from source</summary>
 

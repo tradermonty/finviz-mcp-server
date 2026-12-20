@@ -79,3 +79,12 @@ def test_legacy_test_runners_and_manual_scripts_are_separated():
     manual = ROOT / "scripts" / "manual"
     assert (manual / "README.md").exists()
     assert (manual / "analysis_volume_surge.py").exists()
+
+
+def test_install_guides_start_with_pypi():
+    for name in ("README.md", "README_ja.md", "docs/setup.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert "https://pypi.org/project/finviz-mcp-server/" in text, name
+        assert text.split("```bash", 1)[1].strip().splitlines()[0] == (
+            "pipx install finviz-mcp-server"
+        ), name
