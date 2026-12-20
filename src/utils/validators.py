@@ -32,18 +32,8 @@ def validate_tickers(tickers: Union[str, List[str]]) -> bool:
     Returns:
         すべてのティッカーが有効かどうか
     """
-    if not tickers:
-        return False
-
-    if isinstance(tickers, str):
-        ticker_list = [t.strip() for t in tickers.split(",") if t.strip()]
-    else:
-        ticker_list = [str(t).strip() for t in tickers if str(t).strip()]
-
-    if not ticker_list:
-        return False
-
-    return all(validate_ticker(ticker) for ticker in ticker_list)
+    ticker_list = parse_tickers(tickers)
+    return bool(ticker_list) and all(validate_ticker(t) for t in ticker_list)
 
 
 def parse_tickers(tickers: Union[str, List[str]]) -> List[str]:
@@ -61,7 +51,12 @@ def parse_tickers(tickers: Union[str, List[str]]) -> List[str]:
 
     if isinstance(tickers, str):
         return [t.strip().upper() for t in tickers.split(",") if t.strip()]
-    return [str(t).strip().upper() for t in tickers if str(t).strip()]
+    # Reject the entire malformed batch. str(None) would become ticker NONE.
+    if not isinstance(tickers, list) or not all(
+        isinstance(t, str) and t.strip() for t in tickers
+    ):
+        return []
+    return [t.strip().upper() for t in tickers]
 
 
 def validate_price_range(
@@ -498,6 +493,7 @@ def validate_data_fields(fields: List[str]) -> List[str]:
 
     # 追加の有効フィールド（後方互換性のため）
     additional_valid_fields = {
+        "expense_ratio",
         # エラーで報告されたフィールド名の代替名
         "eps_growth_this_y",
         "eps_growth_next_y",

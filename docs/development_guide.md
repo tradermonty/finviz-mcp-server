@@ -46,7 +46,7 @@ python scripts/generate_tools_reference.py
 black --check --line-length=88 src/ tests/
 isort --check-only --profile=black --line-length=88 src/ tests/
 flake8 src/ tests/
-mypy src/  # hard gate in CI
+mypy src/  # CI requires zero errors across src/
 ```
 
 ## Architecture Overview
@@ -73,7 +73,7 @@ Environment variables:
 - `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)
 - `MCP_PORT`: HTTP/SSE port (default `8000`)
 - `LOG_LEVEL`: `INFO` (default), `DEBUG`, `WARNING`, or `ERROR`
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finviz request limit (default `100`)
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Delay each request attempt by 60 divided by this value in seconds (default 100, or 0.6 seconds). Concurrent requests do not share a global quota.
 
 ## MCP Integration
 

@@ -32,6 +32,11 @@ def test_log_level_resolution(value, expected):
         ("0", 0.6),
         ("-5", 0.6),
         ("invalid", 0.6),
+        ("nan", 0.6),
+        ("inf", 0.6),
+        ("-inf", 0.6),
+        ("1e-320", 0.6),
+        ("1e-12", 0.6),
     ],
 )
 def test_rate_limit_env_resolution(monkeypatch, value, expected):
