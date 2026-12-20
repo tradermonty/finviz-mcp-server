@@ -5,9 +5,17 @@ import os
 import re
 from typing import Any, Iterable, Mapping
 
-_SENSITIVE = re.compile(r"^(?:auth|api[_-]?key|token|access_token)$", re.I)
+_SENSITIVE = re.compile(
+    r"^(?:auth|authorization|api[_-]?key|token|access_token)$", re.I
+)
+_CREDENTIAL_KEY = r"(?:auth|authorization|api[_-]?key|token|access_token)"
 _QUERY_SECRET = re.compile(
-    r"(\b(?:auth|api[_-]?key|token|access_token)(?:=|%3d))([^&\s\"'<>]+)",
+    rf"(\b{_CREDENTIAL_KEY}(?:=|%3d))([^&\s\"'<>]+)",
+    re.I,
+)
+_BEARER_SECRET = re.compile(r"(\bauthorization\s*:\s*bearer\s+)[^\s,;\"'<>]+", re.I)
+_MAPPING_SECRET = re.compile(
+    rf"((?:['\"]?{_CREDENTIAL_KEY}['\"]?\s*[:=]\s*['\"]))([^'\"]+)(?=['\"])",
     re.I,
 )
 
@@ -72,6 +80,8 @@ def sanitize_diagnostics(value: Any, secrets: Iterable[str] = ()) -> str:
     def redact_text(text: str) -> str:
         for pattern in patterns:
             text = pattern.sub("[REDACTED]", text)
+        text = _BEARER_SECRET.sub(r"\1[REDACTED]", text)
+        text = _MAPPING_SECRET.sub(r"\1[REDACTED]", text)
         return _QUERY_SECRET.sub(r"\1[REDACTED]", text)
 
     def redact(item: Any) -> Any:
@@ -91,14 +101,36 @@ def sanitize_diagnostics(value: Any, secrets: Iterable[str] = ()) -> str:
     return redact_text(str(redact(value)))
 
 
+def sanitize_exception(error: BaseException, secrets: Iterable[str] = ()) -> str:
+    """Return an exception message that is safe to log or show to MCP clients."""
+    return sanitize_diagnostics(str(error), secrets)
+
+
 class RequestLogFilter(logging.Filter):
-    """Prevent urllib3 DEBUG request targets from exposing auth query values."""
+    """Prevent request/transport log records from exposing credentials."""
+
+    def __init__(self, secrets_provider=None):
+        super().__init__()
+        self._secrets_provider = secrets_provider
 
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = sanitize_diagnostics(record.getMessage())
+        secrets = self._secrets_provider() if self._secrets_provider else ()
+        record.msg = sanitize_diagnostics(record.getMessage(), secrets)
         record.args = ()
+        if record.exc_info:
+            record.exc_text = sanitize_diagnostics(
+                logging.Formatter().formatException(record.exc_info), secrets
+            )
+            record.exc_info = None
         return True
 
 
-# Filter at the emitting logger, so custom/root handlers are protected too.
-logging.getLogger("urllib3.connectionpool").addFilter(RequestLogFilter())
+# Filters at the emitting loggers, so custom/root handlers are protected too.
+for _logger_name in (
+    "urllib3",
+    "urllib3.connection",
+    "urllib3.connectionpool",
+    "urllib3.util.retry",
+    "requests",
+):
+    logging.getLogger(_logger_name).addFilter(RequestLogFilter())

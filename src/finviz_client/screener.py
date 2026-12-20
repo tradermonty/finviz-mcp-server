@@ -754,7 +754,7 @@ class FinvizScreener(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error in upcoming_earnings_screen: {e}")
+            logger.error(f"Error in upcoming_earnings_screen: {self._safe_error(e)}")
             return []
 
     def earnings_winners_screener(self, **kwargs) -> List[StockData]:
@@ -816,7 +816,7 @@ class FinvizScreener(FinvizClient):
         except FinvizError:
             raise
         except Exception as e:
-            logger.error(f"Error in earnings_winners_screener: {e}")
+            logger.error(f"Error in earnings_winners_screener: {self._safe_error(e)}")
             return []
 
     def _build_earnings_winners_filters(self, **kwargs) -> Dict[str, Any]:
@@ -1007,7 +1007,7 @@ class FinvizScreener(FinvizClient):
 
         except Exception as e:
             logger.warning(
-                f"Failed to convert stock data to upcoming earnings data: {e}"
+                f"Failed to convert stock data to upcoming earnings data: {self._safe_error(e)}"
             )
             return None
 
