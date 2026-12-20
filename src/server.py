@@ -930,10 +930,6 @@ def dividend_growth_screener(
             logger.info(
                 f"Debug: First 3 results dividend yields: {[(stock.ticker, stock.dividend_yield) for stock in results[:3]]}"
             )
-            # Add a unique marker to verify code changes are active
-            print(
-                f"CLAUDE_DEBUG_MARKER: First 3 results dividend yields: {[(stock.ticker, stock.dividend_yield) for stock in results[:3]]}"
-            )
 
         if not results:
             return [TextContent(type="text", text="No dividend growth stocks found.")]
