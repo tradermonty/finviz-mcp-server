@@ -37,6 +37,38 @@ source venv/bin/activate  # macOS/Linux
 pip install -e .
 ```
 
+## One-Command Setup
+
+For a faster setup, let the CLI detect your MCP client and write the configuration for you:
+
+```bash
+# From a published/pipx install
+pipx install finviz-mcp-server
+finviz-mcp-server setup
+
+# Or from a source checkout
+pip install -e .
+finviz-mcp-server setup
+```
+
+`setup` prompts for your Finviz Elite API key (or reads `FINVIZ_API_KEY`), validates it, detects existing Claude Desktop / Claude Code / Cursor / Windsurf configurations, backs up existing files, and writes the `finviz` server entry.
+
+Useful commands:
+
+```bash
+# --dry-run skips live API validation and only shows planned changes
+finviz-mcp-server setup --dry-run
+finviz-mcp-server setup --client cursor
+finviz-mcp-server doctor
+finviz-mcp-server uninstall --client claude-desktop
+```
+
+The generated configuration stores `FINVIZ_API_KEY` in the client config file with user-only permissions where supported. Restart your MCP client after setup.
+
+- `setup` pins local commands to `MCP_TRANSPORT=stdio` and refuses to overwrite a remote `finviz` entry.
+- `doctor` checks the environment first. Use `doctor --client cursor` to check Cursor's configuration directly, even if a key is set in your shell. Pair `--config-path` with a single client.
+- `setup` and `uninstall` follow existing config symlinks and reject broken links. They keep the five most recent timestamped backups next to the target file. Backups may contain previous API keys.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and set your Finviz Elite API key:
@@ -199,7 +231,7 @@ pip install -e ".[dev]"
 # Offline tests (live/E2E tests are skipped by default)
 pytest -q
 
-# Offline tests with coverage baseline gate
+# Offline tests with coverage baseline gate (75%)
 pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
 # Lint and formatting

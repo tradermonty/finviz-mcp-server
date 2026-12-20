@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # プロジェクトルートをパスに追加
-project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, project_root)
 
 # MCP tools import（実際のMCP呼び出し用）

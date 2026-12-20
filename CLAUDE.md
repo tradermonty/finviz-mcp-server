@@ -30,15 +30,17 @@ python3 -m src.server
 
 ### Testing
 ```bash
-# Basic functionality test
-python3 test_basic.py
+# Offline suite (live/E2E skipped by default)
+pytest -q
 
-# All features test
-python3 test_all_features.py
+# Offline suite with coverage gate
+pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
-# Live features test (requires API access)
-python3 test_live_features.py
+# Live / E2E tests (requires FINVIZ_API_KEY; EDGAR tests need EDGAR_USER_AGENT)
+pytest --run-e2e -m e2e
 ```
+
+Manual live scripts live in `scripts/manual/` and are not collected by pytest.
 
 ### Code Quality
 ```bash

@@ -2,7 +2,38 @@
 
 from unittest.mock import MagicMock, Mock
 
+import pytest
+
 from src import server as server_module
+from src.finviz_client.screener import FinvizScreener
+
+
+@pytest.mark.parametrize(
+    "arguments,expected",
+    [
+        ({}, "o500"),
+        ({"min_avg_volume": 1_000_000}, "o1000"),
+        ({"min_avg_volume": 200_000.0}, "o200"),
+        ({"min_avg_volume": "o750"}, "o750"),
+    ],
+)
+async def test_upcoming_earnings_volume_reaches_export(
+    monkeypatch, arguments, expected
+):
+    screener = FinvizScreener(api_key="synthetic-key")
+    monkeypatch.setattr(server_module, "finviz_screener", screener)
+    request = Mock(
+        return_value=Mock(
+            status_code=200, text="Ticker,Company,Price,Sector,Industry\n"
+        )
+    )
+    monkeypatch.setattr(screener, "_make_request", request)
+    await server_module.server.call_tool("upcoming_earnings_screener", arguments)
+    request.assert_called_once()
+    filters = request.call_args.args[1]["f"].split(",")
+    assert [f for f in filters if f.startswith("sh_avgvol_")] == [
+        f"sh_avgvol_{expected}"
+    ]
 
 
 async def test_sector_performance_forwards_sectors_as_keyword(monkeypatch):

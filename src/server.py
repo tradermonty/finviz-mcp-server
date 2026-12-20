@@ -2630,14 +2630,9 @@ def upcoming_earnings_screener(
             "sort_order": sort_order,
         }
 
-        # 出来高パラメータの正規化 - 数値と文字列両方をサポート
+        # The screener converts numeric share counts and Finviz presets to sh_avgvol.
         if min_avg_volume is not None:
-            if isinstance(min_avg_volume, (int, float)):
-                # 数値の場合はそのまま使用
-                params["avg_volume_min"] = min_avg_volume
-            elif isinstance(min_avg_volume, str):
-                # 文字列の場合はフィルター値として使用
-                params["average_volume"] = min_avg_volume
+            params["min_avg_volume"] = min_avg_volume
 
         # セクターの正規化 - upcoming_earnings_screenで使用されるパラメータ名に合わせる
         if target_sectors:

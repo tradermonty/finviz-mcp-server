@@ -30,6 +30,20 @@ cp .env.example .env
 FINVIZ_API_KEY=your_finviz_elite_api_key_here
 ```
 
+## 3.5 ワンコマンドセットアップ（推奨）
+
+```bash
+finviz-mcp-server setup
+```
+
+APIキーを対話入力または `FINVIZ_API_KEY` から読み取り、対応MCPクライアントの設定を自動更新します。既存設定はバックアップされます。
+
+```bash
+finviz-mcp-server setup --dry-run
+finviz-mcp-server doctor
+finviz-mcp-server uninstall --client claude-desktop
+```
+
 ## 4. 動作確認
 
 ```bash
