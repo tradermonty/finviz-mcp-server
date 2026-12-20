@@ -346,16 +346,16 @@
             <strong>⚠️ Note:</strong> The current finviz-mcp-server <strong>requires a Finviz Elite API key</strong>. The free tier does not work.
         </div>
 
-                <h3>Fast setup (recommended)</h3>
-<pre><code># Install with pipx (or use pip install -e . from a checkout)
-pipx install finviz-mcp-server
+        <h3>Quick setup (recommended)</h3>
+        <p>After installing from source (Steps 1-3 below), run <code>finviz-mcp-server setup</code> to validate your Finviz Elite API key and write the <code>finviz</code> entry into your MCP client configuration. It detects Claude Desktop / Claude Code / Cursor / Windsurf, backs up existing files, and supports <code>--dry-run</code> previews. A PyPI release is pending, so install from a checkout first.</p>
+<pre><code># Install from the repository checkout
+pip install -e .
 
 # Validate the key and write your MCP client configuration
 finviz-mcp-server setup
 
 # Diagnose credentials and connectivity later
 finviz-mcp-server doctor</code></pre>
-        <p><code>setup</code> prompts for your Finviz Elite API key, validates it, detects Claude Desktop / Claude Code / Cursor / Windsurf configuration paths, backs up existing files, and merges the <code>finviz</code> entry. Use <code>finviz-mcp-server setup --dry-run</code> to preview changes without writing or validating.</p>
 
         <h3>Step 1: Set up the project environment</h3>
 <pre><code># Create a working directory
@@ -624,20 +624,15 @@ stock_fundamentals = get_stock_fundamentals(
         </div>
 
         <h3>4.3 Filtering for REITs</h3>
-        <p><code>dividend_growth_screener</code> does not have a sector argument, so to focus on REITs you can either:</p>
-        <ul>
-            <li>Use <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code> with a sector filter, or</li>
-            <li>Take the output of <code>dividend_growth_screener</code> and post-filter via <code>get_multiple_stocks_fundamentals</code> to keep only <code>sector == "Real Estate"</code> rows.</li>
-        </ul>
+        <p>Use <code>custom_screener</code> to find real estate stocks, then check the industry of each result to identify REITs. The sector also includes other real estate companies.</p>
 
-<pre><code># custom_screener takes a raw Finviz filter string (comma-separated), not a dict.
-# Example: Real Estate sector, dividend yield 4-12%, mid-cap or larger
+<pre><code># Real Estate sector, dividend yield 4-12%, mid-cap or larger
 reit_results = custom_screener(
     filters="sec_realestate,fa_div_o4,fa_div_u12,cap_midover"
 )</code></pre>
 
         <div class="highlight-box">
-            <strong>ℹ️</strong> <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code>'s <code>filters</code> is <strong>a raw Finviz filter string</strong> (e.g. <code>"sec_realestate,fa_div_o4"</code>), not a dict. Common prefixes: <code>cap_</code> (market cap), <code>fa_</code> (fundamentals), <code>ta_</code> (technicals), <code>sec_</code> (sector), <code>ind_</code> (industry), <code>geo_</code> (country), <code>sh_</code> (share data).
+            <strong>ℹ️</strong> Pass a comma-separated string of raw Finviz codes to the <code>filters</code> argument of <code>custom_screener</code>. Common prefixes include <code>cap_</code> (market cap), <code>fa_</code> (fundamentals), <code>ta_</code> (technicals), <code>sec_</code> (sector), <code>ind_</code> (industry), <code>geo_</code> (country), and <code>sh_</code> (share data).
         </div>
 
         <h3>Sample dividend prompt</h3>
@@ -684,6 +679,16 @@ Sort by yield. If consecutive-dividend-increase years are available, include tha
         <div class="highlight-box">
             <strong>ℹ️</strong> <code>etf_screener</code> does not accept a <code>data_fields</code> argument; the output schema is fixed.
         </div>
+
+        <h3>5.4 Relative strength against SPY</h3>
+        <p>After applying the market cap, price and average volume criteria, the tool combines the top 500 stocks by three-month return with the top 500 by six-month return. It keeps stocks that beat SPY over both periods and ranks them by the mean of their two excess returns in percentage points.</p>
+<pre><code>leaders = relative_strength_screener(
+    benchmark_ticker="SPY",
+    market_cap="smallover",
+    min_price=10,
+    min_avg_volume="o500",
+    max_results=30,
+)</code></pre>
 
         <hr>
 
@@ -757,7 +762,8 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
                 <tr><td>Screening</td><td><code>technical_analysis_screener</code></td><td>Technical filters</td></tr>
                 <tr><td>Screening</td><td><code>dividend_growth_screener</code></td><td>Dividend growers</td></tr>
                 <tr><td>Screening</td><td><code>etf_screener</code></td><td>ETFs</td></tr>
-                <tr><td>Screening</td><td><code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code></td><td>Arbitrary custom filters</td></tr>
+                <tr><td>Screening</td><td><code>custom_screener</code></td><td>Raw Finviz filters</td></tr>
+                <tr><td>Screening</td><td><code>relative_strength_screener</code></td><td>Rank stocks beating a benchmark over both 3 and 6 months</td></tr>
                 <tr><td>Earnings</td><td><code>upcoming_earnings_screener</code></td><td>Earnings calendar</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code></td><td>Pre-market earnings reactions</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_afterhours_screener</code></td><td>After-hours earnings reactions</td></tr>
@@ -779,7 +785,7 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
             <thead><tr><th>Category</th><th>Tools</th><th>Purpose</th></tr></thead>
             <tbody>
                 <tr><td>Market overview</td><td><code>get_market_overview</code>, <code>get_sector_performance</code>, <code>get_industry_performance</code>, <code>get_country_performance</code>, <code>get_capitalization_performance</code>, <code>get_sector_specific_industry_performance</code></td><td>MCP tools grouped by workflow</td></tr>
-                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code>, <code>kanchi_dividend_screener</code></td><td>MCP tools grouped by workflow</td></tr>
+                <tr><td>Screening</td><td><code>earnings_screener</code>, <code>volume_surge_screener</code>, <code>trend_reversion_screener</code>, <code>uptrend_screener</code>, <code>dividend_growth_screener</code>, <code>etf_screener</code>, <code>technical_analysis_screener</code>, <code>get_relative_volume_stocks</code>, <code>custom_screener</code>, <code>relative_strength_screener</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>Earnings</td><td><code>earnings_premarket_screener</code>, <code>earnings_afterhours_screener</code>, <code>earnings_trading_screener</code>, <code>earnings_winners_screener</code>, <code>upcoming_earnings_screener</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>Fundamentals / technical</td><td><code>get_stock_fundamentals</code>, <code>get_multiple_stocks_fundamentals</code>, <code>get_moving_average_position</code></td><td>MCP tools grouped by workflow</td></tr>
                 <tr><td>News</td><td><code>get_stock_news</code>, <code>get_market_news</code>, <code>get_sector_news</code></td><td>MCP tools grouped by workflow</td></tr>
@@ -791,8 +797,9 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
         <ul>
             <li>Keep <code>FINVIZ_API_KEY</code> and <code>EDGAR_USER_AGENT</code> in environment variables or a protected client config; never paste them into chat or commit them.</li>
             <li>Never share authenticated URLs. Browser screener links must not contain <code>auth=</code> parameters.</li>
-            <li><code>finviz-mcp-server doctor</code> reports missing/rejected credentials without printing the key.</li>
+            <li>The <code>finviz-mcp-server doctor</code> command (preview; see Quick setup above) reports missing/rejected credentials without printing the key.</li>
             <li>For Docker or remote HTTP/SSE, use <code>MCP_TRANSPORT=sse</code> (or <code>streamable-http</code>), keep <code>MCP_HOST=127.0.0.1</code> unless intentionally exposing the service, and configure <code>MCP_ALLOWED_HOSTS</code>/<code>MCP_ALLOWED_ORIGINS</code> for external hostnames. Put TLS and authentication in a reverse proxy when exposing beyond localhost.</li>
+            <li>Behind a reverse proxy the Host header the server sees may differ from the bind port (for example <code>Host: your-domain.example</code> on 443 while the server binds 8000). Add the public form to <code>MCP_ALLOWED_HOSTS</code>; a <code>:*</code> suffix such as <code>your-domain.example:*</code> allows any port. Set <code>MCP_ALLOWED_ORIGINS</code> to the site origin, for example <code>https://your-domain.example</code>.</li>
             <li>The server validates Host/Origin headers for HTTP/SSE to reduce DNS-rebinding risk; loopback hosts are allowed by default.</li>
         </ul>
 
