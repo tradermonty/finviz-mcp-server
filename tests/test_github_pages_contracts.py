@@ -1,4 +1,9 @@
-"""GitHub Pages usage guides must match the current MCP tool contract."""
+"""GitHub Pages usage guides must match the current MCP tool contract.
+
+Tool-name checks are presence-only: they verify that every registered tool is
+mentioned, but they cannot detect wrong parameters in examples. Example
+parameters were verified against real tool signatures manually.
+"""
 
 import re
 from pathlib import Path
@@ -42,6 +47,7 @@ def test_usage_guides_have_current_setup_security_and_no_legacy_names():
         text = path.read_text(encoding="utf-8")
         for legacy in LEGACY:
             assert legacy not in text, f"{path.name} contains stale string: {legacy}"
+        assert "pip install -e ." in text
         assert "finviz-mcp-server setup" in text
         assert "finviz-mcp-server doctor" in text
         assert "MCP_ALLOWED_HOSTS" in text

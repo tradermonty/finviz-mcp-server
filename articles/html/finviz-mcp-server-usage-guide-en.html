@@ -346,16 +346,11 @@
             <strong>⚠️ Note:</strong> The current finviz-mcp-server <strong>requires a Finviz Elite API key</strong>. The free tier does not work.
         </div>
 
-                <h3>Fast setup (recommended)</h3>
-<pre><code># Install with pipx (or use pip install -e . from a checkout)
-pipx install finviz-mcp-server
-
-# Validate the key and write your MCP client configuration
-finviz-mcp-server setup
-
-# Diagnose credentials and connectivity later
-finviz-mcp-server doctor</code></pre>
-        <p><code>setup</code> prompts for your Finviz Elite API key, validates it, detects Claude Desktop / Claude Code / Cursor / Windsurf configuration paths, backs up existing files, and merges the <code>finviz</code> entry. Use <code>finviz-mcp-server setup --dry-run</code> to preview changes without writing or validating.</p>
+        <h3>Quick setup</h3>
+        <p>Complete Steps 1-3 below to install from source, set your Finviz Elite API key, and register the server with your MCP client. The whole process takes about five minutes.</p>
+        <div class="warning-box">
+            <strong>One-command setup (preview):</strong> a setup CLI is being finalized so that <code>finviz-mcp-server setup</code> validates your key and writes client configuration automatically, and <code>finviz-mcp-server doctor</code> diagnoses credentials and connectivity. Until it ships, use the manual steps below. If your installed <code>finviz-mcp-server</code> command does not recognize subcommands, it does not include the setup CLI yet.
+        </div>
 
         <h3>Step 1: Set up the project environment</h3>
 <pre><code># Create a working directory
@@ -791,8 +786,9 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
         <ul>
             <li>Keep <code>FINVIZ_API_KEY</code> and <code>EDGAR_USER_AGENT</code> in environment variables or a protected client config; never paste them into chat or commit them.</li>
             <li>Never share authenticated URLs. Browser screener links must not contain <code>auth=</code> parameters.</li>
-            <li><code>finviz-mcp-server doctor</code> reports missing/rejected credentials without printing the key.</li>
+            <li>The <code>finviz-mcp-server doctor</code> command (preview; see Quick setup above) reports missing/rejected credentials without printing the key.</li>
             <li>For Docker or remote HTTP/SSE, use <code>MCP_TRANSPORT=sse</code> (or <code>streamable-http</code>), keep <code>MCP_HOST=127.0.0.1</code> unless intentionally exposing the service, and configure <code>MCP_ALLOWED_HOSTS</code>/<code>MCP_ALLOWED_ORIGINS</code> for external hostnames. Put TLS and authentication in a reverse proxy when exposing beyond localhost.</li>
+            <li>Behind a reverse proxy the Host header the server sees may differ from the bind port (for example <code>Host: your-domain.example</code> on 443 while the server binds 8000). Add the public form to <code>MCP_ALLOWED_HOSTS</code>; a <code>:*</code> suffix such as <code>your-domain.example:*</code> allows any port. Set <code>MCP_ALLOWED_ORIGINS</code> to the site origin, for example <code>https://your-domain.example</code>.</li>
             <li>The server validates Host/Origin headers for HTTP/SSE to reduce DNS-rebinding risk; loopback hosts are allowed by default.</li>
         </ul>
 
