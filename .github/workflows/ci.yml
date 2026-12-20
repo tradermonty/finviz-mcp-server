@@ -92,10 +92,21 @@ jobs:
       # Resolves Deferred Risk R2 (marker separation) in
       # reviews/REVIEW_TRACKING.md.
       #
-      - name: Run offline test suite
-        run: pytest -m "not e2e" -q
+      - name: Run offline test suite with coverage
+        run: >
+          pytest -m "not e2e" -q
+          --cov=src
+          --cov-report=term-missing
+          --cov-report=xml
         env:
           PYTHONPATH: ${{ github.workspace }}
+
+      - name: Upload coverage report
+        if: matrix.python-version == '3.11'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
 
   package:
     name: Package and Docker build
