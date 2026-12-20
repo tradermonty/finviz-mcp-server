@@ -53,6 +53,8 @@ def test_cli_main_configures_http_settings(monkeypatch):
     run = MagicMock()
     monkeypatch.setattr(server_module.server, "run", run)
     server_module.cli_main()
-    assert server_module.server.settings.host == "127.0.0.1"
-    assert server_module.server.settings.port == 8123
-    run.assert_called_once_with(transport="sse")
+    kwargs = run.call_args.kwargs
+    assert kwargs["transport"] == "sse"
+    assert kwargs["host"] == "127.0.0.1"
+    assert kwargs["port"] == 8123
+    assert kwargs["transport_security"] is not None

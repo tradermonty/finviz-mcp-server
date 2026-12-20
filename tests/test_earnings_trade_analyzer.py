@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from src import server as server_module
 from src.earnings_trade_analyzer import (
     build_earnings_trade_filters,

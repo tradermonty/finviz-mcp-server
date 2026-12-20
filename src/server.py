@@ -11,13 +11,13 @@ from typing import (
     Literal,
     Optional,
     Union,
-    cast,
 )
 from zoneinfo import ZoneInfo
 
 from pydantic import StrictInt
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.types import TextContent
 
 from .canslim import (
@@ -103,11 +103,11 @@ def _resolve_log_level(level_name: Optional[str]) -> int:
 logging.basicConfig(level=_resolve_log_level(os.getenv("LOG_LEVEL", "INFO")))
 logger = logging.getLogger(__name__)
 
-ApiKeyResolver = Callable[[Context[Any, Any, Any]], Awaitable[Optional[str]]]
+ApiKeyResolver = Callable[[Context[Any, Any]], Awaitable[Optional[str]]]
 
 
-class FinvizFastMCP(FastMCP):
-    """FastMCP with an optional per-request Finviz key hook.
+class FinvizFastMCP(MCPServer):
+    """MCPServer with an optional per-request Finviz key hook.
 
     Local (stdio) use leaves ``api_key_resolver`` unset, so tools behave
     exactly as before. A hosted deployment sets it to a coroutine that reads
@@ -117,13 +117,26 @@ class FinvizFastMCP(FastMCP):
 
     api_key_resolver: Optional[ApiKeyResolver] = None
 
-    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
-        resolver = self.api_key_resolver
-        if resolver is None:
-            return await super().call_tool(name, arguments)
-        api_key = await resolver(self.get_context())
-        with use_request_api_key(api_key):
-            return await super().call_tool(name, arguments)
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        context: Optional[Context[Any, Any]] = None,
+    ) -> Any:
+        try:
+            resolver = self.api_key_resolver
+            if resolver is None:
+                return await super().call_tool(name, arguments, context=context)
+            if context is None:
+                context = Context(mcp_server=self, subscriptions=self._subscriptions)
+            api_key = await resolver(context)
+            with use_request_api_key(api_key):
+                return await super().call_tool(name, arguments, context=context)
+        except UnexpectedToolError as exc:
+            cause = exc.__cause__
+            if cause is not None and str(cause):
+                raise ToolError(str(cause)) from None
+            raise
 
 
 server = FinvizFastMCP("Finviz MCP Server", instructions=server_instructions())
@@ -184,7 +197,7 @@ def _get_edgar_client() -> Any:
 
     Imports ``EdgarAPIClient`` on first use so module-load does not pull in
     ``sec_edgar_api`` (which has fragile transitive deps in some environments).
-    Raises ``ValueError`` if ``EDGAR_USER_AGENT`` is not set — FastMCP wraps
+    Raises ``ValueError`` if ``EDGAR_USER_AGENT`` is not set — MCPServer wraps
     that into ``ToolError`` at the boundary, giving callers a clear message.
     """
     global _edgar_client
@@ -2497,7 +2510,6 @@ def cli_main() -> None:
     mapping). See README and Finding #6 in reviews/REVIEW_TRACKING.md.
     """
     transport = os.getenv("MCP_TRANSPORT", "stdio")
-    transport_literal = cast(Literal["stdio", "sse", "streamable-http"], transport)
 
     if transport in ("sse", "streamable-http"):
         host = os.getenv("MCP_HOST", "127.0.0.1")
@@ -2521,14 +2533,23 @@ def cli_main() -> None:
                 "(and usually MCP_ALLOWED_ORIGINS) for non-local hostnames."
             )
         logger.info(f"Starting MCP server with {transport} transport on {host}:{port}")
-        server.settings.host = host
-        server.settings.port = port
-        server.settings.transport_security = build_transport_security_settings(
-            host, port
-        )
-        server.run(transport=transport_literal)
+        security = build_transport_security_settings(host, port)
+        if transport == "sse":
+            server.run(
+                transport="sse",
+                host=host,
+                port=port,
+                transport_security=security,
+            )
+        else:
+            server.run(
+                transport="streamable-http",
+                host=host,
+                port=port,
+                transport_security=security,
+            )
     else:
-        server.run(transport=transport_literal)
+        server.run(transport="stdio")
 
 
 @server.tool()

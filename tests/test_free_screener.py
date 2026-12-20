@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from src import cli, server
 
 
@@ -20,7 +20,11 @@ async def test_public_url_uses_no_client_or_key(monkeypatch, key):
     result = await server.server.call_tool(
         "build_finviz_screener_url", {"filters": "cap_small, fa_div_o3"}
     )
-    content = result[0] if isinstance(result, tuple) else result
+    content = (
+        result.content
+        if hasattr(result, "content")
+        else (result[0] if isinstance(result, tuple) else result)
+    )
     assert (
         content[0].text
         == "https://finviz.com/screener/stocks?v=111&f=cap_small,fa_div_o3"

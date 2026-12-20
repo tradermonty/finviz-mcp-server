@@ -108,7 +108,11 @@ def _make_server() -> FinvizFastMCP:
 
 
 def _text(result: Any) -> str:
-    blocks = result[0] if isinstance(result, tuple) else result
+    blocks = (
+        result.content
+        if hasattr(result, "content")
+        else (result[0] if isinstance(result, tuple) else result)
+    )
     return blocks[0].text
 
 

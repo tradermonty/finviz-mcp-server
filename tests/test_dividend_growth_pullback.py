@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from src import server as server_module
 from src.dividend_growth_pullback import (
     build_dividend_growth_pullback_filters,

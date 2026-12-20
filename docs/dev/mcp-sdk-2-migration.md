@@ -1,16 +1,17 @@
 # MCP Python SDK 2.x compatibility assessment
 
 Date: 2026-12-20
-Status: **migration deferred; keep the 1.x constraints**
-Tracking: issue #154 (this assessment). Related: #147 and #150 (Dependabot PRs that mixed the
-`mcp` major upgrade with compatible updates and failed CI).
+Status: **migration completed on mcp 2.4.0**
+Tracking: issue #154 (assessment) and #159 (migration). Related: #147 and #150 (Dependabot PRs
+that mixed the `mcp` major upgrade with compatible updates and failed CI).
 
 ## Decision
 
-- Keep `mcp>=1.10.0,<2` (`pyproject.toml` and root `requirements.txt`) and `mcp==1.30.0` (`deploy/cloud/requirements.txt`).
-- Ignore Dependabot major updates for `mcp` in the root and hosted manifests so compatible
-  dependency updates continue to arrive without the SDK major bump.
-- Revisit when the migration checklist below passes. Do not widen the constraints before that.
+- Migrated local and hosted runtimes to `mcp>=2.4.0,<3` (`pyproject.toml` and root `requirements.txt`) and
+  `mcp==2.4.0` (`deploy/cloud/requirements.txt`).
+- Removed the Dependabot `mcp` major-update ignore after the migration passed local, hosted, packaging,
+  and stdio contract tests.
+- The 1.x findings below are retained as the historical assessment that guided the migration.
 
 ## SDK 2.x findings (tested with mcp 2.4.0, Python 3.11 and 3.12)
 

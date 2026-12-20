@@ -81,10 +81,6 @@ def test_non_loopback_ipv6_uses_bracketed_host_forms(monkeypatch):
 
 
 def test_cli_main_configures_transport_security(monkeypatch):
-    settings = server_module.server.settings
-    monkeypatch.setattr(settings, "host", settings.host)
-    monkeypatch.setattr(settings, "port", settings.port)
-    monkeypatch.setattr(settings, "transport_security", settings.transport_security)
     monkeypatch.setenv("MCP_TRANSPORT", "streamable-http")
     monkeypatch.setenv("MCP_HOST", "127.0.0.1")
     monkeypatch.setenv("MCP_PORT", "8123")
@@ -92,8 +88,10 @@ def test_cli_main_configures_transport_security(monkeypatch):
     run = MagicMock()
     monkeypatch.setattr(server_module.server, "run", run)
     server_module.cli_main()
-    security = server_module.server.settings.transport_security
-    assert security is not None
+    kwargs = run.call_args.kwargs
+    security = kwargs["transport_security"]
+    assert kwargs["transport"] == "streamable-http"
+    assert kwargs["host"] == "127.0.0.1"
+    assert kwargs["port"] == 8123
     assert security.enable_dns_rebinding_protection is True
     assert "127.0.0.1:8123" in security.allowed_hosts
-    run.assert_called_once_with(transport="streamable-http")

@@ -3,7 +3,7 @@
 import json
 import os
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from .utils.diagnostics import sanitize_diagnostics
 
@@ -34,7 +34,7 @@ def server_instructions(*, hosted: bool = False) -> str:
   Distinguish an empty screen from an error."""
 
 
-def register_prompts(server: FastMCP) -> None:
+def register_prompts(server: MCPServer) -> None:
     """Render workflow instructions locally. Only the client can initiate tool calls."""
 
     @server.prompt()

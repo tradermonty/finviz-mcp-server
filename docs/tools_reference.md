@@ -1,6 +1,6 @@
 # Finviz MCP Server - Tools Reference
 
-Generated from the registered FastMCP tools by `scripts/generate_tools_reference.py`.
+Generated from the registered MCPServer tools by `scripts/generate_tools_reference.py`.
 
 Total tools: 48
 

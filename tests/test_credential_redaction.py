@@ -7,7 +7,7 @@ from urllib.parse import quote, quote_plus
 import pytest
 import requests
 
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from src import server
 from src.finviz_client.base import FinvizClient, FinvizRequestError
 from src.finviz_client.screener import FinvizScreener

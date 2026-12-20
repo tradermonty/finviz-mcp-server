@@ -22,7 +22,7 @@ pass/fail evidence.
 |---|---|
 | Date / operator | |
 | Deployed revision (git SHA) | |
-| `mcp` SDK version (`pip show mcp`) | expected `1.30.0` from `deploy/cloud/requirements.txt` |
+| `mcp` SDK version (`pip show mcp`) | expected `2.4.0` from `deploy/cloud/requirements.txt` |
 | `FINVIZ_CLOUD_BASE_URL` | `https://<staging-host>` |
 | `FINVIZ_CLOUD_TRUSTED_PROXY_HOPS` | expected `0` (direct) or the number of proxy hops actually appended |
 | `FINVIZ_CLOUD_CALLS_PER_MINUTE` | |
@@ -72,7 +72,7 @@ pass/fail evidence.
   second preserves existing tokens until expiry; removing the old key revokes every token encrypted with it.
   Record whether this is acceptable for the rollout.
 - Per-user and per-IP rate limits are per instance, not global.
-- The hosted app attaches auth to FastMCP internals and pins `mcp==1.30.0`; record the SDK version that passed.
+- The hosted app uses `MCPServer` 2.x constructor auth and pins `mcp==2.4.0`; record the SDK version that passed.
 
 ## Evidence record (redacted)
 

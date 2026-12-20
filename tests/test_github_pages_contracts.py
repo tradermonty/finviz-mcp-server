@@ -50,7 +50,7 @@ async def test_usage_guides_cover_every_registered_tool():
 async def test_relative_strength_example_matches_tool_and_stays_out_of_reit_filters():
     name = "relative_strength_screener"
     tools = await server.server.list_tools()
-    schema = next(tool.inputSchema for tool in tools if tool.name == name)
+    schema = next(tool.input_schema for tool in tools if tool.name == name)
     for path in GUIDES:
         text = path.read_text(encoding="utf-8")
         dividend = text.split('id="dividend"', 1)[1].split('id="advanced"', 1)[0]
