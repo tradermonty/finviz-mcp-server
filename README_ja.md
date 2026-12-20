@@ -57,7 +57,7 @@ FINVIZ_API_KEY=your_finviz_elite_api_key_here
 - `MCP_HOST`: HTTP/SSEバインドホスト（デフォルト `127.0.0.1`）
 - `MCP_PORT`: HTTP/SSEポート（デフォルト `8000`）
 - `LOG_LEVEL`: ログレベル（`INFO`、`DEBUG`、`WARNING`、`ERROR`。デフォルト `INFO`）
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finvizリクエスト上限（デフォルト100リクエスト/分）
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: 各リクエストの試行前に 60 ÷ 設定値 秒待機します（既定値 100 で 0.6 秒）。並行リクエスト全体の上限は制御しません。
 
 Finviz SEC一覧ツール（`get_sec_filings`、`get_major_sec_filings`、`get_insider_sec_filings`、`get_sec_filing_summary`）はFinvizキーのみを使用し、`EDGAR_USER_AGENT` は不要です。
 
@@ -211,6 +211,8 @@ pytest --run-e2e -m e2e
 # 主要プロバイダーのライブスモーク
 pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 ```
+
+GitHub Actions の **Live provider smoke** は月〜金の 22:00 UTC に実行され、手動でも起動できます。リポジトリのシークレットに `FINVIZ_API_KEY` と `EDGAR_USER_AGENT` を個別に登録してください。未設定のサービスだけをスキップします。ジョブ概要には検査ごとの結果、件数、必須項目が表示されます。大型株・ETFの検索やAAPLの確認で結果が空の場合は失敗とし、応答の生データは出力しません。
 
 詳細:
 

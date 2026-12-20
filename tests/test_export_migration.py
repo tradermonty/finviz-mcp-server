@@ -264,3 +264,137 @@ def test_literal_ticker_alignment_with_quoted_multiline_csv_and_blank_lines(clie
     frame = FinvizClient._read_screener_csv(text, "stocks")
     assert list(frame["Ticker"]) == ["NA", "AAPL"]
     assert frame.iloc[0]["Company"] == row[1]
+
+
+ETF_DETAIL_HEADERS = ETF_HEADERS + [
+    "Net Asset Value",
+    "Net Asset Value %",
+    "Total Holdings",
+]
+ETF_DETAIL_ROW = ETF_ROW + ["495.5", "0.0", "500"]
+
+
+def test_etf_fundamentals_expose_ranking_fields(client):
+    def get(url, params, **kwargs):
+        assert url == client.EXPORT_URL
+        if params["type"] == "stocks":
+            return csv_response(STOCK_HEADERS)
+        assert params["type"] == "etf"
+        assert params["c"] == client.ETF_COLUMNS
+        return csv_response(ETF_DETAIL_HEADERS, [ETF_DETAIL_ROW])
+
+    client.session.get = Mock(side_effect=get)
+    result = client.get_stock_fundamentals(
+        "SPY", ["aum", "expense_ratio", "nav", "nav_percent", "total_holdings"]
+    )
+    assert result == {
+        "aum": 1000000000,
+        "expense_ratio": 0.09,
+        "nav": 495.5,
+        "nav_percent": 0.0,
+        "total_holdings": 500,
+    }
+
+
+def test_multiple_fundamentals_apply_etf_field_aliases(client):
+    def get(url, params, **kwargs):
+        if params["type"] == "stocks":
+            return csv_response(STOCK_HEADERS, [STOCK_ROW])
+        assert params["t"] == "SPY"
+        return csv_response(ETF_DETAIL_HEADERS, [ETF_DETAIL_ROW])
+
+    client.session.get = Mock(side_effect=get)
+    results = client.get_multiple_stocks_fundamentals(
+        ["SPY", "AAPL"], ["ticker", "aum", "expense_ratio"]
+    )
+    assert results == [
+        {"ticker": "SPY", "aum": 1000000000, "expense_ratio": 0.09},
+        {"ticker": "AAPL", "aum": None, "expense_ratio": None},
+    ]
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        ["Ticker", "Company", "Price", "Sector"],
+        ["Ticker", "Company", "Price", "Industry"],
+    ],
+)
+def test_stock_missing_required_columns_fails(client, headers):
+    client.session.get = Mock(return_value=csv_response(headers))
+    with pytest.raises(FinvizDataError, match="missing required columns"):
+        client.screen_stocks({})
+
+
+def test_empty_wrong_product_etf_response_fails(client):
+    client.session.get = Mock(return_value=csv_response(STOCK_HEADERS))
+    with pytest.raises(FinvizDataError, match="missing required columns"):
+        client.etf_screener()
+
+
+def test_explicit_type_is_preserved_and_caller_params_are_not_mutated(client):
+    client.session.get = Mock(return_value=csv_response(ETF_HEADERS, [ETF_ROW]))
+    params = {"type": "etf"}
+    result = client._fetch_csv_from_url(client.EXPORT_URL, params)
+    assert len(result) == 1
+    assert params == {"type": "etf"}
+    sent = client.session.get.call_args.kwargs["params"]
+    assert sent["type"] == "etf"
+    assert sent["c"] == client.ETF_COLUMNS
+
+
+def test_custom_raw_screen_rejects_etf_filter_case_insensitively(client):
+    with pytest.raises(FinvizDataError, match="stock-only"):
+        client.screen_stocks_raw("ind_ExchangeTradedFund")
+
+
+def test_sec_export_endpoint_is_distinct_and_has_no_product_type(client):
+    from src.finviz_client.sec_filings import FinvizSECFilingsClient
+
+    sec = FinvizSECFilingsClient(api_key="synthetic-export-key")
+    sec.session.get = Mock(return_value=csv_response(["Filing Date", "Form"]))
+    assert sec.get_sec_filings("AAPL") == []
+    request = sec.session.get.call_args
+    assert request.args[0] == sec.SEC_FILINGS_EXPORT_URL
+    assert request.args[0] != client.EXPORT_URL
+    params = request.kwargs["params"]
+    assert "type" not in params
+    assert params["auth"] == "synthetic-export-key"
+
+
+def test_generated_browser_links_use_screener_path_without_credentials(monkeypatch):
+    from src import server
+
+    monkeypatch.setenv("FINVIZ_API_KEY", "synthetic-export-key")
+    url = server._generate_finviz_url("smallover", "thisweek")
+    assert url.startswith("https://elite.finviz.com/screener/stocks")
+    assert "/export/" not in url and "auth" not in url
+    report = "\n".join(server._format_earnings_winners_list([], {}))
+    assert "https://elite.finviz.com/screener/stocks" in report
+    assert "/export/" not in report and "auth" not in report
+    assert "synthetic-export-key" not in url + report
+
+
+@pytest.mark.parametrize("batch", [False, True])
+async def test_mcp_etf_values_reach_user(client, monkeypatch, batch):
+    from src import server
+
+    def get(url, params, **kwargs):
+        if params["type"] == "stocks":
+            return csv_response(STOCK_HEADERS, [STOCK_ROW] if batch else [])
+        return csv_response(ETF_DETAIL_HEADERS, [ETF_DETAIL_ROW])
+
+    client.session.get = Mock(side_effect=get)
+    monkeypatch.setattr(server, "finviz_client", client)
+    fields = ["aum", "expense_ratio", "nav", "nav_percent", "total_holdings"]
+    name = "get_multiple_stocks_fundamentals" if batch else "get_stock_fundamentals"
+    args = {"tickers": ["SPY", "AAPL"]} if batch else {"ticker": "SPY"}
+    response = await server.server.call_tool(name, dict(args, data_fields=fields))
+    content = response[0] if isinstance(response, tuple) else response
+    text = "\n".join(item.text for item in content)
+    assert "SPY" in text
+    for field, value in zip(fields, ["1000000000", "0.09", "495.5", "0.0", "500"]):
+        assert f"{field}: {value}" in text
+    if batch:
+        assert "AAPL" in text
+        assert "aum:" not in text.rsplit("AAPL", 1)[1]

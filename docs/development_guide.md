@@ -46,13 +46,33 @@ pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 python scripts/generate_tools_reference.py
 ```
 
+### Offline coverage policy
+
+Both CI Python versions must reach 75% line coverage across `src/`. The
+initial offline measurement was 59.28%. Coverage is evaluated to two decimal
+places. The Python 3.11 job publishes `coverage.xml` as `coverage-xml` even
+when tests or the threshold fail, provided the report was generated.
+
+The offline run deselects tests marked `e2e`. The package launcher
+(`src/__main__.py`) and fallback MCP stub (`src/mcp/__init__.py`) are omitted.
+The line exclusions in `pyproject.toml` cover explicit no-cover pragmas,
+type-only guards and unimplemented stubs. Provider clients stay in scope.
+
+Prioritize offline tests for news, sector and SEC CSV parsing, then formatter
+edge cases and screener filters. Raise `fail_under` after both Python versions
+consistently clear the next threshold. Document any change to exclusions here.
+
+### Live provider smoke
+
+Run **Live provider smoke** manually from Actions or on its Monday–Friday schedule at 22:00 UTC. Configure repository secrets `FINVIZ_API_KEY` and `EDGAR_USER_AGENT` independently. Each missing credential skips only its own checks. The job summary lists each path, result, row or tool count and required fields. Empty responses for the broad screens and AAPL reference queries fail the check. Raw provider output is suppressed.
+
 ## Code Quality
 
 ```bash
 black --check --line-length=88 src/ tests/
 isort --check-only --profile=black --line-length=88 src/ tests/
 flake8 src/ tests/
-mypy src/  # hard gate in CI
+mypy src/  # CI requires zero errors across src/
 ```
 
 ## Architecture Overview
@@ -79,7 +99,7 @@ Environment variables:
 - `MCP_HOST`: HTTP/SSE bind host (default `127.0.0.1`)
 - `MCP_PORT`: HTTP/SSE port (default `8000`)
 - `LOG_LEVEL`: `INFO` (default), `DEBUG`, `WARNING`, or `ERROR`
-- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Finviz request limit (default `100`)
+- `RATE_LIMIT_REQUESTS_PER_MINUTE`: Delay each request attempt by 60 divided by this value in seconds (default 100, or 0.6 seconds). Concurrent requests do not share a global quota.
 
 ## MCP Integration
 

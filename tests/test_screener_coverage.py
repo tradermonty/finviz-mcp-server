@@ -16,18 +16,27 @@ def screener():
     return client
 
 
+def _screen_results(stocks):
+    # Each preset sorts its own response in place.
+    return Mock(side_effect=lambda *args, **kwargs: list(stocks))
+
+
 def test_basic_preset_screeners(screener):
-    screener.screen_stocks = Mock(
-        return_value=[
-            make_stock_data("A", price_change=1.0, afterhours_change_percent=1.0),
-            make_stock_data("B", price_change=5.0, afterhours_change_percent=4.0),
+    screener.screen_stocks = _screen_results(
+        [
+            make_stock_data(
+                "A", price_change=1.0, afterhours_change_percent=1.0, eps_surprise=2.0
+            ),
+            make_stock_data(
+                "B", price_change=5.0, afterhours_change_percent=4.0, eps_surprise=6.0
+            ),
         ]
     )
     assert [s.ticker for s in screener.volume_surge_screener()] == ["B", "A"]
     assert len(screener.uptrend_screener()) == 2
     assert [s.ticker for s in screener.earnings_premarket_screener()] == ["B", "A"]
     assert [s.ticker for s in screener.earnings_afterhours_screener()] == ["B", "A"]
-    assert len(screener.earnings_trading_screener()) == 2
+    assert [s.ticker for s in screener.earnings_trading_screener()] == ["B", "A"]
     assert screener.earnings_screener(
         earnings_date="today_after",
         market_cap="large",
@@ -50,6 +59,7 @@ def test_dividend_etf_and_positive_surprise_screeners(screener):
             aum=100.0,
             net_expense_ratio=0.5,
             eps_growth_qtr=5.0,
+            performance_1w=4.0,
         ),
         make_stock_data(
             "B",
@@ -58,14 +68,15 @@ def test_dividend_etf_and_positive_surprise_screeners(screener):
             aum=500.0,
             net_expense_ratio=0.1,
             eps_growth_qtr=10.0,
+            performance_1w=1.0,
         ),
     ]
-    screener.screen_stocks = Mock(return_value=list(stocks))
+    screener.screen_stocks = _screen_results(stocks)
     assert [s.ticker for s in screener.dividend_growth_screener()] == ["B", "A"]
     assert [
         s.ticker for s in screener.dividend_growth_screener(sort_by="market_cap")
     ] == ["A", "B"]
-    assert len(screener.dividend_growth_screener(max_results=1)) == 1
+    assert [s.ticker for s in screener.dividend_growth_screener(max_results=1)] == ["B"]
 
     assert [s.ticker for s in screener.etf_screener()] == ["B", "A"]
     assert [
@@ -79,10 +90,11 @@ def test_dividend_etf_and_positive_surprise_screeners(screener):
         "B",
         "A",
     ]
+    screener.screen_stocks = _screen_results(stocks[::-1])
     assert [
         s.ticker
         for s in screener.earnings_positive_surprise_screener(sort_by="performance_1w")
-    ] == ["B", "A"]
+    ] == ["A", "B"]
 
 
 def test_trend_relative_volume_and_technical_screeners(screener):
@@ -90,7 +102,7 @@ def test_trend_relative_volume_and_technical_screeners(screener):
         make_stock_data("A", rsi=70.0, eps_growth_qtr=1.0, relative_volume=1.2),
         make_stock_data("B", rsi=30.0, eps_growth_qtr=5.0, relative_volume=3.0),
     ]
-    screener.screen_stocks = Mock(return_value=list(stocks))
+    screener.screen_stocks = _screen_results(stocks)
     assert [s.ticker for s in screener.trend_reversion_screener()] == ["B", "A"]
     assert [
         s.ticker
@@ -127,16 +139,19 @@ def test_earnings_winners_sorting_and_upcoming(screener):
         make_stock_data(
             "A",
             performance_1w=1.0,
-            eps_growth_qtr=1.0,
-            price_change=1.0,
-            volume=100,
+            eps_growth_qtr=5.0,
+            price_change=3.0,
+            volume=300,
             earnings_date="2026-01-03",
+            market_cap=300.0,
+            target_price=175.0,
+            volatility=0.8,
         ),
         make_stock_data(
             "B",
             performance_1w=5.0,
-            eps_growth_qtr=5.0,
-            price_change=5.0,
+            eps_growth_qtr=1.0,
+            price_change=1.0,
             volume=500,
             earnings_date="2026-01-02",
             market_cap=200.0,
@@ -147,28 +162,30 @@ def test_earnings_winners_sorting_and_upcoming(screener):
             "C",
             performance_1w=3.0,
             eps_growth_qtr=3.0,
-            price_change=3.0,
-            volume=300,
+            price_change=5.0,
+            volume=100,
             earnings_date="2026-01-01",
             market_cap=100.0,
             target_price=100.0,
             volatility=1.0,
         ),
     ]
-    screener.screen_stocks = Mock(return_value=list(stocks))
+    screener.screen_stocks = _screen_results(stocks)
     assert [s.ticker for s in screener.earnings_winners_screener()] == ["B", "C", "A"]
     assert [
         s.ticker for s in screener.earnings_winners_screener(sort_by="eps_growth_qoq")
-    ] == ["B", "C", "A"]
+    ] == ["A", "C", "B"]
     assert [
         s.ticker for s in screener.earnings_winners_screener(sort_by="price_change")
-    ] == ["B", "C", "A"]
+    ] == ["C", "A", "B"]
     assert [s.ticker for s in screener.earnings_winners_screener(sort_by="volume")] == [
         "B",
-        "C",
         "A",
+        "C",
     ]
-    assert len(screener.earnings_winners_screener(max_results=1)) == 1
+    assert [s.ticker for s in screener.earnings_winners_screener(max_results=1)] == [
+        "B"
+    ]
 
     upcoming = screener.upcoming_earnings_screener(
         earnings_period="next_week",
@@ -180,8 +197,16 @@ def test_earnings_winners_sorting_and_upcoming(screener):
         max_results=2,
     )
     assert [u.ticker for u in upcoming] == ["C", "B"]
-    for sort_by in ("market_cap", "target_price_upside", "volatility", "ticker"):
-        assert len(screener.upcoming_earnings_screener(sort_by=sort_by)) == 3
+    for sort_by, sort_order, expected in (
+        ("market_cap", "asc", ["C", "B", "A"]),
+        ("target_price_upside", "asc", ["C", "A", "B"]),
+        ("volatility", "asc", ["B", "A", "C"]),
+        ("ticker", "desc", ["C", "B", "A"]),
+    ):
+        result = screener.upcoming_earnings_screener(
+            sort_by=sort_by, sort_order=sort_order
+        )
+        assert [u.ticker for u in result] == expected, sort_by
 
 
 def test_filter_builders_cover_optional_kwargs(screener):
