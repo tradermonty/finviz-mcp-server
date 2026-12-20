@@ -46,6 +46,8 @@ pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 python scripts/generate_tools_reference.py
 ```
 
+Run **Live provider smoke** manually from Actions or on its Monday–Friday schedule at 22:00 UTC. Configure repository secrets `FINVIZ_API_KEY` and `EDGAR_USER_AGENT` independently. Each missing credential skips only its own checks. The job summary lists each path, result, row or tool count and required fields. Empty responses for the broad screens and AAPL reference queries fail the check. Raw provider output is suppressed.
+
 ## Code Quality
 
 ```bash

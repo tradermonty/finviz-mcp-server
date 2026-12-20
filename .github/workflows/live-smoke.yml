@@ -36,13 +36,16 @@ jobs:
           FINVIZ_API_KEY: ${{ secrets.FINVIZ_API_KEY }}
           EDGAR_USER_AGENT: ${{ secrets.EDGAR_USER_AGENT }}
         run: |
-          if [ -z "$FINVIZ_API_KEY" ]; then
-            echo "FINVIZ_API_KEY is not configured; skipping live smoke."
-            {
-              echo "### Live provider smoke skipped"
-              echo
-              echo "FINVIZ_API_KEY is not configured in repository secrets."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          {
+            echo "### Live provider smoke"
+            echo "| Provider path | Result | Rows or tools | Required fields |"
+            echo "| --- | --- | ---: | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          export SMOKE_SUMMARY="$GITHUB_STEP_SUMMARY"
+          # Never forward provider output, pytest tracebacks or child stderr.
+          if ! python -m pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q >/dev/null 2>&1; then
+            echo "Live smoke failed. See the summary for individual checks." >&2
+            echo >> "$GITHUB_STEP_SUMMARY"
+            echo "Smoke run failed. Missing rows indicate collection or runner failure." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
-          pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q

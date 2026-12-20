@@ -1,8 +1,12 @@
-"""Live provider smoke tests (opt-in via --run-e2e / -m e2e)."""
+"""Opt-in probes. Only fixed labels and counts may enter the job summary."""
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -11,103 +15,169 @@ import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from src.finviz_client.base import FinvizClient
-from src.finviz_client.edgar_client import EdgarAPIClient
 from src.finviz_client.news import FinvizNewsClient
 from src.finviz_client.screener import FinvizScreener
 from src.finviz_client.sec_filings import FinvizSECFilingsClient
 from src.finviz_client.sector_analysis import FinvizSectorAnalysisClient
+from src.utils.diagnostics import sanitize_diagnostics
 
 pytestmark = pytest.mark.e2e
-
 ROOT = Path(__file__).resolve().parents[1]
+FIELDS = {
+    "stocks": "ticker, price",
+    "etfs": "ticker, AUM, net expense ratio",
+    "single": "AAPL price",
+    "mixed": "SPY/AAPL order and prices",
+    "news": "AAPL headline and URL",
+    "sectors": "Technology change",
+    "sec": "AAPL form and filing date",
+    "edgar": "AAPL form and accession",
+    "stdio": "tool count, AAPL price, invalid ticker error",
+}
 
 
-def _assert_secret_absent(text: str, secret: str) -> None:
-    assert secret not in text
+class InvalidResponse(Exception):
+    """A fixed diagnostic with no provider data."""
 
 
-def test_live_stock_and_etf_screens(require_api_key):
-    screener = FinvizScreener(api_key=require_api_key)
-    screener.rate_limit_delay = 0
-    stocks = screener.volume_surge_screener()
-    assert isinstance(stocks, list)
-    if stocks:
-        assert stocks[0].ticker
-        assert stocks[0].price is not None
-
-    etfs = screener.etf_screener(max_results=3)
-    assert isinstance(etfs, list)
-    if not etfs:
-        pytest.skip("ETF screen returned no results in this live run.")
-    assert etfs[0].ticker
-    assert etfs[0].aum is not None
-    assert etfs[0].net_expense_ratio is not None
+def _check(condition):
+    if not condition:
+        raise InvalidResponse("Missing or invalid required fields")
 
 
-def test_live_fundamentals_single_and_mixed(require_api_key):
-    client = FinvizClient(api_key=require_api_key)
-    client.rate_limit_delay = 0
-    aapl = client.get_stock_fundamentals("AAPL", ["price"])
-    assert aapl is not None
-    assert aapl.get("price") is not None
-    _assert_secret_absent(str(aapl), require_api_key)
-
-    mixed = client.get_multiple_stocks_fundamentals(
-        ["SPY", "AAPL"], ["ticker", "price"]
-    )
-    assert [row.get("ticker") for row in mixed] == ["SPY", "AAPL"]
-    assert all(row.get("price") is not None for row in mixed)
+def _check_output(value, key):
+    text = str(value)
+    if sanitize_diagnostics(text, (key,)) != text:
+        raise InvalidResponse("Credential detected in output")
 
 
-def test_live_news_sector_and_sec_listings(require_api_key):
-    news_client = FinvizNewsClient(api_key=require_api_key)
-    news_client.rate_limit_delay = 0
-    news = news_client.get_stock_news("AAPL", days_back=7)
-    assert isinstance(news, list)
-
-    sector_client = FinvizSectorAnalysisClient(api_key=require_api_key)
-    sector_client.rate_limit_delay = 0
-    sectors = sector_client.get_sector_performance(sectors=["Technology"])
-    assert isinstance(sectors, list)
-
-    sec_client = FinvizSECFilingsClient(api_key=require_api_key)
-    sec_client.rate_limit_delay = 0
-    filings = sec_client.get_sec_filings("AAPL", days_back=30, max_results=5)
-    assert isinstance(filings, list)
+def _positive(value):
+    return isinstance(value, (float, int)) and math.isfinite(value) and value > 0
 
 
-def test_live_edgar_company_filings():
-    user_agent = os.getenv("EDGAR_USER_AGENT")
-    if not user_agent:
-        pytest.skip("EDGAR_USER_AGENT is not set; skipping live EDGAR smoke.")
-    client = EdgarAPIClient(user_agent=user_agent)
-    filings = client.get_company_filings(ticker="AAPL", max_count=1)
-    assert isinstance(filings, list)
+def _probe(path, credential):
+    if path == "stocks":
+        # A selective volume-surge screen can legitimately have no matches.
+        rows = FinvizScreener(credential).screen_stocks(
+            {"market_cap": "largeover", "max_results": 3}
+        )
+        _check(rows and rows[0].ticker and _positive(rows[0].price))
+    elif path == "etfs":
+        rows = FinvizScreener(credential).etf_screener(max_results=3)
+        _check(rows and rows[0].ticker and _positive(rows[0].aum))
+        ratio = rows[0].net_expense_ratio
+        _check(ratio is not None and math.isfinite(ratio) and ratio >= 0)
+    elif path == "single":
+        row = FinvizClient(credential).get_stock_fundamentals("AAPL", ["price"])
+        _check_output(row, credential)
+        _check(row and _positive(row.get("price")))
+        return 1
+    elif path == "mixed":
+        rows = FinvizClient(credential).get_multiple_stocks_fundamentals(
+            ["SPY", "AAPL"], ["ticker", "price"]
+        )
+        _check_output(rows, credential)
+        _check([r.get("ticker") for r in rows] == ["SPY", "AAPL"])
+        _check(all(_positive(r.get("price")) for r in rows))
+    elif path == "news":
+        rows = FinvizNewsClient(credential).get_stock_news("AAPL", days_back=30)
+        _check(
+            any(
+                r.title.strip() and r.url.startswith(("https://", "http://"))
+                for r in rows
+            )
+        )
+    elif path == "sectors":
+        rows = FinvizSectorAnalysisClient(credential).get_sector_performance(
+            sectors=["Technology"]
+        )
+        _check(rows and rows[0].get("name") == "Technology")
+        _check(math.isfinite(float(str(rows[0].get("change")).rstrip("%"))))
+    elif path == "sec":
+        rows = FinvizSECFilingsClient(credential).get_sec_filings(
+            "AAPL", days_back=365, max_results=5
+        )
+        _check(rows and rows[0].form and rows[0].filing_date)
+    elif path == "edgar":
+        from src.finviz_client.edgar_client import EdgarAPIClient
+
+        rows = EdgarAPIClient(user_agent=credential).get_company_filings(
+            ticker="AAPL", max_count=1
+        )
+        _check(rows and rows[0].get("form") and rows[0].get("accession_number"))
+    else:
+        raise ValueError("Unknown probe")
+    return len(rows)
 
 
-async def test_live_mcp_stdio_protocol(require_api_key):
-    env = dict(os.environ)
-    env["FINVIZ_API_KEY"] = require_api_key
-    env["PYTHONPATH"] = str(ROOT)
+def _check_price(result, key):
+    _check_output(result, key)
+    _check(not result.isError)
+    text = "\n".join(getattr(item, "text", "") for item in result.content)
+    match = re.search(r"^Price\s*:\s*\$(\d+(?:\.\d+)?)\s*$", text, re.M)
+    _check("AAPL" in text and match and _positive(float(match.group(1))))
+
+
+async def _stdio(key):
     params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "src.server"],
         cwd=str(ROOT),
-        env=env,
+        env={"FINVIZ_API_KEY": key, "MCP_TRANSPORT": "stdio", "PYTHONPATH": str(ROOT)},
     )
-    async with stdio_client(params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            tools = await session.list_tools()
-            assert len(tools.tools) >= 40
-            result = await session.call_tool(
-                "get_stock_fundamentals",
-                {"ticker": "AAPL", "data_fields": ["price"]},
+    with open(os.devnull, "w") as errlog:
+        async with stdio_client(params, errlog=errlog) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                tools = await session.list_tools()
+                _check(len(tools.tools) >= 40)
+                result = await session.call_tool(
+                    "get_stock_fundamentals",
+                    {"ticker": "AAPL", "data_fields": ["price"]},
+                )
+                _check_price(result, key)
+                error = await session.call_tool(
+                    "get_stock_fundamentals", {"ticker": "INVALID"}
+                )
+                _check_output(error, key)
+                _check(error.isError is True)
+                return len(tools.tools)
+
+
+def _report(path, status, count=None):
+    summary = os.getenv("SMOKE_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as stream:
+            print(
+                f"| {path} | {status} | {count if count is not None else '-'} | {FIELDS[path]} |",
+                file=stream,
             )
-            text = result.content[0].text if result.content else ""
-            assert "AAPL" in text
-            _assert_secret_absent(text, require_api_key)
-            error_result = await session.call_tool(
-                "get_stock_fundamentals", {"ticker": "INVALID"}
-            )
-            assert error_result.isError is True
+
+
+@pytest.mark.parametrize("path", FIELDS)
+async def test_provider(path):
+    name = "EDGAR_USER_AGENT" if path == "edgar" else "FINVIZ_API_KEY"
+    credential = os.getenv(name, "").strip()
+    if not credential:
+        _report(path, f"Skipped (missing {name})")
+        pytest.skip(f"Missing {name}")
+
+    # Provider exceptions and logs can contain authenticated URLs.
+    previous = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    try:
+        if path == "stdio":
+            count = await asyncio.wait_for(_stdio(credential), timeout=90)
+        else:
+            count = _probe(path, credential)
+    except InvalidResponse as exc:
+        failure = str(exc)
+    except Exception:
+        failure = "Request or protocol failed"
+    else:
+        _report(path, "Passed", count)
+        return
+    finally:
+        logging.disable(previous)
+    _report(path, failure)
+    pytest.fail(f"{path}: {failure}", pytrace=False)
