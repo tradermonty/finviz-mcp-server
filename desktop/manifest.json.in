@@ -1,0 +1,52 @@
+{
+  "manifest_version": "0.4",
+  "name": "finviz-mcp-server",
+  "display_name": "Finviz MCP Server by TraderMonty",
+  "description": "Build public Finviz screener links and explore fields for free. Add an Elite key for live stock and ETF data.",
+  "author": {
+    "name": "TraderMonty",
+    "url": "https://github.com/tradermonty"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tradermonty/finviz-mcp-server"
+  },
+  "documentation": "https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/claude-desktop.md",
+  "license": "MIT",
+  "keywords": ["finviz", "stocks", "etf", "screener", "edgar"],
+  "compatibility": {
+    "platforms": ["darwin", "win32"]
+  },
+  "server": {
+    "type": "uv",
+    "entry_point": "main.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "main.py"],
+      "env": {
+        "PYTHONUTF8": "1",
+        "MCPB_FINVIZ_API_KEY": "${user_config.finviz_api_key}",
+        "MCPB_EDGAR_USER_AGENT": "${user_config.edgar_user_agent}"
+      }
+    }
+  },
+  "tools_generated": true,
+  "user_config": {
+    "finviz_api_key": {
+      "type": "string",
+      "title": "Finviz Elite API key",
+      "description": "Leave blank for public links and field discovery. Enter your Elite key to fetch Finviz data.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
+    "edgar_user_agent": {
+      "type": "string",
+      "title": "SEC EDGAR user agent",
+      "description": "For EDGAR API tools only, enter your name and email on one line in ASCII (e.g. Alex Smith alex@example.com).",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    }
+  }
+}

@@ -8,6 +8,8 @@
 
 [PyPI](https://pypi.org/project/finviz-mcp-server/) · [インストール手順](#pipxでインストール)
 
+**Claude Desktop（macOS・Windows）** では、[MCPB拡張機能をインストール](docs/claude-desktop.md#日本語)すると、ターミナル操作やJSON編集は不要です。以下のpipxの手順はスキップできます。
+
 ## 機能
 
 - **48個のMCPツール**：株式/ETFスクリーニング、ファンダメンタル、ニュース、セクター分析、SEC/EDGAR、フィールド探索、カスタム生フィルタ

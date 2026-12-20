@@ -10,6 +10,8 @@ A Model Context Protocol (MCP) server that provides stock and ETF screening, fun
 
 [PyPI](https://pypi.org/project/finviz-mcp-server/) · [Installation](#install-with-pipx)
 
+**Claude Desktop on macOS or Windows** — [Install the MCPB extension](https://github.com/tradermonty/finviz-mcp-server/blob/main/docs/claude-desktop.md) without a terminal or JSON edits. You can skip the pipx steps below.
+
 ## Features
 
 - **48 MCP tools** for stock/ETF screening, fundamentals, news, sector analysis, SEC/EDGAR filings, field discovery, and custom raw Finviz screens

@@ -37,6 +37,28 @@ finviz-mcp-server uninstall --client claude-desktop
 
 The `finviz-mcp-server` entry point defaults to the stdio MCP server when run without arguments; subcommands handle client configuration and diagnostics.
 
+## Claude Desktop bundle
+
+For [installation and settings](claude-desktop.md), use the versioned CI artifact.
+To build locally, run the following in a Git checkout with Python 3.11+.
+The builder uses the standard library and Git. The validation and smoke checks
+also need Node.js with npm, `uv`, the MCP Python SDK and internet access.
+
+```bash
+python scripts/build_mcpb.py
+python -m zipfile -e build/mcpb/*.mcpb build/mcpb/inspect
+npx --yes --ignore-scripts @anthropic-ai/mcpb@2.1.2 validate build/mcpb/inspect/manifest.json
+python scripts/check_mcpb.py build/mcpb/*.mcpb
+```
+
+Use a clean `build/mcpb/` directory so the wildcard selects one version.
+The build prints the SHA-256 and uses the version and runtime dependencies from
+`pyproject.toml`. It packages tracked Python sources under `src/`, the launcher,
+license and generated metadata. Stage new source files before building.
+The smoke check launches the extracted bundle from a temporary directory with
+blank settings. It makes no Finviz or SEC requests. CI uses the same artifact
+on macOS and Windows. The PyPI and MCP Registry workflows remain independent.
+
 ## Testing
 
 The default test suite is offline-safe; live/E2E tests are auto-marked and skipped.
