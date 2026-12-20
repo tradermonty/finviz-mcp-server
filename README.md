@@ -74,7 +74,16 @@ Open the link in your browser and check the active filters. Results stay in the 
 
 ## Agent skill and MCP prompts
 
-The server sends tool selection guidance at connection time. The optional [finviz-mcp skill](https://github.com/tradermonty/finviz-mcp-server/blob/main/skills/finviz-mcp/SKILL.md) adds filter examples, multi-step workflows and guidance on interpreting results.
+> **Version note:** `install-skill`, `setup --with-skill`, the connection-time
+> tool guidance and the MCP prompts below require **1.0.2 or later**. PyPI
+> 1.0.1 ships `setup`, `doctor`, `serve`/`run` and `uninstall` only. With
+> 1.0.1, copy the
+> [`skills/finviz-mcp`](https://github.com/tradermonty/finviz-mcp-server/tree/main/skills/finviz-mcp)
+> folder from the repository to `~/.claude/skills/finviz-mcp` (Claude Code)
+> or `~/.agents/skills/finviz-mcp` (Codex), and ask for the tools directly
+> (for example `build_finviz_screener_url`) instead of the MCP prompts.
+
+The server sends tool selection guidance at connection time (1.0.2+). The optional [finviz-mcp skill](https://github.com/tradermonty/finviz-mcp-server/blob/main/skills/finviz-mcp/SKILL.md) adds filter examples, multi-step workflows and guidance on interpreting results.
 
 **Claude Code** — register the local server and install the skill in one step. Omit `--free` for Elite setup.
 
@@ -98,7 +107,7 @@ Already connected? Use `finviz-mcp-server install-skill --client claude-code` or
 
 The installer leaves identical files alone and refuses to overwrite differences. To update, move the old folder outside the skills directory and reinstall. To remove only the skill, move that folder out. `uninstall` only removes the MCP entry.
 
-Clients that support MCP prompts can also request `free_screener_link(criteria)`, `post_earnings_review()` and `dividend_pullback_review()` without installing the skill. Prompts provide instructions. Retrieving Finviz data requires Elite, while a public link only opens the screen in your browser.
+Clients that support MCP prompts can also request `free_screener_link(criteria)`, `post_earnings_review()` and `dividend_pullback_review()` without installing the skill (1.0.2+). Prompts provide instructions. Retrieving Finviz data requires Elite, while a public link only opens the screen in your browser.
 
 ## Elite setup
 
@@ -120,6 +129,8 @@ finviz-mcp-server uninstall --client claude-desktop
 ```
 
 The generated configuration stores `FINVIZ_API_KEY` in the client config file with user-only permissions where supported. Restart your MCP client after setup.
+
+See [docs/cli.md](docs/cli.md) for every command, flag and environment variable (free vs Elite examples included). Hosted server settings are separate; see [deploy/cloud/README.md](deploy/cloud/README.md).
 
 - `setup` pins local commands to `MCP_TRANSPORT=stdio` and refuses to overwrite a remote `finviz` entry.
 - `doctor` checks the environment first. Use `doctor --client cursor` to check Cursor's configuration directly, even if a key is set in your shell. Pair `--config-path` with a single client.

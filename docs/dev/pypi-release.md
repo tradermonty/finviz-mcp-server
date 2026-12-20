@@ -4,6 +4,10 @@ A merge never publishes to PyPI or the MCP Registry. The **PyPI distribution** w
 Leave **publish** unchecked to test the build, pipx installation and client configuration.
 Download the distributions artifact and compare its SHA-256 hashes with the job summary.
 
+For the prepared 1.0.2 release (artifact boundaries, fixes missing from each
+artifact, dry-run evidence and post-release checks), see
+[release-readiness-1.0.2.md](release-readiness-1.0.2.md).
+
 ## One-time setup
 
 1. Configure the GitHub environment `pypi` to allow only main and require reviewer approval.
@@ -14,7 +18,7 @@ Download the distributions artifact and compare its SHA-256 hashes with the job 
 
 ## Release
 
-1. Review the changelog and unused version in pyproject.toml. Confirm CI passed for the intended main commit.
+1. Review the changelog and unused version in pyproject.toml. Confirm CI passed for the intended main commit. Run `python scripts/check_documented_cli.py` and confirm the documented CLI matches `--help`.
 2. Run **PyPI distribution** from main with that exact version, leaving **publish** unchecked. Inspect the wheel and source archive.
 3. Only with release approval, run again with **publish** checked. Review the commit and built artifacts before approving the environment. Uploaded filenames cannot be reused.
 4. From a clean pipx installation, run `pipx install finviz-mcp-server`, `finviz-mcp-server --help` and `finviz-mcp-server setup --dry-run`. Confirm the installed version with `pipx list`. Verify the installation examples in both READMEs, docs/setup.md and both Pages guides.
