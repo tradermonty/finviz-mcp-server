@@ -109,6 +109,50 @@ jobs:
           path: coverage.xml
           if-no-files-found: error
 
+  desktop:
+    name: Desktop OS tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      # Portable offline subset: client config paths, setup/doctor/uninstall,
+      # skill installation, stdio output and keyless setup.
+      - name: Verify the portable subset is collected
+        shell: bash
+        run: |
+          python -m pytest --collect-only -q \
+            tests/test_cli_setup.py tests/test_skill_install.py \
+            tests/test_stdio_hygiene.py tests/test_free_screener.py > collected.txt
+          tail -n 2 collected.txt
+          python -c "import pathlib, re; text = pathlib.Path('collected.txt').read_text(); match = re.search(r'(\d+) tests? collected', text); assert match and int(match.group(1)) >= 80, text[-200:]"
+
+      - name: Run portable CLI and stdio tests
+        run: >
+          pytest -q
+          tests/test_cli_setup.py
+          tests/test_skill_install.py
+          tests/test_stdio_hygiene.py
+          tests/test_free_screener.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
   package:
     name: Package and Docker build
     runs-on: ubuntu-latest

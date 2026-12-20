@@ -126,6 +126,25 @@ consistently clear the next threshold. Document any change to exclusions here.
 
 Run **Live provider smoke** manually from Actions or on its Monday–Friday schedule at 22:00 UTC. Configure repository secrets `FINVIZ_API_KEY` and `EDGAR_USER_AGENT` independently. Each missing credential skips only its own checks. The job summary lists each path, result, row or tool count and required fields. Empty responses for the broad screens and AAPL reference queries fail the check. Raw provider output is suppressed.
 
+### Desktop OS tests
+
+CI runs a small portable offline subset on `macos-latest` and `windows-latest`
+(`Desktop OS tests` job) in addition to the Ubuntu matrix and the desktop
+bundle smoke tests:
+
+```bash
+pytest -q tests/test_cli_setup.py tests/test_skill_install.py \
+  tests/test_stdio_hygiene.py tests/test_free_screener.py
+```
+
+The job first checks that at least 80 tests are collected so a runner cannot
+pass by collecting nothing. Platform-specific skips:
+
+- POSIX permission assertions (`0o600` on config files and backups) are
+  skipped on Windows, where `chmod` only toggles the read-only bit.
+- Symlink tests are skipped where the OS or account cannot create symlinks
+  (Windows without developer mode or the symlink privilege).
+
 ## Code Quality
 
 ```bash

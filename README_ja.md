@@ -300,7 +300,21 @@ pytest --run-e2e -m e2e
 pytest --run-e2e -m e2e tests/test_live_mcp_smoke.py -q
 ```
 
-GitHub Actions の **Live provider smoke** は月〜金の 22:00 UTC に実行され、手動でも起動できます。リポジトリのシークレットに `FINVIZ_API_KEY` と `EDGAR_USER_AGENT` を個別に登録してください。未設定のサービスだけをスキップします。ジョブ概要には検査ごとの結果、件数、必須項目が表示されます。大型株・ETFの検索やAAPLの確認で結果が空の場合は失敗とし、応答の生データは出力しません。
+### CI とライブプロバイダー検査
+
+- [CI ワークフローの履歴](https://github.com/tradermonty/finviz-mcp-server/actions/workflows/ci.yml) — lint、型チェック、Python 3.11/3.12 と macOS/Windows のオフラインテスト、パッケージング、デスクトップバンドル、ホスト版サーバーのジョブを実行します。最新の `Test (Python 3.11)` ジョブを開き、`coverage-xml` アーティファクトをダウンロードするとカバレッジレポートを確認できます。
+- [Live provider smoke の履歴](https://github.com/tradermonty/finviz-mcp-server/actions/workflows/live-smoke.yml) — 手動または月〜金の 22:00 UTC に実行されます。リポジトリのシークレットに `FINVIZ_API_KEY` と `EDGAR_USER_AGENT` を個別に登録してください。実行を開き、ジョブ概要の表（`Provider path | Result | Rows or tools | Required fields`）を読みます。大型株・ETFの検索やAAPLの確認で結果が空の場合は失敗とし、応答の生データは出力しません。
+
+ライブスモーク概要の読み方:
+
+| 概要の状態 | 意味 |
+|---|---|
+| `Passed` | 設定済みプロバイダーの必須項目を確認できました。 |
+| `Skipped (missing FINVIZ_API_KEY)` / `Skipped (missing EDGAR_USER_AGENT)` | 資格情報が未設定です。合格ではなく、リポジトリのシークレットを設定するまでその経路は確認されていません。 |
+| 失敗の文言（例: `Missing or invalid required fields`） | 検査は実行され、失敗しました。 |
+| ワークフロー履歴に実行がない | まだ一度も実行されていません（プロバイダーの状態は不明です）。 |
+
+ワークフローが成功終了しても、設定済みの検査が失敗しなかったことを示すだけです。スキップや未実行の検査は、プロバイダーが正常であることを意味しません。
 
 詳細:
 
