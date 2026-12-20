@@ -298,4 +298,4 @@ class FinvizSECFilingsClient(FinvizClient):
             logger.error(
                 f"Error generating filing summary for {ticker}: {self._safe_error(e)}"
             )
-            return {"ticker": ticker, "error": str(e)}
+            return {"ticker": ticker, "error": self._safe_error(e)}

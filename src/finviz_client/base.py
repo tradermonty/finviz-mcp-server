@@ -11,6 +11,7 @@ import pandas as pd
 import requests
 from dotenv import load_dotenv
 
+from ..constants import FINVIZ_COMPREHENSIVE_FIELD_MAPPING
 from ..models import StockData
 from ..utils.diagnostics import (
     credential_values,
@@ -22,6 +23,45 @@ from ..utils.diagnostics import (
 load_dotenv()
 
 logger = logging.getLogger(__name__)
+
+
+def _normalize_field_name(name: str) -> str:
+    return (
+        name.lower()
+        .replace(" ", "_")
+        .replace("/", "_")
+        .replace("(", "")
+        .replace(")", "")
+        .replace(".", "")
+        .replace("-", "_")
+        .replace("%", "percent")
+    )
+
+
+def _build_fundamental_field_aliases() -> Dict[str, str]:
+    aliases: Dict[str, str] = {}
+    for field, info in FINVIZ_COMPREHENSIVE_FIELD_MAPPING.items():
+        if isinstance(info, dict):
+            csv_name = info.get("csv_name")
+            if isinstance(csv_name, str) and csv_name:
+                aliases[field] = _normalize_field_name(csv_name)
+    aliases.update(
+        {
+            "roi": aliases.get("roic", "return_on_invested_capital"),
+            "debt_equity": aliases.get("debt_to_equity", "total_debt_equity"),
+            "book_value": aliases.get("book_value_per_share", "book_sh"),
+            "performance_week": aliases.get("performance_1w", "performance_week"),
+            "performance_month": aliases.get("performance_1m", "performance_month"),
+            "expense_ratio": "net_expense_ratio",
+            "aum": aliases.get("aum", "assets_under_management"),
+            "nav": aliases.get("nav", "net_asset_value"),
+            "nav_percent": aliases.get("nav_percent", "net_asset_value_percent"),
+        }
+    )
+    return aliases
+
+
+_FUNDAMENTAL_FIELD_ALIASES = _build_fundamental_field_aliases()
 
 
 class FinvizError(RuntimeError):
@@ -2161,6 +2201,13 @@ class FinvizClient:
                         "holdings",
                         "aum",
                         "nav",
+                        "p_e",
+                        "p_b",
+                        "p_s",
+                        "p_cash",
+                        "p_free_cash_flow",
+                        "peg",
+                        "book",
                     ]
 
                     is_numeric = any(
@@ -2196,18 +2243,7 @@ class FinvizClient:
             # 指定されたフィールドのみ返す
             if data_fields:
                 # フィールド名の代替マッピング
-                field_aliases = {
-                    "roi": "roic",  # Return on Invested Capital
-                    "debt_equity": "debt_to_equity",  # Total Debt/Equity
-                    "book_value": "book_value_per_share",  # Book/sh
-                    "performance_week": "performance_1w",  # Performance (Week)
-                    "performance_month": "performance_1m",  # Performance (Month)
-                    "short_float": "float_short",  # Short Float
-                    "aum": "assets_under_management",
-                    "expense_ratio": "net_expense_ratio",
-                    "nav": "net_asset_value",
-                    "nav_percent": "net_asset_value_percent",
-                }
+                field_aliases = _FUNDAMENTAL_FIELD_ALIASES
 
                 filtered_result = {}
                 for field in data_fields:
@@ -2375,6 +2411,13 @@ class FinvizClient:
                                 "holdings",
                                 "aum",
                                 "nav",
+                                "p_e",
+                                "p_b",
+                                "p_s",
+                                "p_cash",
+                                "p_free_cash_flow",
+                                "peg",
+                                "book",
                             ]
 
                             is_numeric = any(
@@ -2423,18 +2466,7 @@ class FinvizClient:
                     # 指定されたフィールドのみ返す
                     if data_fields:
                         # フィールド名の代替マッピング
-                        field_aliases = {
-                            "roi": "roic",  # Return on Invested Capital
-                            "debt_equity": "debt_to_equity",  # Total Debt/Equity
-                            "book_value": "book_value_per_share",  # Book/sh
-                            "performance_week": "performance_1w",  # Performance (Week)
-                            "performance_month": "performance_1m",  # Performance (Month)
-                            "short_float": "float_short",  # Short Float
-                            "aum": "assets_under_management",
-                            "expense_ratio": "net_expense_ratio",
-                            "nav": "net_asset_value",
-                            "nav_percent": "net_asset_value_percent",
-                        }
+                        field_aliases = _FUNDAMENTAL_FIELD_ALIASES
 
                         filtered_result = {
                             "ticker": result["ticker"]

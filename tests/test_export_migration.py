@@ -398,3 +398,60 @@ async def test_mcp_etf_values_reach_user(client, monkeypatch, batch):
     if batch:
         assert "AAPL" in text
         assert "aum:" not in text.rsplit("AAPL", 1)[1]
+
+
+def test_fundamentals_documented_field_aliases(client):
+    headers = [
+        "Ticker",
+        "Company",
+        "Price",
+        "Sector",
+        "Industry",
+        "P/E",
+        "Forward P/E",
+        "EPS (ttm)",
+        "Return on Invested Capital",
+        "Total Debt/Equity",
+        "Performance (Week)",
+        "Short Float",
+    ]
+    row = [
+        "AAPL",
+        "Synthetic Stock",
+        "100",
+        "Technology",
+        "Software",
+        "30.5",
+        "28.0",
+        "6.0",
+        "15.0",
+        "1.2",
+        "2.5%",
+        "3.1%",
+    ]
+    client.session.get = Mock(return_value=csv_response(headers, [row]))
+    result = client.get_stock_fundamentals(
+        "AAPL",
+        [
+            "pe_ratio",
+            "forward_pe",
+            "eps",
+            "roic",
+            "roi",
+            "debt_equity",
+            "performance_1w",
+            "performance_week",
+            "short_float",
+        ],
+    )
+    assert result == {
+        "pe_ratio": 30.5,
+        "forward_pe": 28.0,
+        "eps": 6.0,
+        "roic": 15.0,
+        "roi": 15.0,
+        "debt_equity": 1.2,
+        "performance_1w": 2.5,
+        "performance_week": 2.5,
+        "short_float": 3.1,
+    }
