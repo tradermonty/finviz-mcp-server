@@ -1663,7 +1663,7 @@ class FinvizClient:
             ticker=ticker, company_name=company, sector=sector, industry=industry
         )
 
-        # 数値フィールドのマッピング（完全版 - 128カラム対応）
+        # 数値フィールドのマッピング（完全版 - 拡張カラム対応）
         numeric_fields = {
             # 基本価格・出来高
             "price": "Price",

@@ -18,7 +18,7 @@ Finviz MCP Server provides seamless integration between Claude Desktop and Finvi
 
 ## Key Features
 
-- **Complete Finviz Integration**: Full support for all 128 data columns including fundamentals, technicals, and performance metrics
+- **Complete Finviz Integration**: Extended stock and ETF field support including fundamentals, technicals, performance, AUM, expense ratio, and fund flows
 - **Advanced Screening Strategies**: 15+ specialized screeners for earnings analysis, volume surge detection, trend identification, and dividend growth
 - **Real-time Market Data**: Live stock prices, volumes, sector performance, and market overview
 - **SEC Filings Integration**: Access to 10-K, 10-Q, 8-K filings and insider trading data via EDGAR API
@@ -54,8 +54,8 @@ finviz-mcp-server
 
 ## Requirements
 
-- Python 3.8+
-- Finviz Elite subscription (recommended for full features)
+- Python 3.11+
+- Finviz Elite subscription and API key (required for all Finviz tools)
 - MCP-compatible client (Claude Desktop, etc.)
 
 ## Use Cases

@@ -1,3 +1,5 @@
+> **Note**: This is the original design document. For current tool contracts and setup, see `README.md`, `docs/tools_reference.md`, and `docs/development_guide.md`.
+
 # Finviz MCP Server 設計書
 
 ## 1. 概要

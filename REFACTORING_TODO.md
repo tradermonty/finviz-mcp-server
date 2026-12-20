@@ -2,7 +2,9 @@
 
 ## 📋 概要
 
-このドキュメントは、Finviz MCP Serverの包括的なリファクタリング計画を記載します。現在のコードベースは機能的には優秀ですが、保守性、拡張性、テスタビリティの向上を目的とした段階的な改善が必要です。
+このドキュメントは、Finviz MCP Serverの包括的なリファクタリング計画を記載します。※ 本ドキュメントは初期のリファクタリング計画です。現行の状況は GitHub Issues と docs/development_guide.md を参照してください。
+
+現在のコードベースは機能的には優秀ですが、保守性、拡張性、テスタビリティの向上を目的とした段階的な改善が必要です。
 
 **コードベース規模**: 約9,729行（ソース）+ 4,149行（テスト）+ 8,155行（ドキュメント）
 
@@ -131,7 +133,7 @@ class FinvizConfig:
     
     # API基本設定
     BASE_URL = "https://elite.finviz.com"
-    EXPORT_URL = f"{BASE_URL}/export.ashx"
+    EXPORT_URL = f"{BASE_URL}/export/screener"
     QUOTE_EXPORT_URL = f"{BASE_URL}/quote_export.ashx"
     NEWS_EXPORT_URL = f"{BASE_URL}/news_export.ashx"
     
