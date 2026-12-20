@@ -132,7 +132,7 @@ omit = [
 show_missing = true
 skip_covered = true
 precision = 2
-fail_under = 85
+fail_under = 90
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",

@@ -83,7 +83,7 @@ The default test suite is offline-safe; live/E2E tests are auto-marked and skipp
 # Offline tests
 pytest -q
 
-# Offline tests with coverage (baseline gate: 85%)
+# Offline tests with coverage (baseline gate: 90%)
 pytest -m "not e2e" -q --cov=src --cov-report=term-missing
 
 # Live / E2E tests (requires FINVIZ_API_KEY; some require EDGAR_USER_AGENT)
@@ -98,16 +98,16 @@ python scripts/generate_tools_reference.py
 
 ### Offline coverage policy
 
-Both CI Python versions must reach 85% line coverage across `src/`. The
+Both CI Python versions must reach 90% line coverage across `src/`. The
 initial offline measurement was 59.28%. Coverage is evaluated to two decimal
 places. The Python 3.11 job publishes `coverage.xml` as `coverage-xml` even
 when tests or the threshold fail, provided the report was generated.
 
-Coverage improvement after the P2 test pass (identical on Python 3.11 and 3.12):
+Coverage improvement after the #155 test pass (identical on Python 3.11 and 3.12):
 
-- Before: 82.83% (1,072 missed statements out of 6,244)
-- After: 85.89% (881 missed statements out of 6,244)
-- Remaining gap to 90%: 257 statements (about 4.11 percentage points)
+- Before: 85.89% (881 missed statements out of 6,244)
+- After: 92.44% (472 missed statements out of 6,244)
+- `fail_under` raised from 85 to 90 after both versions measured 92.44%
 
 The remaining gap is concentrated in untested MCP tool result branches and
 provider error paths. Raise `fail_under` again only after both Python versions
