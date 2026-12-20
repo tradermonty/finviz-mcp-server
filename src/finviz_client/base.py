@@ -565,7 +565,9 @@ class FinvizClient:
             List of StockData objects.
         """
         try:
-            if any("exchangetradedfund" in token for token in filters.split(",")):
+            if any(
+                "exchangetradedfund" in token.lower() for token in filters.split(",")
+            ):
                 raise FinvizDataError(
                     "custom_screener is stock-only; use etf_screener for ETFs"
                 )
@@ -2125,6 +2127,10 @@ class FinvizClient:
                         "pe",
                         "pb",
                         "ps",
+                        "asset",
+                        "holdings",
+                        "aum",
+                        "nav",
                     ]
 
                     is_numeric = any(
@@ -2167,6 +2173,10 @@ class FinvizClient:
                     "performance_week": "performance_1w",  # Performance (Week)
                     "performance_month": "performance_1m",  # Performance (Month)
                     "short_float": "float_short",  # Short Float
+                    "aum": "assets_under_management",
+                    "expense_ratio": "net_expense_ratio",
+                    "nav": "net_asset_value",
+                    "nav_percent": "net_asset_value_percent",
                 }
 
                 filtered_result = {}
@@ -2331,6 +2341,10 @@ class FinvizClient:
                                 "pe",
                                 "pb",
                                 "ps",
+                                "asset",
+                                "holdings",
+                                "aum",
+                                "nav",
                             ]
 
                             is_numeric = any(
@@ -2386,6 +2400,10 @@ class FinvizClient:
                             "performance_week": "performance_1w",  # Performance (Week)
                             "performance_month": "performance_1m",  # Performance (Month)
                             "short_float": "float_short",  # Short Float
+                            "aum": "assets_under_management",
+                            "expense_ratio": "net_expense_ratio",
+                            "nav": "net_asset_value",
+                            "nav_percent": "net_asset_value_percent",
                         }
 
                         filtered_result = {
