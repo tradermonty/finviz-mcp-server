@@ -347,29 +347,17 @@
         </div>
 
         <h3>クイックセットアップ（推奨）</h3>
-        <p>ステップ1〜3でソースからインストールした後、<code>finviz-mcp-server setup</code> を実行すると、Finviz Elite APIキーを検証してMCPクライアント設定に <code>finviz</code> エントリを書き込みます。Claude Desktop / Claude Code / Cursor / Windsurf を自動検出し、既存ファイルをバックアップします。<code>--dry-run</code> で変更予定だけを確認できます。PyPI リリースは準備中のため、まずはチェックアウトからインストールしてください。</p>
-<pre><code># リポジトリのチェックアウトでインストール
-pip install -e .
-
-# APIキーを検証してMCPクライアント設定を書き込む
-finviz-mcp-server setup
-
-# 後から認証情報と接続を診断
-finviz-mcp-server doctor</code></pre>
+        <p>ソースからインストールし、Finviz Elite の API キーを取得します。Step 3 で Claude Desktop への登録方法を選びます。コマンドでの自動登録と手動設定に対応しています。</p>
+        <p><code>finviz-mcp-server setup --dry-run</code> で変更予定を確認できます。<code>--client</code> を省略すると Claude Desktop、Claude Code、Cursor、Windsurf を自動検出します。</p>
 
         <h3>Step 1: プロジェクト環境構築</h3>
-<pre><code># プロジェクトディレクトリ作成
-mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
-
-# Python 仮想環境作成
-python3.11 -m venv venv
-source venv/bin/activate  # macOS/Linux
-# Windows の場合
-venv\Scripts\activate
-
-# finviz-mcp-server インストール
+<pre><code>mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
 git clone https://github.com/tradermonty/finviz-mcp-server.git
 cd finviz-mcp-server
+
+python3.11 -m venv venv
+source venv/bin/activate  # macOS / Linux
+# Windows の場合は venv\Scripts\activate
 pip install -e .</code></pre>
 
         <h3>Step 2: Finviz Elite API キー取得</h3>
@@ -382,7 +370,12 @@ pip install -e .</code></pre>
 
         <h3>Step 3: Claude Desktop の MCP 設定</h3>
 
-        <h4>設定ファイルの場所</h4>
+        <p>仮想環境を有効にしたまま次のコマンドを実行し、入力を求められたら API キーを入力します。最初のコマンドはキーを検証し、既存の設定ファイルがあればバックアップしてから Finviz の設定を更新します。次のコマンドで保存した設定と接続を確認します。</p>
+<pre><code>finviz-mcp-server setup --client claude-desktop
+finviz-mcp-server doctor --client claude-desktop</code></pre>
+        <p>確認が成功したら、手動設定を飛ばして Claude Desktop を再起動します。</p>
+
+        <h4>手動設定（任意）</h4>
         <ul>
             <li><strong>macOS</strong>: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code></li>
             <li><strong>Windows</strong>: <code>%APPDATA%\Claude\claude_desktop_config.json</code></li>
@@ -417,8 +410,8 @@ pip install -e .</code></pre>
 
         <h3>Step 4: 動作確認</h3>
         <p>Claude Desktop で以下を試します:</p>
-<pre><code>今日の市場概況を教えて</code></pre>
-        <p><strong>期待される応答</strong>: 主要指数の状況、セクター別パフォーマンス、VIX 指数の値などが返ってくれば設定完了です。</p>
+<pre><code>get_market_overview を使って SPY と QQQ の価格と前日比を教えてください。</code></pre>
+        <p>両方の ETF の価格と前日比が返ることを確認します。</p>
 
         <hr>
 
@@ -432,14 +425,14 @@ market_overview = get_market_overview()</code></pre>
         <table>
             <thead><tr><th>指標</th><th>確認内容</th></tr></thead>
             <tbody>
-                <tr><td>S&amp;P 500</td><td>前日比変動率</td></tr>
-                <tr><td>NASDAQ</td><td>テック株動向</td></tr>
-                <tr><td>VIX</td><td>ボラティリティ水準</td></tr>
+                <tr><td>SPY</td><td>S&amp;P 500 連動 ETF の前日比</td></tr>
+                <tr><td>QQQ</td><td>NASDAQ 100 連動 ETF の前日比</td></tr>
+                <tr><td>IWM</td><td>ラッセル 2000 連動 ETF の前日比</td></tr>
             </tbody>
         </table>
 
         <div class="highlight-box">
-            <strong>💡</strong> 一般的に VIX が 30 を超えると「警戒水準」と解釈されます（絶対的な閾値ではなく、過去の分布からの目安）。
+            <strong>💡</strong> 出来高急増や上昇トレンドの条件に該当した銘柄数も確認できます。
         </div>
 
         <h3>Step 2: セクター別パフォーマンス</h3>
@@ -458,7 +451,7 @@ volume_surge_stocks = volume_surge_screener()</code></pre>
         <h3>朝のルーティン用プロンプト例</h3>
 <pre><code>今日の市場概況を整理してください。
 
-1. 市場全体（S&amp;P500、NASDAQ、VIX）の前日比
+1. SPY、QQQ、IWM の前日比
 2. 強いセクター・弱いセクターを各 3 つずつ
 3. 相対出来高 2 倍以上で価格が 3% 以上動いている銘柄
 
@@ -483,7 +476,7 @@ reversal_candidates = trend_reversion_screener()</code></pre>
 
         <h3>週次レビューの観点</h3>
         <ol>
-            <li>主要指数の週間騰落率と VIX の変化</li>
+            <li>SPY、QQQ、IWM の週間騰落率</li>
             <li>セクター別の強弱と週次でのローテーション傾向</li>
             <li>週間で大きく動いた個別銘柄、新高値・新安値銘柄</li>
             <li>翌週注目すべきイベント（決算、経済指標、FOMC 等）</li>
@@ -721,7 +714,7 @@ reit_results = custom_screener(
         <h3>7.1 デイトレード前のチェック</h3>
 <pre><code>デイトレードに入る前のチェックをします。
 
-1. 市場概況（S&amp;P500、NASDAQ、VIX）
+1. 市場概況（SPY、QQQ、IWM）
 2. 出来高急増銘柄（相対出来高 2 倍以上、価格 3% 以上変動）
 3. 強い／弱いセクター TOP3
 4. 当日のニュースで注目すべき材料
@@ -756,7 +749,7 @@ reit_results = custom_screener(
         <table>
             <thead><tr><th>カテゴリ</th><th>ツール名</th><th>用途</th></tr></thead>
             <tbody>
-                <tr><td>市場概況</td><td><code>get_market_overview</code></td><td>主要指数・VIX・センチメント</td></tr>
+                <tr><td>市場概況</td><td><code>get_market_overview</code></td><td>主要 ETF の価格・騰落率とスクリーニングの該当銘柄数</td></tr>
                 <tr><td>市場概況</td><td><code>get_sector_performance</code></td><td>セクター別パフォーマンス</td></tr>
                 <tr><td>市場概況</td><td><code>get_industry_performance</code></td><td>業種別パフォーマンス</td></tr>
                 <tr><td>スクリーニング</td><td><code>volume_surge_screener</code></td><td>出来高急増銘柄</td></tr>
@@ -801,7 +794,9 @@ reit_results = custom_screener(
             <li><code>FINVIZ_API_KEY</code> と <code>EDGAR_USER_AGENT</code> は環境変数または保護されたクライアント設定に保存し、チャットやコミットに貼り付けないでください。</li>
             <li>認証付きURLを共有しないでください。ブラウザ用スクリーナーリンクに <code>auth=</code> パラメータを含めないでください。</li>
             <li><code>finviz-mcp-server doctor</code> はキーを表示せずに未設定・拒否・接続状態を診断します。</li>
-            <li>DockerやリモートHTTP/SSEでは <code>MCP_TRANSPORT=sse</code>（または <code>streamable-http</code>）を使い、意図して公開する場合を除き <code>MCP_HOST=127.0.0.1</code> を維持し、外部ホスト名には <code>MCP_ALLOWED_HOSTS</code> / <code>MCP_ALLOWED_ORIGINS</code> を設定してください。localhost外へ公開する場合はリバースプロキシでTLSと認証を追加してください。</li>
+            <li>ホスト上で直接 SSE または Streamable HTTP を使う場合は、<code>MCP_TRANSPORT=sse</code> または <code>MCP_TRANSPORT=streamable-http</code> を選び、ローカル利用では <code>MCP_HOST=127.0.0.1</code> を維持します。</li>
+            <li>Docker でポートを公開する場合は、<code>docker run</code> に <code>-e MCP_TRANSPORT=sse -e MCP_HOST=0.0.0.0</code> を指定してコンテナのネットワークから接続できるようにします。ホスト側は <code>-p 127.0.0.1:8000:8000</code> でローカルに限定します。</li>
+            <li>外部からの接続を許可する場合は、<code>MCP_ALLOWED_HOSTS</code> と <code>MCP_ALLOWED_ORIGINS</code> を設定し、リバースプロキシで TLS と認証を有効にしてください。</li>
             <li>リバースプロキシ経由では、サーバーが受け取るHostヘッダーがバインドポートと異なる場合があります（例: サーバーは8000でバインドし、Hostヘッダーは443の <code>your-domain.example</code>）。公開側の形式を <code>MCP_ALLOWED_HOSTS</code> に追加してください。<code>:*</code> サフィックス（例: <code>your-domain.example:*</code>）で任意のポートを許可できます。<code>MCP_ALLOWED_ORIGINS</code> にはサイトのオリジン（例: <code>https://your-domain.example</code>）を設定してください。</li>
             <li>HTTP/SSEではDNSリバインディング対策としてHost/Originヘッダーを検証し、loopbackホストはデフォルトで許可します。</li>
         </ul>

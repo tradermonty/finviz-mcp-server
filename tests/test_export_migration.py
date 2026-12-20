@@ -400,7 +400,8 @@ async def test_mcp_etf_values_reach_user(client, monkeypatch, batch):
         assert "aum:" not in text.rsplit("AAPL", 1)[1]
 
 
-def test_fundamentals_documented_field_aliases(client):
+@pytest.mark.parametrize("batch", [False, True])
+def test_fundamentals_documented_field_aliases(client, batch):
     headers = [
         "Ticker",
         "Company",
@@ -430,21 +431,7 @@ def test_fundamentals_documented_field_aliases(client):
         "3.1%",
     ]
     client.session.get = Mock(return_value=csv_response(headers, [row]))
-    result = client.get_stock_fundamentals(
-        "AAPL",
-        [
-            "pe_ratio",
-            "forward_pe",
-            "eps",
-            "roic",
-            "roi",
-            "debt_equity",
-            "performance_1w",
-            "performance_week",
-            "short_float",
-        ],
-    )
-    assert result == {
+    expected = {
         "pe_ratio": 30.5,
         "forward_pe": 28.0,
         "eps": 6.0,
@@ -455,3 +442,80 @@ def test_fundamentals_documented_field_aliases(client):
         "performance_week": 2.5,
         "short_float": 3.1,
     }
+    fields = list(expected)
+    if batch:
+        assert client.get_multiple_stocks_fundamentals(["AAPL"], fields) == [
+            {"ticker": "AAPL", **expected}
+        ]
+    else:
+        assert client.get_stock_fundamentals("AAPL", fields) == expected
+
+
+@pytest.mark.parametrize("batch", [False, True])
+@pytest.mark.parametrize(
+    "column,present,missing",
+    [("P/E", "pe_ratio", "forward_pe"), ("Forward P/E", "forward_pe", "pe_ratio")],
+)
+def test_absent_fundamentals_never_borrow_related_columns(
+    client, batch, column, present, missing
+):
+    headers = STOCK_HEADERS + [column, "Volume", "Low", "Sales", "Index", "Change"]
+    row = STOCK_ROW + ["12.3", "1000000", "25", "30000", "S&P 500", "2.45%"]
+    client.session.get = Mock(return_value=csv_response(headers, [row]))
+    expected = {
+        present: 12.3,
+        missing: None,
+        "avg_volume": None,
+        "week_52_low": None,
+        "price_to_free_cash_flow": None,
+        "sales_growth_qtr": None,
+        "rsi": None,
+        "afterhours_change": None,
+    }
+    fields = list(expected)
+    if batch:
+        assert client.get_multiple_stocks_fundamentals(["AAPL"], fields) == [
+            {"ticker": "AAPL", **expected}
+        ]
+    else:
+        assert client.get_stock_fundamentals("AAPL", fields) == expected
+
+
+def test_explicit_legacy_aliases_preserve_zero_and_missing_values(client):
+    headers = STOCK_HEADERS + [
+        "Sales Growth Quarter Over Quarter",
+        "Analyst Recom",
+        "Insider Ownership",
+        "Institutional Ownership",
+        "Forward P/E",
+        "P/E",
+    ]
+    row = STOCK_ROW + ["0%", "2.1", "3%", "20%", "-", "22"]
+    client.session.get = Mock(return_value=csv_response(headers, [row]))
+    expected = {
+        "sales_growth_qoq": 0.0,
+        "recommendation": "2.1",
+        "insider_own": "3%",
+        "institutional_own": "20%",
+        "forward_pe": None,
+        "p_e": 22,
+    }
+    assert client.get_stock_fundamentals("AAPL", list(expected)) == expected
+
+
+@pytest.mark.parametrize("empty_batch", [True, False])
+def test_fallback_keeps_ticker_with_selected_or_missing_fields(client, empty_batch):
+    client._fetch_ticker_fundamentals = (
+        Mock(return_value=pd.DataFrame())
+        if empty_batch
+        else Mock(side_effect=RuntimeError("batch unavailable"))
+    )
+    client.get_stock_fundamentals = Mock(side_effect=[{"pe_ratio": 12}, None])
+    assert client.get_multiple_stocks_fundamentals(["AAPL", "MSFT"], ["pe_ratio"]) == [
+        {"ticker": "AAPL", "pe_ratio": 12},
+        {"ticker": "MSFT", "pe_ratio": None},
+    ]
+    client.get_stock_fundamentals = Mock(return_value=None)
+    assert client.get_multiple_stocks_fundamentals(["AAPL"], ["ticker", "eps"]) == [
+        {"ticker": "AAPL", "eps": None},
+    ]

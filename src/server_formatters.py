@@ -4,7 +4,47 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from .utils.formatters import format_large_number
+from .finviz_client.base import fundamental_column_name
+from .utils.formatters import format_field_value, format_large_number
+
+
+def _fundamental_coverage(
+    data: Dict[str, Any], fields: Optional[List[str]]
+) -> tuple[str, float]:
+    """Count only requested fields, excluding extra identifiers in bulk rows."""
+    keys = dict.fromkeys(fields) if fields else data
+    count = sum(data.get(key) is not None for key in keys)
+    ratio = count / len(keys) if keys else 0.0
+    return f"📋 Data Coverage: {count}/{len(keys)} fields ({ratio:.1%})", ratio
+
+
+def _requested_fundamental_lines(data: Dict[str, Any], fields: List[str]) -> List[str]:
+    """Display the requested keys, including metrics outside the default report."""
+    lines = []
+    missing = []
+    for field in dict.fromkeys(fields):
+        value = data.get(field)
+        if value is None:
+            missing.append(field)
+            continue
+        column = fundamental_column_name(field)
+        if column == "market_cap" and isinstance(value, (int, float)):
+            # The screener exports market capitalization in millions of USD.
+            rendered = f"${format_large_number(value * 1e6)}"
+        elif isinstance(value, (int, float)) and (
+            column.startswith(("performance_", "return_on_"))
+            or column
+            in {"dividend_yield", "change", "eps_surprise", "revenue_surprise"}
+        ):
+            rendered = f"{value:.2f}%"
+        else:
+            rendered = format_field_value(field, value)
+        # The stdio smoke check and existing consumers read the Price label.
+        label = "Price" if field == "price" else field
+        lines.append(f"{label}: {rendered}")
+    if missing:
+        lines.append("Unavailable: " + ", ".join(missing))
+    return lines
 
 
 def _format_earnings_winners_list(results: List, params: Dict[str, Any]) -> List[str]:

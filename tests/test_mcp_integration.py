@@ -31,6 +31,41 @@ def _content_list(result):
     return result[0] if isinstance(result, tuple) else result
 
 
+@pytest.mark.parametrize("batch", [False, True])
+async def test_requested_fundamental_values_reach_mcp(batch):
+    from src import server as module
+
+    fields = ["price", "pe_ratio", "forward_pe", "eps", "roic", "performance_1w"]
+    response = (
+        "Ticker,Company,Price,Sector,Industry,P/E,EPS (ttm),"
+        "Return on Invested Capital,Performance (Week)\n"
+        "AAPL,Example,150,Technology,Software,31.25,0,15.75%,-2.5%\n"
+    )
+    client = FinvizClient(api_key="synthetic-key")
+    tool = "get_multiple_stocks_fundamentals" if batch else "get_stock_fundamentals"
+    args = {"tickers": ["AAPL"]} if batch else {"ticker": "AAPL"}
+    with (
+        patch.object(module, "finviz_client", client),
+        patch.object(client, "_make_request") as request,
+    ):
+        request.return_value.status_code = 200
+        request.return_value.text = response
+        text = _first_text(await server.call_tool(tool, dict(args, data_fields=fields)))
+    assert "AAPL" in text
+    assert "Price: $150.00" in text
+    assert "pe_ratio: 31.25" in text
+    assert "eps: 0" in text
+    assert "roic: 15.75%" in text
+    assert "performance_1w: -2.50%" in text
+    assert "Unavailable: forward_pe" in text
+    assert "forward_pe: 31.25" not in text
+    assert "Data Coverage: 5/6 fields" in text
+    if batch:
+        assert "Average data coverage: 83.3%" in text
+        row = next(line for line in text.splitlines() if line.startswith("AAPL"))
+        assert "31.25" in row and "-2.50%" in row
+
+
 def _first_text(result) -> str:
     content = _content_list(result)
     first_item = content[0] if isinstance(content, list) else content

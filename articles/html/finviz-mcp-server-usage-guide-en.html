@@ -347,29 +347,17 @@
         </div>
 
         <h3>Quick setup (recommended)</h3>
-        <p>After installing from source (Steps 1-3 below), run <code>finviz-mcp-server setup</code> to validate your Finviz Elite API key and write the <code>finviz</code> entry into your MCP client configuration. It detects Claude Desktop / Claude Code / Cursor / Windsurf, backs up existing files, and supports <code>--dry-run</code> previews. A PyPI release is pending, so install from a checkout first.</p>
-<pre><code># Install from the repository checkout
-pip install -e .
-
-# Validate the key and write your MCP client configuration
-finviz-mcp-server setup
-
-# Diagnose credentials and connectivity later
-finviz-mcp-server doctor</code></pre>
+        <p>Install from source and get your Finviz Elite API key. In Step 3, use the setup command to configure Claude Desktop or follow the manual instructions.</p>
+        <p>Run <code>finviz-mcp-server setup --dry-run</code> to preview changes. Without <code>--client</code>, setup detects Claude Desktop, Claude Code, Cursor and Windsurf.</p>
 
         <h3>Step 1: Set up the project environment</h3>
-<pre><code># Create a working directory
-mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
-
-# Create a Python virtual environment
-python3.11 -m venv venv
-source venv/bin/activate  # macOS / Linux
-# On Windows
-venv\Scripts\activate
-
-# Install finviz-mcp-server
+<pre><code>mkdir ~/finviz-trading &amp;&amp; cd ~/finviz-trading
 git clone https://github.com/tradermonty/finviz-mcp-server.git
 cd finviz-mcp-server
+
+python3.11 -m venv venv
+source venv/bin/activate  # macOS / Linux
+# Windows: venv\Scripts\activate
 pip install -e .</code></pre>
 
         <h3>Step 2: Get a Finviz Elite API key</h3>
@@ -382,7 +370,12 @@ pip install -e .</code></pre>
 
         <h3>Step 3: Configure Claude Desktop's MCP</h3>
 
-        <h4>Config file location</h4>
+        <p>With the virtual environment active, run these commands. Enter your key when prompted. The first command validates the key, backs up any existing configuration and updates the Finviz entry. The second checks the saved configuration and connectivity.</p>
+<pre><code>finviz-mcp-server setup --client claude-desktop
+finviz-mcp-server doctor --client claude-desktop</code></pre>
+        <p>After a successful check, skip the manual configuration and restart Claude Desktop.</p>
+
+        <h4>Manual configuration (optional)</h4>
         <ul>
             <li><strong>macOS</strong>: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code></li>
             <li><strong>Windows</strong>: <code>%APPDATA%\Claude\claude_desktop_config.json</code></li>
@@ -417,8 +410,8 @@ pip install -e .</code></pre>
 
         <h3>Step 4: Smoke test</h3>
         <p>In Claude Desktop, try:</p>
-<pre><code>Give me a quick market overview for today.</code></pre>
-        <p>If you get back the major indices, sector performance, and VIX, you're set up correctly.</p>
+<pre><code>Use get_market_overview to show the prices and daily changes for SPY and QQQ.</code></pre>
+        <p>Check that the tool returns prices and daily changes for both ETFs.</p>
 
         <hr>
 
@@ -432,14 +425,14 @@ market_overview = get_market_overview()</code></pre>
         <table>
             <thead><tr><th>Indicator</th><th>Notes</th></tr></thead>
             <tbody>
-                <tr><td>S&amp;P 500</td><td>Daily change</td></tr>
-                <tr><td>NASDAQ</td><td>Tech-heavy direction</td></tr>
-                <tr><td>VIX</td><td>Volatility regime</td></tr>
+                <tr><td>SPY</td><td>Daily change for the S&amp;P 500 ETF</td></tr>
+                <tr><td>QQQ</td><td>Daily change for the Nasdaq-100 ETF</td></tr>
+                <tr><td>IWM</td><td>Daily change for the Russell 2000 ETF</td></tr>
             </tbody>
         </table>
 
         <div class="highlight-box">
-            <strong>💡</strong> A VIX above 30 is generally interpreted as an "elevated" regime — it's a rough reference, not an absolute threshold.
+            <strong>💡</strong> The report also shows how many stocks met the volume-surge and uptrend criteria.
         </div>
 
         <h3>Step 2: Sector performance</h3>
@@ -458,7 +451,7 @@ volume_surge_stocks = volume_surge_screener()</code></pre>
         <h3>Sample morning-routine prompt</h3>
 <pre><code>Summarize today's market for me:
 
-1. Major index changes (S&amp;P 500, NASDAQ, VIX)
+1. Daily changes for SPY, QQQ and IWM
 2. The 3 strongest and 3 weakest sectors
 3. Names with relative volume of 2x or more AND a price move of 3% or more
 
@@ -483,7 +476,7 @@ reversal_candidates = trend_reversion_screener()</code></pre>
 
         <h3>What to track each week</h3>
         <ol>
-            <li>Weekly index performance and VIX shifts</li>
+            <li>Weekly performance of SPY, QQQ and IWM</li>
             <li>Sector rotation and which sectors lead vs. lag</li>
             <li>Top movers, new highs / new lows</li>
             <li>Next week's known catalysts (earnings, economic data, FOMC, etc.)</li>
@@ -719,7 +712,7 @@ Sort by yield. If consecutive-dividend-increase years are available, include tha
         <h3>7.1 Pre-day-trade check</h3>
 <pre><code>Run my pre-trade checklist:
 
-1. Market overview (S&amp;P 500, NASDAQ, VIX)
+1. Market overview (SPY, QQQ, IWM)
 2. Volume-surge names (relative volume &gt;= 2x AND |price change| &gt;= 3%)
 3. Top 3 strongest / weakest sectors
 4. Major news driving today's tape
@@ -754,7 +747,7 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
         <table>
             <thead><tr><th>Category</th><th>Tool</th><th>Purpose</th></tr></thead>
             <tbody>
-                <tr><td>Market overview</td><td><code>get_market_overview</code></td><td>Major indices / VIX / sentiment</td></tr>
+                <tr><td>Market overview</td><td><code>get_market_overview</code></td><td>ETF quotes and screening counts</td></tr>
                 <tr><td>Market overview</td><td><code>get_sector_performance</code></td><td>Sector performance</td></tr>
                 <tr><td>Market overview</td><td><code>get_industry_performance</code></td><td>Industry performance</td></tr>
                 <tr><td>Screening</td><td><code>volume_surge_screener</code></td><td>Volume-surge names</td></tr>
@@ -799,7 +792,9 @@ Add suggestions for adjusting my long-term positioning.</code></pre>
             <li>Keep <code>FINVIZ_API_KEY</code> and <code>EDGAR_USER_AGENT</code> in environment variables or a protected client config; never paste them into chat or commit them.</li>
             <li>Never share authenticated URLs. Browser screener links must not contain <code>auth=</code> parameters.</li>
             <li>The <code>finviz-mcp-server doctor</code> command reports missing/rejected credentials without printing the key.</li>
-            <li>For Docker or remote HTTP/SSE, use <code>MCP_TRANSPORT=sse</code> (or <code>streamable-http</code>), keep <code>MCP_HOST=127.0.0.1</code> unless intentionally exposing the service, and configure <code>MCP_ALLOWED_HOSTS</code>/<code>MCP_ALLOWED_ORIGINS</code> for external hostnames. Put TLS and authentication in a reverse proxy when exposing beyond localhost.</li>
+            <li>For local SSE or Streamable HTTP on the host, select <code>MCP_TRANSPORT=sse</code> or <code>MCP_TRANSPORT=streamable-http</code> and keep <code>MCP_HOST=127.0.0.1</code>.</li>
+            <li>For Docker with a published port, pass <code>-e MCP_TRANSPORT=sse -e MCP_HOST=0.0.0.0</code> to <code>docker run</code> so the service listens on the container network. Publish the port only on the host’s loopback interface with <code>-p 127.0.0.1:8000:8000</code>.</li>
+            <li>For external access, configure <code>MCP_ALLOWED_HOSTS</code> and <code>MCP_ALLOWED_ORIGINS</code> and use a reverse proxy with TLS and authentication.</li>
             <li>Behind a reverse proxy the Host header the server sees may differ from the bind port (for example <code>Host: your-domain.example</code> on 443 while the server binds 8000). Add the public form to <code>MCP_ALLOWED_HOSTS</code>; a <code>:*</code> suffix such as <code>your-domain.example:*</code> allows any port. Set <code>MCP_ALLOWED_ORIGINS</code> to the site origin, for example <code>https://your-domain.example</code>.</li>
             <li>The server validates Host/Origin headers for HTTP/SSE to reduce DNS-rebinding risk; loopback hosts are allowed by default.</li>
         </ul>
