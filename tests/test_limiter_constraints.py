@@ -11,7 +11,9 @@ def test_edgar_limiter_constraints():
     metadata = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     requirements = (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
     for entries in (metadata["project"]["dependencies"], requirements):
-        limiter = next(Requirement(s) for s in entries if s.startswith("pyrate-limiter"))
+        limiter = next(
+            Requirement(s) for s in entries if s.startswith("pyrate-limiter")
+        )
         assert "3.1.0" in limiter.specifier
         assert "4.0.0" not in limiter.specifier
         assert "4.6.0" not in limiter.specifier
