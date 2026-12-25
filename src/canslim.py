@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence
 
 from .models import StockData
+from .utils.formatters import format_screener_footer
 
 WEIGHTS = {
     "C": 0.15,
@@ -369,15 +370,5 @@ def format_canslim_report(
             f"{scores['S']:.0f} | {scores['L']:.0f} | {scores['I']:.0f} | "
             f"{scores['M']:.0f} | {row.weakest} |"
         )
-    if rows:
-        tickers = ",".join(row.stock.ticker for row in rows)
-        lines.extend(
-            [
-                "",
-                "Chart check (Finviz, no credentials):",
-                f"https://finviz.com/screener.ashx?v=111&t={tickers}",
-            ]
-        )
-    else:
-        lines.extend(["", "No stocks passed the criteria."])
+    lines.extend(format_screener_footer([row.stock.ticker for row in rows]))
     return lines

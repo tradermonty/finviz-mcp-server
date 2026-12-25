@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .models import StockData
+from .utils.formatters import format_screener_footer
 
 WEIGHTS = {
     "Gap": 0.25,
@@ -313,15 +314,5 @@ def format_earnings_trade_report(
             f"{price} | {gap_text} | {trend_text} | {volume_text} | {ma200_text} | "
             f"{ma50_text} | {row.composite:.1f} | {row.grade} | {row.weakest} |"
         )
-    if rows:
-        tickers = ",".join(row.stock.ticker for row in rows)
-        lines.extend(
-            [
-                "",
-                "Chart check (Finviz, no credentials):",
-                f"https://finviz.com/screener.ashx?v=111&t={tickers}",
-            ]
-        )
-    else:
-        lines.extend(["", "No stocks passed the criteria."])
+    lines.extend(format_screener_footer([row.stock.ticker for row in rows]))
     return lines

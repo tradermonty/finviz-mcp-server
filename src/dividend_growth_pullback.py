@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Iterable, List, Sequence, Tuple
 
 from .models import StockData
+from .utils.formatters import format_screener_footer
 
 
 @dataclass(frozen=True)
@@ -210,15 +211,5 @@ def format_dividend_growth_pullback_report(
             f"{price} | {yield_text} | {rsi_text} | {roe_text} | {margin_text} | "
             f"{debt_text} | {pe_text} | {pb_text} | {row.score:.1f} | {row.verdict} | {flags} |"
         )
-    if rows:
-        tickers = ",".join(row.stock.ticker for row in rows)
-        lines.extend(
-            [
-                "",
-                "Chart check (Finviz, no credentials):",
-                f"https://finviz.com/screener.ashx?v=111&t={tickers}",
-            ]
-        )
-    else:
-        lines.extend(["", "No stocks passed the criteria."])
+    lines.extend(format_screener_footer([row.stock.ticker for row in rows]))
     return lines

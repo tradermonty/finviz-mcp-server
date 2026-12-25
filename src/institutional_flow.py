@@ -7,6 +7,7 @@ from datetime import date, datetime
 from typing import Iterable, List, Optional, Sequence, Tuple
 
 from .models import StockData
+from .utils.formatters import format_screener_footer
 
 
 @dataclass(frozen=True)
@@ -272,15 +273,5 @@ def format_institutional_flow_report(
             f"{price} | {row.composite:.1f} | {row.signal} | {ownership} | "
             f"{transaction} | {insider} | {perf} | {ipo_date} | {flags} |"
         )
-    if rows:
-        tickers = ",".join(row.stock.ticker for row in rows)
-        lines.extend(
-            [
-                "",
-                "Chart check (Finviz, no credentials):",
-                f"https://finviz.com/screener.ashx?v=111&t={tickers}",
-            ]
-        )
-    else:
-        lines.extend(["", "No stocks passed the criteria."])
+    lines.extend(format_screener_footer([row.stock.ticker for row in rows]))
     return lines
