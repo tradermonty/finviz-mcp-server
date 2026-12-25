@@ -7,7 +7,7 @@ from typing import Iterable, List, Sequence, Tuple
 
 from .constants import SECTOR_VALUES
 from .models import StockData
-from .utils.formatters import format_large_number
+from .utils.formatters import format_large_number, format_screener_footer
 
 SECTOR_REVIEW_SECTORS = frozenset({"Financial", "Real Estate", "Utilities"})
 
@@ -165,15 +165,5 @@ def format_kanchi_dividend_report(
             f"{price} | {yield_text} | {pe_text} | {pb_text} | {row.pe_pb:.1f} | "
             f"{payout_text} | {roe_text} | {de_text} | {mcap} | {row.verdict} | {flags} |"
         )
-    if rows:
-        tickers = ",".join(row.stock.ticker for row in rows)
-        lines.extend(
-            [
-                "",
-                "Chart check (Finviz, no credentials):",
-                f"https://finviz.com/screener.ashx?v=111&t={tickers}",
-            ]
-        )
-    else:
-        lines.extend(["", "No stocks passed the criteria."])
+    lines.extend(format_screener_footer([row.stock.ticker for row in rows]))
     return lines

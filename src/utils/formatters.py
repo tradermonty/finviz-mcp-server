@@ -1,6 +1,17 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from ..models import NewsData, SectorPerformance, StockData
+
+
+def format_screener_footer(tickers: Sequence[str]) -> List[str]:
+    """Render the report's already ranked and limited tickers verbatim."""
+    if not tickers:
+        return ["", "No stocks passed the criteria."]
+    return [
+        "",
+        "Chart check (Finviz, no credentials):",
+        f"https://finviz.com/screener.ashx?v=111&t={','.join(tickers)}",
+    ]
 
 
 def format_stock_data_table(

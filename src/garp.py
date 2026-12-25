@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Iterable, List, Sequence, Tuple
 
 from .models import StockData
+from .utils.formatters import format_screener_footer
 
 
 @dataclass(frozen=True)
@@ -290,15 +291,5 @@ def format_garp_report(
             f"{row.valuation_score:.1f} | {row.quality_score:.1f} | {fpe} | {peg} | "
             f"{pfcf} | {eps_y} | {eps_5y} | {sales_5y} | {roe} | {margin} | {debt} | {flags} |"
         )
-    if rows:
-        tickers = ",".join(row.stock.ticker for row in rows)
-        lines.extend(
-            [
-                "",
-                "Chart check (Finviz, no credentials):",
-                f"https://finviz.com/screener.ashx?v=111&t={tickers}",
-            ]
-        )
-    else:
-        lines.extend(["", "No stocks passed the criteria."])
+    lines.extend(format_screener_footer([row.stock.ticker for row in rows]))
     return lines
