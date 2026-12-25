@@ -3,14 +3,17 @@ from typing import Any, Dict, List, Optional, Sequence
 from ..models import NewsData, SectorPerformance, StockData
 
 
-def format_screener_footer(tickers: Sequence[str]) -> List[str]:
+def format_screener_footer(
+    tickers: Sequence[str], *, charts: bool = False
+) -> List[str]:
     """Render the report's already ranked and limited tickers verbatim."""
     if not tickers:
         return ["", "No stocks passed the criteria."]
+    view = 211 if charts else 111
     return [
         "",
         "Chart check (Finviz, no credentials):",
-        f"https://finviz.com/screener.ashx?v=111&t={','.join(tickers)}",
+        f"https://finviz.com/screener.ashx?v={view}&t={','.join(tickers)}",
     ]
 
 

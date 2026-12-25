@@ -54,7 +54,10 @@ from .kanchi_dividend import (
     format_kanchi_dividend_report,
     rank_kanchi_dividends,
 )
+from .relative_strength import FIELDS as RS_FIELDS
+from .relative_strength import WEIGHTS as RS_WEIGHTS
 from .relative_strength import (
+    RankingMode,
     build_relative_strength_filters,
     format_relative_strength_report,
     rank_relative_strength,
@@ -4049,15 +4052,20 @@ def relative_strength_screener(
     min_price: Union[int, float, str] = 10,
     min_avg_volume: Union[str, int, float] = "o500",
     max_results: int = 30,
+    ranking_mode: RankingMode = "classic",
 ) -> List[TextContent]:
     """Select stocks beating a benchmark on both 3-month and 6-month performance.
 
     The candidate universe is the union of Finviz's top 500 stocks by 3M
     performance and top 500 by 6M performance under the supplied liquidity
-    filters. Exclude the benchmark and rank complete observations by average
+    filters. Exclude the benchmark and rank complete observations by weighted
     excess return in percentage points. Numeric volume inputs are in shares.
+    The chart link includes the final selection. Weights are percentages:
+    classic (3M/6M) 50/50, short_term and medium_term (1M/3M/6M)
+    50/30/20 and 20/40/40 respectively, long_term (3M/6M/12M) 40/30/30.
 
     Args:
+        ranking_mode: classic (default), short_term, medium_term or long_term.
         benchmark_ticker: Benchmark ticker (default SPY).
         market_cap: Finviz market-cap filter (default smallover).
         min_price: Price in dollars or a Finviz price preset (default 10).
@@ -4071,19 +4079,21 @@ def relative_strength_screener(
             raise ValueError("max_results must be between 1 and 100")
 
         filters = build_relative_strength_filters(market_cap, min_price, min_avg_volume)
+        periods = RS_WEIGHTS[ranking_mode]
+        fields = [RS_FIELDS[period][0] for period in periods]
+        required = tuple(RS_FIELDS[period][1] for period in periods)
         benchmark = (
-            finviz_client.get_stock_fundamentals(
-                benchmark_ticker.upper(), ["performance_3m", "performance_6m"]
-            )
-            or {}
+            finviz_client.get_stock_fundamentals(benchmark_ticker.upper(), fields) or {}
         )
         try:
-            benchmark_3m = float(benchmark["performance_3m"])
-            benchmark_6m = float(benchmark["performance_6m"])
+            returns = {
+                period: float(benchmark[RS_FIELDS[period][0]]) for period in periods
+            }
         except (KeyError, TypeError, ValueError, OverflowError):
             raise ValueError(
-                f"Could not retrieve 3M/6M performance for benchmark {benchmark_ticker}."
+                f"Could not retrieve {'/'.join(periods)} performance for benchmark {benchmark_ticker}."
             ) from None
+        benchmark_extra = returns.get("1M", returns.get("12M"))
 
         # Fetch each screen lazily, after the benchmark passes validation.
         candidates = (
@@ -4093,18 +4103,26 @@ def relative_strength_screener(
                 filters,
                 order=order,
                 max_results=500,
-                required_columns=("Performance (Quarter)", "Performance (Half Year)"),
+                required_columns=required,
             )
         )
         ranked = rank_relative_strength(
             candidates,
-            benchmark_3m,
-            benchmark_6m,
-            max_results,
+            returns["3M"],
+            returns["6M"],
+            ranking_mode=ranking_mode,
+            benchmark_extra=benchmark_extra,
+            max_results=max_results,
             benchmark_ticker=benchmark_ticker,
         )
         lines = format_relative_strength_report(
-            ranked, benchmark_ticker, benchmark_3m, benchmark_6m, filters
+            ranked,
+            benchmark_ticker,
+            returns["3M"],
+            returns["6M"],
+            filters,
+            ranking_mode=ranking_mode,
+            benchmark_extra=benchmark_extra,
         )
         return [TextContent(type="text", text="\n".join(lines))]
     except FinvizError:

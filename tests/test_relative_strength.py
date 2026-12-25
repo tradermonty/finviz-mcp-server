@@ -214,3 +214,91 @@ async def test_relative_strength_screener_rejects_bad_benchmark():
         await server_module.server.call_tool(
             "relative_strength_screener", {"benchmark_ticker": "BAD!"}
         )
+
+
+@pytest.mark.parametrize(
+    "mode,winner,score",
+    [
+        ("classic", "AAA", "+30.00pt"),
+        ("short_term", "BBB", "+28.00pt"),
+        ("medium_term", "CCC", "+22.80pt"),
+        ("long_term", "DDD", "+33.50pt"),
+    ],
+)
+async def test_mode_changes_winner_and_chart_after_ranking(
+    exports, mode, winner, score
+):
+    headers = PERFORMANCE + ",Performance (Month),Performance (Year)"
+    exports["SPY"] = (
+        exports["SPY"]
+        .replace(PERFORMANCE, headers)
+        .replace("-5.96%,-2.28%", "5%,10%,2%,20%")
+    )
+    exports["-perf13w"] = _stocks(
+        ("AAA", "15%,60%,-8%,10%"),
+        ("BBB", "25%,20%,42%,20%"),
+        ("FAIL3", "5%,99%,200%,500%"),
+        headers=headers,
+    )
+    exports["-perf26w"] = _stocks(
+        ("CCC", "20%,35%,36%,20%"),
+        ("DDD", "10%,15%,2%,120%"),
+        ("FAIL6", "99%,10%,200%,500%"),
+        headers=headers,
+    )
+    text = await _screen(ranking_mode=mode, max_results=1)
+    assert f"Ranking: {mode} " in text
+    assert f"| 1 | {winner} |" in text
+    assert f"| {score} |" in text
+    assert text.splitlines()[-1] == f"https://finviz.com/screener.ashx?v=211&t={winner}"
+    if mode == "classic":
+        assert text == await _screen(max_results=1)
+    elif mode == "long_term":
+        assert "12M: +20.00%" in text and "12M Excess" in text
+    else:
+        assert "1M: +2.00%" in text and "1M Excess" in text
+
+
+@pytest.mark.parametrize("first,second", [("ABC.B", "ABC.A"), ("ABC.A", "ABC.B")])
+async def test_rs_chart_preserves_ties_and_share_class_at_cutoff(
+    exports, first, second
+):
+    exports["-perf13w"] = _stocks(("ZED", "10%,10%"), (first, "10%,10%"))
+    exports["-perf26w"] = _stocks((second, "10%,10%"), ("ZED", "10%,10%"))
+    link = "https://finviz.com/screener.ashx?v=211&t="
+    assert (await _screen(max_results=2)).splitlines()[-1] == f"{link}ZED,{first}"
+    assert (await _screen()).splitlines()[-1] == f"{link}ZED,{first},{second}"
+    exports["-perf13w"] = exports["-perf26w"] = _stocks()
+    assert "screener.ashx" not in await _screen()
+
+
+@pytest.mark.parametrize(
+    "mode,period",
+    [("short_term", "Month"), ("medium_term", "Month"), ("long_term", "Year")],
+)
+async def test_extra_return_required_only_for_selected_mode(exports, mode, period):
+    with pytest.raises(ToolError, match="(?i)benchmark"):
+        await _screen(ranking_mode=mode)
+    server_module.finviz_screener._make_request.assert_not_called()
+    headers = PERFORMANCE + f",Performance ({period})"
+    exports["SPY"] = (
+        exports["SPY"]
+        .replace(PERFORMANCE, headers)
+        .replace("-5.96%,-2.28%", "1%,2%,3%")
+    )
+    with pytest.raises(ToolError, match=period):
+        await _screen(ranking_mode=mode)
+    exports["-perf13w"] = _stocks(
+        ("AAA", "99%,99%,-"), ("BAD", "80%,80%,inf%"), headers=headers
+    )
+    exports["-perf26w"] = _stocks(("AAA", "2%,3%,4%"), headers=headers)
+    text = await _screen(ranking_mode=mode)
+    assert "| 1 | AAA |" in text and "| +1.00pt |" in text
+    assert "BAD" not in text and "99.00%" not in text
+
+
+async def test_unknown_ranking_mode_stops_before_fetch(exports):
+    with pytest.raises(ToolError, match="ranking_mode"):
+        await _screen(ranking_mode="unknown")
+    server_module.finviz_client._make_request.assert_not_called()
+    server_module.finviz_screener._make_request.assert_not_called()

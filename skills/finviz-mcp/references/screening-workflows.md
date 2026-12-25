@@ -8,7 +8,7 @@ Call `relative_strength_screener` with these arguments.
 {"benchmark_ticker": "SPY", "max_results": 10}
 ```
 
-The default filters are small cap or larger (`smallover`), price over $10 and average volume over 500,000 shares (`o500`). Report both windows and rank by average excess return in percentage points. Candidates come from the union of the top 500 for each window under the applied filters. Only stocks beating SPY in both windows qualify. Avoid claiming full-universe percentiles. A request for a different window needs another data source.
+The default filters are small cap or larger (`smallover`), price over $10 and average volume over 500,000 shares (`o500`). Report both windows and rank by average excess return in percentage points. Candidates come from the union of the top 500 for each window under the applied filters. Only stocks beating SPY in both windows qualify. Avoid claiming full-universe percentiles. The default `ranking_mode="classic"` weights 3M/6M excess 50/50. For 1M/3M/6M use `short_term` (50/30/20) or `medium_term` (20/40/40). For 3M/6M/12M use `long_term` (40/30/30). Keep the same 3M and 6M eligibility rule in every mode. Only complete observations for the chosen windows are scored. Include the returned Finviz chart link when there are matches.
 
 ## “Find ten dividend growers that pulled back and look inexpensive”
 

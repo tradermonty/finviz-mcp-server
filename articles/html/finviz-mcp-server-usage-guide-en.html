@@ -682,8 +682,10 @@ Sort by yield. If consecutive-dividend-increase years are available, include tha
         </div>
 
         <h3>5.4 Relative strength against SPY</h3>
-        <p>After applying the market cap, price and average volume criteria, the tool combines the top 500 stocks by three-month return with the top 500 by six-month return. It keeps stocks that beat SPY over both periods and ranks them by the mean of their two excess returns in percentage points.</p>
+        <p>After applying the market cap, price and average volume criteria, the tool combines the top 500 stocks by three-month return with the top 500 by six-month return. It keeps stocks that beat SPY over both periods and by default ranks them by the mean of their two excess returns in percentage points.</p>
+        <p>The default <code>classic</code> weights 3M/6M excess returns 50/50. For 1M/3M/6M choose <code>short_term</code> (50/30/20) or <code>medium_term</code> (20/40/40). For 3M/6M/12M choose <code>long_term</code> (40/30/30). The 3M and 6M requirements stay the same. The chart link includes only the final selection.</p>
 <pre><code>leaders = relative_strength_screener(
+    ranking_mode="classic",
     benchmark_ticker="SPY",
     market_cap="smallover",
     min_price=10,

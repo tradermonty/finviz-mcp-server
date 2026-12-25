@@ -6,11 +6,27 @@ import math
 import re
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Collection, Iterable, List
+from typing import Collection, Iterable, List, Literal
 
 from .constants import AVERAGE_VOLUME_VALUES, MARKET_CAP_VALUES, PRICE_VALUES
 from .models import StockData
-from .utils.formatters import format_large_number
+from .utils.formatters import format_large_number, format_screener_footer
+
+RankingMode = Literal["classic", "short_term", "medium_term", "long_term"]
+
+# Integer percentages in display order. Only request data used by the mode.
+WEIGHTS: dict[RankingMode, dict[str, int]] = {
+    "classic": {"3M": 50, "6M": 50},
+    "short_term": {"1M": 50, "3M": 30, "6M": 20},
+    "medium_term": {"1M": 20, "3M": 40, "6M": 40},
+    "long_term": {"3M": 40, "6M": 30, "12M": 30},
+}
+FIELDS = {
+    "1M": ("performance_1m", "Performance (Month)"),
+    "3M": ("performance_3m", "Performance (Quarter)"),
+    "6M": ("performance_6m", "Performance (Half Year)"),
+    "12M": ("performance_1y", "Performance (Year)"),
+}
 
 
 @dataclass(frozen=True)
@@ -18,7 +34,12 @@ class RelativeStrengthRow:
     stock: StockData
     excess_3m: float
     excess_6m: float
-    average_excess: float
+    score: float
+    extra_excess: float | None = None
+
+    @property
+    def average_excess(self) -> float:
+        return (self.excess_3m + self.excess_6m) / 2
 
 
 def rank_relative_strength(
@@ -28,10 +49,16 @@ def rank_relative_strength(
     max_results: int,
     *,
     benchmark_ticker: str = "",
+    ranking_mode: RankingMode = "classic",
+    benchmark_extra: float | None = None,
 ) -> List[RelativeStrengthRow]:
-    """Return candidates beating the benchmark on both 3M and 6M performance."""
+    """Keep the 3M/6M eligibility gate fixed across all scoring modes."""
+    weights = WEIGHTS[ranking_mode]
+    extra = next((p for p in weights if p not in ("3M", "6M")), None)
     if not (math.isfinite(benchmark_3m) and math.isfinite(benchmark_6m)):
         raise ValueError("Benchmark 3M/6M performance must be finite")
+    if extra and (benchmark_extra is None or not math.isfinite(benchmark_extra)):
+        raise ValueError(f"Benchmark {extra} performance must be finite")
 
     benchmark = benchmark_ticker.strip().upper()
     seen: set[str] = set()
@@ -49,23 +76,33 @@ def rank_relative_strength(
         ):
             incomplete = True
             continue
-        # Use the first complete observation, never mix two snapshots.
-        seen.add(ticker)
         excess_3m = stock.performance_3m - benchmark_3m
         excess_6m = stock.performance_6m - benchmark_6m
+        score = (excess_3m + excess_6m) / 2
+        extra_excess = None
+        if extra and benchmark_extra is not None:
+            value = getattr(stock, FIELDS[extra][0])
+            if value is None or not math.isfinite(value):
+                incomplete = True
+                continue
+            extra_excess = value - benchmark_extra
+            score = (
+                weights["3M"] * excess_3m
+                + weights["6M"] * excess_6m
+                + weights[extra] * extra_excess
+            ) / 100
+        # Use the first complete observation, never mix two snapshots.
+        seen.add(ticker)
         if excess_3m <= 0 or excess_6m <= 0:
             continue
         ranked.append(
-            RelativeStrengthRow(
-                stock=stock,
-                excess_3m=excess_3m,
-                excess_6m=excess_6m,
-                average_excess=(excess_3m + excess_6m) / 2,
-            )
+            RelativeStrengthRow(stock, excess_3m, excess_6m, score, extra_excess)
         )
     if incomplete and not seen:
-        raise ValueError("No candidates have usable 3M and 6M performance data")
-    ranked.sort(key=lambda row: row.average_excess, reverse=True)
+        raise ValueError(
+            "No candidates have usable " + "/".join(weights) + " performance data"
+        )
+    ranked.sort(key=lambda row: row.score, reverse=True)
     return ranked[:max_results]
 
 
@@ -75,44 +112,77 @@ def format_relative_strength_report(
     benchmark_3m: float,
     benchmark_6m: float,
     filters: str,
+    *,
+    ranking_mode: RankingMode = "classic",
+    benchmark_extra: float | None = None,
 ) -> List[str]:
-    """Format the relative-strength ranking for MCP output."""
+    """Show the inputs to the score and chart only the ranked output."""
+    weights = WEIGHTS[ranking_mode]
+    extra = next((p for p in weights if p not in ("3M", "6M")), None)
+    benchmark_line = f"Benchmark 3M: {benchmark_3m:+.2f}% | 6M: {benchmark_6m:+.2f}%"
+    columns = [
+        "#",
+        "Ticker",
+        "Company",
+        "Sector",
+        "Price",
+        "3M",
+        "6M",
+        "3M Excess",
+        "6M Excess",
+    ]
+    if extra and benchmark_extra is not None:
+        benchmark_line += f" | {extra}: {benchmark_extra:+.2f}%"
+        columns.extend([extra, f"{extra} Excess"])
+    columns.extend(["Weighted Excess" if extra else "Avg Excess", "MCap"])
+    mix = ", ".join(f"{period} {weight}%" for period, weight in weights.items())
     lines = [
         f"Relative Strength vs {benchmark_ticker.upper()}",
         "=" * 100,
-        f"Benchmark 3M: {benchmark_3m:+.2f}% | 6M: {benchmark_6m:+.2f}%",
+        benchmark_line,
+        f"Ranking: {ranking_mode} ({mix})",
         f"Filters: {filters}",
         f"Selected: {len(rows)}",
         "",
-        "| # | Ticker | Company | Sector | Price | 3M | 6M | 3M Excess | 6M Excess | Avg Excess | MCap |",
-        "|---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| " + " | ".join(columns) + " |",
+        "|---:|---|---|---|" + "---:|" * (len(columns) - 4),
     ]
     for index, row in enumerate(rows, 1):
         stock = row.stock
         price = f"${stock.price:.2f}" if stock.price is not None else "N/A"
-        p3 = (
-            f"{stock.performance_3m:+.2f}%"
-            if stock.performance_3m is not None
-            else "N/A"
-        )
-        p6 = (
-            f"{stock.performance_6m:+.2f}%"
-            if stock.performance_6m is not None
-            else "N/A"
-        )
         mcap = (
             f"${format_large_number(stock.market_cap * 1e6)}"
             if stock.market_cap
             else "N/A"
         )
-        lines.append(
-            f"| {index} | {stock.ticker} | {stock.company_name} | {stock.sector} | "
-            f"{price} | {p3} | {p6} | {row.excess_3m:+.2f}pt | "
-            f"{row.excess_6m:+.2f}pt | {row.average_excess:+.2f}pt | {mcap} |"
+        cells = [
+            str(index),
+            stock.ticker,
+            stock.company_name,
+            stock.sector,
+            price,
+            f"{stock.performance_3m:+.2f}%",
+            f"{stock.performance_6m:+.2f}%",
+            f"{row.excess_3m:+.2f}pt",
+            f"{row.excess_6m:+.2f}pt",
+        ]
+        if extra:
+            cells.extend(
+                [
+                    f"{getattr(stock, FIELDS[extra][0]):+.2f}%",
+                    f"{row.extra_excess:+.2f}pt",
+                ]
+            )
+        cells.extend([f"{row.score:+.2f}pt", mcap])
+        lines.append("| " + " | ".join(cells) + " |")
+    if rows:
+        lines.extend(
+            format_screener_footer([row.stock.ticker for row in rows], charts=True)
         )
-    if not rows:
-        lines.append("")
-        lines.append("No stocks beat the benchmark on both 3M and 6M performance.")
+    else:
+        lines.extend(
+            ["", "No stocks beat the benchmark on both 3M and 6M performance."]
+        )
     return lines
 
 

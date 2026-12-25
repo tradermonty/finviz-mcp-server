@@ -684,8 +684,10 @@ reit_results = custom_screener(
         </div>
 
         <h3>5.4 SPY と比較して相対的に強い銘柄を探す</h3>
-        <p>時価総額・株価・平均出来高の条件を満たす銘柄から、3カ月リターン上位500銘柄と6カ月リターン上位500銘柄を集め、重複を除きます。両期間で SPY を上回った銘柄を、各期間の超過リターン（パーセントポイント）の平均が高い順に表示します。</p>
+        <p>時価総額・株価・平均出来高の条件を満たす銘柄から、3カ月リターン上位500銘柄と6カ月リターン上位500銘柄を集め、重複を除きます。両期間で SPY を上回った銘柄を、既定では各期間の超過リターン（パーセントポイント）の平均が高い順に表示します。</p>
+        <p>既定の <code>classic</code> は3・6カ月の超過リターンを50%ずつ配分します。1・3・6カ月なら <code>short_term</code>（50/30/20%）または <code>medium_term</code>（20/40/40%）、3・6・12カ月なら <code>long_term</code>（40/30/30%）を指定できます。全方式で3・6カ月の採用条件は共通です。チャート一覧リンクには最終選定銘柄だけが入ります。</p>
 <pre><code>leaders = relative_strength_screener(
+    ranking_mode="classic",
     benchmark_ticker="SPY",
     market_cap="smallover",
     min_price=10,
