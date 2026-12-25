@@ -548,8 +548,11 @@ Select stocks beating a benchmark on both 3-month and 6-month performance.
 
     The candidate universe is the union of Finviz's top 500 stocks by 3M
     performance and top 500 by 6M performance under the supplied liquidity
-    filters. Exclude the benchmark and rank complete observations by average
+    filters. Exclude the benchmark and rank complete observations by weighted
     excess return in percentage points. Numeric volume inputs are in shares.
+    The chart link includes the final selection. Weights are percentages:
+    classic (3M/6M) 50/50, short_term and medium_term (1M/3M/6M)
+    50/30/20 and 20/40/40 respectively, long_term (3M/6M/12M) 40/30/30.
 
 | Parameter | Type | Required | Default |
 |---|---|---|---|
@@ -558,6 +561,7 @@ Select stocks beating a benchmark on both 3-month and 6-month performance.
 | `min_price` | `integer \| number \| string` | no | `10` |
 | `min_avg_volume` | `integer \| number \| string` | no | `o500` |
 | `max_results` | `integer` | no | `30` |
+| `ranking_mode` | `string` | no | `classic` |
 
 ## `kanchi_dividend_screener`
 
