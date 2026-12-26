@@ -33,10 +33,12 @@
 
 `docs/dev/module-architecture.md` の目標に対して依然として大きい。ドメイン別に tool 登録を分割する。
 
-- [ ] ツール登録をドメイン別モジュールへ抽出（例: `src/tools/screeners.py`、`src/tools/earnings.py`、`src/tools/sec_edgar.py`、`src/tools/fundamentals.py`）
+- [x] SEC/EDGAR ツールハンドラ 9 本を `src/tools/sec_edgar.py` へ抽出（#141、公開契約・登録順・48 ツール数は不変）
+- [ ] 次の候補: fundamentals（`get_stock_fundamentals` / `get_multiple_stocks_fundamentals` / `_etf_fundamental_lines`）を `src/tools/fundamentals.py` へ抽出
+- [ ] 残りのドメインを `src/tools/screeners.py`、`src/tools/earnings.py` などへ抽出
 - [ ] `src/server.py` は FastMCP インスタンス生成・共通ヘルパー・import 再エクスポートに限定
-- [ ] 公開 MCP ツール名・シグネチャ・出力形式の回帰テストを維持（既存テストで pin）
-- [ ] 行数とモジュール責任を `docs/dev/module-architecture.md` に反映
+- [x] 公開 MCP ツール名・シグネチャ・出力形式の回帰テストを維持（既存テストで pin）
+- [x] 行数とモジュール責任を `docs/dev/module-architecture.md` に反映
 
 ### 2. スクリーナー間のレポート整形の共通化
 
