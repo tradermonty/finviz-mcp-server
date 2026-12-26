@@ -6,6 +6,7 @@
 |---|---|---|
 | `src/server.py` | MCPServer tool registration, validation, orchestration | Keep tool contracts in one place; extract formatting/transport helpers as they grow |
 | `src/server_formatters.py` | Earnings/screening text formatting and browser URL generation | Formatting-only, independently testable |
+| `src/tools/sec_edgar.py` | SEC filing and EDGAR tool handlers and registration | Tool handlers for one domain; dependencies injected by `server.py` |
 | `src/finviz_client/base.py` | HTTP session, retries, rate limiting, CSV fetch/parse, field mapping | Transport and data-contract owner |
 | `src/finviz_client/filter_builder.py` | Filter dictionary to Finviz parameter conversion | Pure conversion mixin; no network I/O |
 | `src/cli.py` | `setup` / `doctor` / `uninstall` / `install-skill` / `serve` dispatch | Client configuration and diagnostics |
@@ -26,11 +27,12 @@
 
 - New or substantially changed modules should stay below roughly 1,500 lines; larger legacy modules should be split by the responsibility above when touched.
 
-Current sizes (2026-12-20, main at `19e082c`):
+Current sizes (2026-12-25, after SEC/EDGAR extraction):
 
 | Module | Lines | Status |
 |---|---:|---|
-| `src/server.py` | 4,647 | Above target — remaining extraction tracked in `REFACTORING_TODO.md` |
+| `src/server.py` | 3,855 | Above target — remaining extraction tracked in `REFACTORING_TODO.md` |
+| `src/tools/sec_edgar.py` | 910 | Within target |
 | `src/finviz_client/base.py` | 1,494 | Within target after filter conversion moved out |
 | `src/server_formatters.py` | 969 | Within target |
 | `src/finviz_client/filter_builder.py` | 887 | Within target |
@@ -41,13 +43,16 @@ Current sizes (2026-12-20, main at `19e082c`):
 - Response formatting moved from `server.py` to `src/server_formatters.py`; `server.py` re-exports the previous helper names so existing imports keep working.
 - CLI, transport security, request context, skill installer and server instructions live in their own modules.
 - Public MCP tool names, signatures and response formats were preserved throughout.
+- SEC filing and EDGAR tool handlers (9 tools) moved from `server.py` to `src/tools/sec_edgar.py` (#141). `server.py` injects the Finviz SEC client, lazy EDGAR client and diagnostics helpers, registers the tools in the original position and re-exports the function names; tool schemas, descriptions, error mappings and the 48-tool registration count were verified unchanged.
 
 ## Remaining Work
 
-- Split `src/server.py` by domain (screeners, earnings, SEC/EDGAR, fundamentals) toward the ~1,500-line target.
+- Next candidate domain: extract fundamentals tools (`get_stock_fundamentals`, `get_multiple_stocks_fundamentals`, `_etf_fundamental_lines`) into `src/tools/fundamentals.py`.
+- Then split the remaining domains (screeners, earnings, market/news) toward the ~1,500-line target.
 - Optionally extract HTTP retry and CSV parsing from `base.py` when it is next touched.
 - See `REFACTORING_TODO.md` for the prioritized task list.
 
 ## History
 
+- 2026-12-25: Extracted SEC/EDGAR tools to `src/tools/sec_edgar.py` (#141); next candidate domain is fundamentals. `server.py` is down to 3,855 lines.
 - 2026-12-20: Recorded current sizes after #100, #105, #125, #129 and #130 merged. `base.py` is now within the size target; `server.py` remains above it.
