@@ -27,16 +27,25 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
   (Claude, ChatGPT). Other redirect URIs are rejected at registration.
 - **PKCE** is enforced by the MCP SDK.
 
-### Known limits (PoC)
+### Limits and revocation
 
-- Tokens cannot be revoked one by one. Access tokens last 1 hour; refresh tokens
-  last 30 days. Prepending a new key while keeping the old key second keeps
-  existing tokens valid until they expire. Removing the old key invalidates
-  every token encrypted with it.
-- The per-user rate limit is per instance, not global.
-- Key verification on `/connect` is limited per client IP per instance (default
-  10 attempts per minute). Other instances do not share the counter.
-- Changing your Finviz key means reconnecting the connector.
+All replicas share limits and revocation state in `FINVIZ_CLOUD_REDIS_URL`
+(see [LIMITS_REVOCATION.md](LIMITS_REVOCATION.md) for the decision and verified
+behavior). Only hashes, random token/session IDs, counters and timestamps are
+stored; raw Finviz keys and bearer tokens never enter Redis.
+
+- Per-user tool-call limits and per-client-IP `/connect` verification limits use
+  shared sliding one-minute windows across replicas.
+- `/revoke` (RFC 7009) revokes the access/refresh pair for one sign-in session.
+  Operators can also revoke one session, one token ID, or every token issued so
+  far for a Finviz key (`app.state.oauth_provider` methods). Access tokens last
+  1 hour by default; refresh tokens last 30 days.
+- Redis outages fail closed: limits return an error/503, token checks refuse the
+  token, and code/refresh exchanges return `invalid_grant`. A failed Redis lookup or write
+  on `/revoke` returns HTTP 503. Retry after recovery.
+- Changing your Finviz key means reconnecting the connector. Prepending a new
+  key while keeping the old key second keeps existing tokens valid until they
+  expire; removing the old key invalidates every token encrypted with it.
 - The hosted app uses `MCPServer` 2.x constructor auth; `mcp` is pinned in
   `requirements.txt` and the tests fail if an SDK upgrade breaks this.
 

@@ -59,9 +59,9 @@
 ### 4. hosted cloud（`deploy/cloud/`）の PoC 卒業
 
 - [ ] FastMCP 内部属性パッチの解消または契約テストでの固定
-- [ ] トークン失効 / ローテーション手順の整備
-- [ ] Redis ベースの全体レート制限（現行は per-instance）
-- [ ] Claude / ChatGPT での OAuth 実機フロー確認
+- [x] トークン失効 / ローテーション手順の整備（`deploy/cloud/LIMITS_REVOCATION.md`）
+- [x] Redis ベースの全体レート制限（共有スライディングウィンドウ + スコープ付き失効、2 インスタンスで検証）
+- [ ] Claude / ChatGPT での OAuth 実機フロー確認（staging 環境・オーナー承認待ち）
 
 ### 5. テストカバレッジ 82.8% → 90%
 

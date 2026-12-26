@@ -19,20 +19,21 @@ Environment:
 from __future__ import annotations
 
 import functools
-import hashlib
 import html
 import ipaddress
 import logging
 import os
-import time
-from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Optional, cast
 from urllib.parse import urlparse
 
 import anyio
 from mcp.server.auth.provider import construct_redirect_uri
-from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
+from mcp.server.auth.settings import (
+    AuthSettings,
+    ClientRegistrationOptions,
+    RevocationOptions,
+)
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl
 from src.finviz_client.base import FinvizAuthenticationError, FinvizClient
@@ -43,18 +44,54 @@ from src.server_instructions import server_instructions
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .provider import (
     DEFAULT_REDIRECT_URIS,
     SCOPE,
     FinvizAccessToken,
     FinvizOAuthProvider,
+    revocation_request,
+)
+from .store import (
+    RateLimitExceededError,
+    RedisStore,
+    StoreUnavailableError,
+    client_scope,
+    user_scope,
 )
 from .tokens import TokenCodec
 
 logger = logging.getLogger(__name__)
 
 KeyVerifier = Callable[[str], Awaitable[bool]]
+
+
+class RevocationMiddleware:
+    """Distinguish store outages from unknown tokens at the SDK revoke endpoint."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or scope["path"].rstrip("/").split("/")[-1] != "revoke"
+        ):
+            await self.app(scope, receive, send)
+            return
+        marker = revocation_request.set(True)
+        try:
+            await self.app(scope, receive, send)
+        except StoreUnavailableError:
+            logger.warning("Revocation store unavailable during revoke")
+            response = Response(
+                status_code=503,
+                headers={"Cache-Control": "no-store", "Retry-After": "5"},
+            )
+            await response(scope, receive, send)
+        finally:
+            revocation_request.reset(marker)
 
 
 @dataclass(frozen=True)
@@ -106,50 +143,6 @@ async def verify_with_finviz(finviz_key: str) -> bool:
                 return False
 
     return await anyio.to_thread.run_sync(check)
-
-
-class PerUserRateLimiter:
-    """Sliding one-minute window per user, per instance."""
-
-    def __init__(
-        self,
-        calls_per_minute: int,
-        cleanup_interval: float = 60.0,
-        *,
-        message: str = "Rate limit reached for this Finviz key; try again in a minute.",
-    ) -> None:
-        self.calls_per_minute = calls_per_minute
-        self.message = message
-        self.cleanup_interval = cleanup_interval
-        self._calls: dict[str, deque[float]] = defaultdict(deque)
-        self._last_cleanup = time.monotonic()
-
-    @staticmethod
-    def _prune_window(window: deque[float], now: float) -> None:
-        while window and now - window[0] > 60:
-            window.popleft()
-
-    def _cleanup(self, now: float) -> None:
-        for user in list(self._calls):
-            window = self._calls[user]
-            self._prune_window(window, now)
-            if not window:
-                del self._calls[user]
-        self._last_cleanup = now
-
-    def check(self, user: str) -> None:
-        now = time.monotonic()
-        if now - self._last_cleanup >= self.cleanup_interval:
-            self._cleanup(now)
-        window = self._calls[user]
-        self._prune_window(window, now)
-        if len(window) >= self.calls_per_minute:
-            raise RuntimeError(self.message)
-        window.append(now)
-
-
-def _user_id(finviz_key: str) -> str:
-    return hashlib.sha256(finviz_key.encode()).hexdigest()[:16]
 
 
 def _client_key(request: Request, trusted_hops: int) -> str:
@@ -263,11 +256,7 @@ def build_app(
     )
     if settings.trusted_proxy_hops < 0 or settings.verify_per_minute <= 0:
         raise ValueError("Invalid proxy hop count or verification limit")
-    limiter = PerUserRateLimiter(settings.calls_per_minute)
-    verify_limiter = PerUserRateLimiter(
-        settings.verify_per_minute,
-        message="Rate limit reached for key verification; try again in a minute.",
-    )
+    store = RedisStore(settings.redis_url)
     host = urlparse(settings.base_url).netloc
 
     auth_settings = AuthSettings(
@@ -277,6 +266,7 @@ def build_app(
         client_registration_options=ClientRegistrationOptions(
             enabled=True, valid_scopes=[SCOPE], default_scopes=[SCOPE]
         ),
+        revocation_options=RevocationOptions(enabled=True),
         required_scopes=[SCOPE],
     )
     server = _hosted_server(
@@ -297,7 +287,18 @@ def build_app(
         if not isinstance(token, FinvizAccessToken):
             return None
         key = token.finviz_key.get_secret_value()
-        limiter.check(_user_id(key))
+        try:
+            allowed = await store.allow(
+                f"call:{user_scope(key)}", settings.calls_per_minute
+            )
+        except StoreUnavailableError:
+            raise RuntimeError(
+                "Rate limit service is unavailable; try again in a minute."
+            ) from None
+        if not allowed:
+            raise RateLimitExceededError(
+                "Rate limit reached for this Finviz key; try again in a minute."
+            )
         return key
 
     server.api_key_resolver = resolve_key
@@ -327,10 +328,25 @@ def build_app(
 
         client_host = _client_key(request, settings.trusted_proxy_hops)
         try:
-            verify_limiter.check(client_host)
-        except RuntimeError as exc:
+            allowed = await store.allow(
+                f"verify:{client_scope(client_host)}", settings.verify_per_minute
+            )
+        except StoreUnavailableError:
             return HTMLResponse(
-                _connect_page(token, destination, str(exc)),
+                _connect_page(
+                    token,
+                    destination,
+                    "Rate limit service is unavailable; try again in a minute.",
+                ),
+                status_code=503,
+            )
+        if not allowed:
+            return HTMLResponse(
+                _connect_page(
+                    token,
+                    destination,
+                    "Rate limit reached for key verification; try again in a minute.",
+                ),
                 status_code=429,
             )
 
@@ -366,7 +382,7 @@ def build_app(
     async def healthz(request: Request) -> Response:
         return JSONResponse({"ok": True})
 
-    return cast(
+    app = cast(
         Starlette,
         server.streamable_http_app(
             stateless_http=True,
@@ -375,6 +391,9 @@ def build_app(
             host=host,
         ),
     )
+    app.add_middleware(RevocationMiddleware)
+    app.state.oauth_provider = provider
+    return app
 
 
 def create_app() -> Starlette:
