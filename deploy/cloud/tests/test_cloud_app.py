@@ -4,18 +4,21 @@ Finviz is never contacted: the key check is faked and the test tool only
 reports which key the Finviz client would send.
 """
 
+import asyncio
 import base64
 import hashlib
 import json
 import logging
 import os
 import secrets
+import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+import redis as redis_sync
 from src.finviz_client.base import FinvizClient
 from src.request_context import get_request_api_key
 from src.server import FinvizFastMCP
@@ -24,12 +27,18 @@ from starlette.testclient import TestClient
 
 from finviz_cloud.app import (
     CloudSettings,
-    PerUserRateLimiter,
     _client_key,
     build_app,
     offload_sync_tools,
 )
-from finviz_cloud.tokens import TokenCodec
+from finviz_cloud.provider import FinvizOAuthProvider
+from finviz_cloud.store import (
+    RedisStore,
+    StoreUnavailableError,
+    now_ms,
+    user_scope,
+)
+from finviz_cloud.tokens import ACCESS, TokenCodec
 
 REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
 BASE = "https://finviz.test"
@@ -37,6 +46,16 @@ CALLBACK = "https://claude.ai/api/mcp/auth_callback"
 KEY_A = "finviz-key-user-a-0001"
 KEY_B = "finviz-key-user-b-0002"
 VALID = {KEY_A, KEY_B}
+
+
+@pytest.fixture(autouse=True)
+def clean_shared_store(monkeypatch: pytest.MonkeyPatch) -> Any:
+    prefix = f"test:{secrets.token_hex(12)}:"
+    monkeypatch.setattr("finviz_cloud.store.KEY_PREFIX", prefix)
+    yield prefix
+    with redis_sync.Redis.from_url(REDIS_URL) as store:
+        for key in store.scan_iter(match=prefix + "*"):
+            store.delete(key)
 
 
 async def fake_verify(key: str) -> bool:
@@ -365,12 +384,16 @@ def test_code_claim_across_instances(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_store_failure_denies_exchange(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
-    settings = CloudSettings(
-        BASE, TokenCodec.generate_key(), "unix:///missing/redis.sock"
-    )
-    app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    token_key = TokenCodec.generate_key()
+    ok_settings = CloudSettings(BASE, token_key, REDIS_URL)
+    ok_app = build_app(ok_settings, server=make_server(), verify_key=fake_verify)
+    with TestClient(ok_app, base_url=BASE, follow_redirects=False) as ok:
+        data = grant(ok, KEY_A)
+
+    down_settings = CloudSettings(BASE, token_key, "unix:///missing/redis.sock")
+    app = build_app(down_settings, server=make_server(), verify_key=fake_verify)
     with TestClient(app, base_url=BASE, follow_redirects=False) as c:
-        response = c.post("/token", data=grant(c, KEY_A))
+        response = c.post("/token", data=data)
         assert response.status_code == 400
         assert response.json()["error"] == "invalid_grant"
         assert KEY_A not in response.text
@@ -405,38 +428,28 @@ def test_hosted_instructions(monkeypatch: pytest.MonkeyPatch) -> None:
         assert KEY_A not in instructions
 
 
-def test_rate_limiter_reclaims_idle_windows(monkeypatch: pytest.MonkeyPatch) -> None:
-    now = [0.0]
-    monkeypatch.setattr("finviz_cloud.app.time.monotonic", lambda: now[0])
-    limiter = PerUserRateLimiter(calls_per_minute=5)
-    for index in range(1000):
-        limiter.check(f"user-{index}")
-    assert len(limiter._calls) == 1000
-
-    now[0] = 120.0
-    limiter.check("new-user")
-    assert set(limiter._calls) == {"new-user"}
-
-
-def test_rate_limiter_preserves_active_window_and_boundaries(
-    monkeypatch: pytest.MonkeyPatch,
+def test_shared_rate_limiter_window_and_boundaries(
+    monkeypatch, clean_shared_store
 ) -> None:
-    now = [0.0]
-    monkeypatch.setattr("finviz_cloud.app.time.monotonic", lambda: now[0])
-    limiter = PerUserRateLimiter(calls_per_minute=2)
-    limiter.check("active")
-    now[0] = 30.0
-    limiter.check("active")
-    now[0] = 60.0
-    limiter.check("other")
-    assert set(limiter._calls) == {"active", "other"}
-    with pytest.raises(RuntimeError, match="Rate limit reached"):
-        limiter.check("active")
+    now = [1_000_000]
+    monkeypatch.setattr("finviz_cloud.store.now_ms", lambda: now[0])
+    store = RedisStore(REDIS_URL, window_seconds=60)
 
-    now[0] = 61.0
-    limiter.check("active")
-    assert len(limiter._calls["active"]) == 2
-    assert limiter._calls["other"][0] == 60.0
+    assert asyncio.run(store.allow("call:user", 2)) is True
+    assert asyncio.run(store.allow("call:user", 2)) is True
+    assert asyncio.run(store.allow("call:user", 2)) is False
+    # Another scope has its own window.
+    assert asyncio.run(store.allow("call:other", 2)) is True
+
+    now[0] += 60_001
+    assert asyncio.run(store.allow("call:user", 2)) is True
+
+    client = redis_sync.Redis.from_url(REDIS_URL)
+    try:
+        ttl = client.ttl(f"{clean_shared_store}rl:call:user")
+        assert 0 < ttl <= 61
+    finally:
+        client.close()
 
 
 def test_client_key_trust_boundary() -> None:
@@ -453,3 +466,330 @@ def test_client_key_trust_boundary() -> None:
     assert _client_key(request(b"203.0.113.5"), 2) == "unknown"
     assert _client_key(request(b"203.0.113.5, , 192.0.2.10"), 2) == "unknown"
     assert _client_key(request(b"2001:db8::0001, 192.0.2.10"), 2) == "2001:db8::1"
+
+
+def _settings(calls_per_minute: int = 5, **kwargs: Any) -> CloudSettings:
+    return CloudSettings(
+        base_url=BASE,
+        token_keys=TokenCodec.generate_key(),
+        redis_url=REDIS_URL,
+        calls_per_minute=calls_per_minute,
+        **kwargs,
+    )
+
+
+def test_shared_call_limit_across_instances(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    settings = _settings(calls_per_minute=2)
+    first_app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    second_app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    with (
+        TestClient(first_app, base_url=BASE, follow_redirects=False) as first,
+        TestClient(second_app, base_url=BASE, follow_redirects=False) as second,
+    ):
+        _, tokens_a = sign_in(first, KEY_A)
+        _, tokens_b = sign_in(second, KEY_B)
+        assert (
+            tool_text(call_tool(first, tokens_a["access_token"], "which_key")) == KEY_A
+        )
+        assert (
+            tool_text(call_tool(second, tokens_a["access_token"], "which_key")) == KEY_A
+        )
+        limited = call_tool(first, tokens_a["access_token"], "which_key")
+        assert "Rate limit" in json.dumps(limited.json())
+        assert (
+            tool_text(call_tool(second, tokens_b["access_token"], "which_key")) == KEY_B
+        )
+
+
+def test_shared_verify_limit_across_instances(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    calls: list[str] = []
+
+    async def counting_verify(key: str) -> bool:
+        calls.append(key)
+        return False
+
+    settings = _settings(verify_per_minute=2, trusted_proxy_hops=1)
+    first_app = build_app(settings, server=make_server(), verify_key=counting_verify)
+    second_app = build_app(settings, server=make_server(), verify_key=counting_verify)
+    with (
+        TestClient(first_app, base_url=BASE, follow_redirects=False) as first,
+        TestClient(second_app, base_url=BASE, follow_redirects=False) as second,
+    ):
+        client_id = register(first).json()["client_id"]
+        _, challenge = pkce()
+        r = first.get(
+            "/authorize",
+            params={
+                "response_type": "code",
+                "client_id": client_id,
+                "redirect_uri": CALLBACK,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+                "state": "s",
+            },
+        )
+        request_token = parse_qs(urlparse(r.headers["location"]).query)["request"][0]
+        headers = {"X-Forwarded-For": "203.0.113.5"}
+        payload = {"request": request_token, "finviz_key": "wrong-key-xyz"}
+        assert first.post("/connect", headers=headers, data=payload).status_code == 400
+        assert second.post("/connect", headers=headers, data=payload).status_code == 400
+        limited = second.post("/connect", headers=headers, data=payload)
+        assert limited.status_code == 429
+        assert len(calls) == 2
+        other = first.post(
+            "/connect",
+            headers={"X-Forwarded-For": "203.0.113.6"},
+            data=payload,
+        )
+        assert other.status_code == 400
+        assert len(calls) == 3
+
+
+def test_revoke_session_is_shared_across_instances(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    settings = _settings()
+    first_app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    second_app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    with (
+        TestClient(first_app, base_url=BASE, follow_redirects=False) as first,
+        TestClient(second_app, base_url=BASE, follow_redirects=False) as second,
+    ):
+        client_id, tokens = sign_in(first, KEY_A)
+        other_client_id, other_tokens = sign_in(second, KEY_B)
+        response = second.post(
+            "/revoke",
+            data={"token": tokens["access_token"], "client_id": client_id},
+        )
+        assert response.status_code == 200
+        assert call_tool(first, tokens["access_token"], "which_key").status_code == 401
+        rejected = first.post(
+            "/token",
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": tokens["refresh_token"],
+                "client_id": client_id,
+            },
+        )
+        assert rejected.status_code == 400
+        assert rejected.json()["error"] == "invalid_grant"
+        # Another user's session is unaffected.
+        assert (
+            tool_text(call_tool(second, other_tokens["access_token"], "which_key"))
+            == KEY_B
+        )
+
+        # Revoking with the refresh token also kills the access token pair.
+        response = first.post(
+            "/revoke",
+            data={"token": other_tokens["refresh_token"], "client_id": other_client_id},
+        )
+        assert response.status_code == 200
+        assert (
+            call_tool(second, other_tokens["access_token"], "which_key").status_code
+            == 401
+        )
+
+
+def test_scoped_revocation_user_and_token_jti(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    settings = _settings()
+    app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    provider = app.state.oauth_provider
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        _, tokens_a1 = sign_in(c, KEY_A)
+        _, tokens_b = sign_in(c, KEY_B)
+        jti = provider.codec.open(tokens_a1["access_token"], ACCESS)["jti"]
+        asyncio.run(provider.revoke_jti(jti, 60))
+        assert call_tool(c, tokens_a1["access_token"], "which_key").status_code == 401
+        assert tool_text(call_tool(c, tokens_b["access_token"], "which_key")) == KEY_B
+
+        _, tokens_a2 = sign_in(c, KEY_A)
+        asyncio.run(provider.revoke_user_key(KEY_A))
+        time.sleep(0.01)
+        assert call_tool(c, tokens_a2["access_token"], "which_key").status_code == 401
+        rejected = c.post(
+            "/token",
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": tokens_a2["refresh_token"],
+                "client_id": provider.codec.open(tokens_a2["refresh_token"], "refresh")[
+                    "client_id"
+                ],
+            },
+        )
+        assert rejected.status_code == 400
+
+        # A new sign-in after the revocation timestamp works.
+        _, tokens_a3 = sign_in(c, KEY_A)
+        assert tool_text(call_tool(c, tokens_a3["access_token"], "which_key")) == KEY_A
+
+
+def test_redis_never_stores_raw_keys_or_tokens(
+    clean_shared_store: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    settings = _settings(calls_per_minute=2)
+    app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        client_id, tokens = sign_in(c, KEY_A)
+        tool_text(call_tool(c, tokens["access_token"], "which_key"))
+        c.post(
+            "/revoke",
+            data={"token": tokens["access_token"], "client_id": client_id},
+        )
+    store = redis_sync.Redis.from_url(REDIS_URL, decode_responses=True)
+    try:
+        keys = list(store.scan_iter(match=clean_shared_store + "*"))
+        assert any(
+            k == f"{clean_shared_store}rl:call:{user_scope(KEY_A)}" for k in keys
+        )
+        assert any(k.startswith(f"{clean_shared_store}revoked:sid:") for k in keys)
+        for key in keys:
+            assert KEY_A not in key and KEY_B not in key
+            kind = store.type(key)
+            if kind == "string":
+                value = store.get(key) or ""
+                assert KEY_A not in value
+                assert tokens["access_token"] not in value
+                assert tokens["refresh_token"] not in value
+            elif kind == "zset":
+                assert all(KEY_A not in member for member in store.zrange(key, 0, -1))
+    finally:
+        store.close()
+
+
+def test_store_outage_fails_closed_for_limits_and_revocation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    down = "unix:///missing/redis.sock"
+    store = RedisStore(down)
+    with pytest.raises(StoreUnavailableError):
+        asyncio.run(store.allow("call:user", 1))
+    with pytest.raises(StoreUnavailableError):
+        asyncio.run(
+            store.is_token_revoked(
+                jti="jti-1", sid="sid-1", user_hash=user_scope(KEY_A), iat_ms=0
+            )
+        )
+
+    codec = TokenCodec.from_csv(TokenCodec.generate_key())
+    provider = FinvizOAuthProvider(codec, BASE, down)
+    token = codec.seal(
+        ACCESS,
+        {
+            "client_id": "client-1",
+            "scopes": ["finviz"],
+            "finviz_key": KEY_A,
+            "iat": int(time.time()),
+            "iat_ms": now_ms(),
+            "sid": "sid-1",
+        },
+        3600,
+    )
+    assert asyncio.run(provider.load_access_token(token)) is None
+
+    settings = CloudSettings(BASE, settings_key := TokenCodec.generate_key(), down)
+    app = build_app(settings, server=make_server(), verify_key=fake_verify)
+    settings_codec = TokenCodec.from_csv(settings_key)
+    sealed = settings_codec.seal(
+        ACCESS,
+        {
+            "client_id": "client-1",
+            "scopes": ["finviz"],
+            "finviz_key": KEY_A,
+            "iat": int(time.time()),
+            "iat_ms": now_ms(),
+            "sid": "sid-1",
+        },
+        3600,
+    )
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        response = call_tool(c, sealed, "which_key")
+        assert response.status_code == 401
+        assert KEY_A not in response.text
+
+
+def test_key_rotation_preserves_revocation_state() -> None:
+    old_key = TokenCodec.generate_key()
+    new_key = TokenCodec.generate_key()
+    payload = {
+        "client_id": "client-1",
+        "scopes": ["finviz"],
+        "finviz_key": KEY_A,
+        "iat": int(time.time()),
+        "iat_ms": now_ms(),
+        "sid": "sid-rot",
+    }
+    old_token = TokenCodec.from_csv(old_key).seal(ACCESS, payload, 3600)
+    old_provider = FinvizOAuthProvider(TokenCodec.from_csv(old_key), BASE, REDIS_URL)
+    assert asyncio.run(old_provider.load_access_token(old_token)) is not None
+    asyncio.run(old_provider.revoke_session("sid-rot"))
+
+    rotated = FinvizOAuthProvider(
+        TokenCodec.from_csv(f"{new_key},{old_key}"), BASE, REDIS_URL
+    )
+    assert asyncio.run(rotated.load_access_token(old_token)) is None
+
+    fresh_token = TokenCodec.from_csv(new_key).seal(
+        ACCESS, {**payload, "sid": "sid-new"}, 3600
+    )
+    assert asyncio.run(rotated.load_access_token(fresh_token)) is not None
+
+    new_only = FinvizOAuthProvider(TokenCodec.from_csv(new_key), BASE, REDIS_URL)
+    assert asyncio.run(new_only.load_access_token(old_token)) is None
+
+
+@pytest.mark.parametrize("operation", ["is_token_revoked", "revoke_session"])
+def test_revoke_outage_requires_retry(monkeypatch, operation):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    app = build_app(_settings(), server=make_server(), verify_key=fake_verify)
+
+    async def unavailable(*args, **kwargs):
+        raise StoreUnavailableError()
+
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        client_id, tokens = sign_in(c, KEY_A)
+        data = {"client_id": client_id, "token": tokens["access_token"]}
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state.oauth_provider.store, operation, unavailable)
+            assert c.post("/revoke", data=data).status_code == 503
+        assert c.post("/revoke", data=data).status_code == 200
+        assert call_tool(c, tokens["access_token"], "which_key").status_code == 401
+
+
+def test_refresh_preserves_session_and_user_cutoff(monkeypatch):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    app = build_app(_settings(), server=make_server(), verify_key=fake_verify)
+    provider = app.state.oauth_provider
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        client_id, tokens = sign_in(c, KEY_A)
+        original = provider.codec.open(tokens["access_token"], ACCESS)
+        time.sleep(0.01)
+        response = c.post(
+            "/token",
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": tokens["refresh_token"],
+                "client_id": client_id,
+            },
+        )
+        assert response.status_code == 200
+        renewed = response.json()["access_token"]
+        current = provider.codec.open(renewed, ACCESS)
+        assert current["sid"] == original["sid"]
+        assert current["iat_ms"] == original["iat_ms"]
+        assert current["jti"] != original["jti"]
+        asyncio.run(provider.revoke_session(original["sid"]))
+        assert call_tool(c, renewed, "which_key").status_code == 401

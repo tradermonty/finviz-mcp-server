@@ -50,29 +50,41 @@ pass/fail evidence.
 |---|---|---|
 | 9 | Inspect the `X-Forwarded-For` header shape received by the service | Matches the documented hop count; `FINVIZ_CLOUD_TRUSTED_PROXY_HOPS` equals the appended entry count |
 | 10 | Send requests with a spoofed `X-Forwarded-For` prefix | The rate-limit key uses the trusted suffix only; the spoofed prefix does not change it |
-| 11 | Exceed `FINVIZ_CLOUD_CALLS_PER_MINUTE` as one user | Rate-limit error for that user; another user is unaffected |
-| 12 | Exceed `FINVIZ_CLOUD_VERIFY_PER_MINUTE` on `/connect` | HTTP 429 without calling Finviz again; another client address is unaffected |
+| 11 | Exceed `FINVIZ_CLOUD_CALLS_PER_MINUTE` as one user, across replicas | Rate-limit error for that user on every replica; another user is unaffected |
+| 12 | Exceed `FINVIZ_CLOUD_VERIFY_PER_MINUTE` on `/connect`, across replicas | HTTP 429 without calling Finviz again; another client address is unaffected |
 | 13 | Claude and ChatGPT users at the same time | Each client's tokens resolve to their own Finviz key; no cross-user data |
 | 14 | Run with more than one replica | A code exchanged on one replica fails on another after first use (atomic Redis claim) |
+| 20 | Run two replicas and revoke a session via `/revoke` on one | The access and refresh tokens are refused by both replicas; another user's session works |
+| 21 | Operator revokes all tokens for one Finviz key (`app.state.oauth_provider.revoke_user_key`) | Existing tokens for that key are refused on all replicas; a new sign-in after the revocation succeeds |
+| 22 | Inspect Redis keys and values after sign-in, tool calls and revocation | Only hashes, random IDs, counters and timestamps; no raw Finviz key or bearer token |
 
 ## Operations
 
 | # | Check | Expected |
 |---|---|---|
 | 15 | Key rotation: prepend a new key to `FINVIZ_CLOUD_TOKEN_KEYS`, keep the old key second, and redeploy | Existing tokens still work until expiry (old key kept second); new tokens use the new key |
-| 16 | User disconnect (client-side) | Connector can no longer call tools with the old token; note the server cannot revoke one token individually (see gaps) |
-| 17 | Rollback to the previous revision | Service starts, tokens issued by the current keys still verify, no spent-code reuse |
-| 18 | Redis outage | Code exchange fails closed with `invalid_grant`; no token is issued; recovery restores exchange |
+| 16 | User disconnect / `/revoke` (client-side) | Connector can no longer call tools with the old access or refresh token (session revoked through both token lifetimes) |
+| 17 | Rollback to a revision that honors revocation markers | Service starts, tokens issued by the current keys still verify, revoked tokens stay refused, no spent-code reuse |
+| 18 | Redis outage | Code/refresh exchanges fail closed with `invalid_grant`; tool calls are refused; `/connect` returns 503 without calling Finviz; recovery restores all flows |
 | 19 | Redis restart with lost markers | No old code can be exchanged after expiry; follow the incident note in `README.md` |
 
 ## Known gaps to record
 
-- Individual token revocation is not supported: tokens are stateless and encrypted with `FINVIZ_CLOUD_TOKEN_KEYS`.
-  Access tokens expire after 1 hour and refresh tokens after 30 days. Prepending a new key while keeping the old key
-  second preserves existing tokens until expiry; removing the old key revokes every token encrypted with it.
-  Record whether this is acceptable for the rollout.
-- Per-user and per-IP rate limits are per instance, not global.
-- The hosted app uses `MCPServer` 2.x constructor auth and pins `mcp==2.4.0`; record the SDK version that passed.
+- Revocation is scoped rather than global: `/revoke` revokes one sign-in session (access + refresh
+  pair), and operators can revoke one token ID or every token issued so far for a Finviz key.
+  Access tokens expire after 1 hour and refresh tokens after 30 days by default. Prepending a new
+  token key while keeping the old key second preserves existing tokens until expiry;
+  removing the old key revokes every token encrypted with it. Revocation state is stored in shared Redis
+  (hashes, session/token IDs and timestamps only) and survives token-key rotation.
+- Tokens issued before this rollout have no session ID; session revocation applies to tokens
+  issued after the rollout (legacy tokens fall back to token-ID revocation / user timestamp).
+  Record whether all active staging users reconnect.
+- A failed Redis lookup or write on `/revoke` returns HTTP 503. Retry after recovery. Operator revocation methods raise on Redis failure.
+- Limits are shared through Redis and fail closed: during a Redis outage tool calls are refused,
+  `/connect` returns 503, and token checks fail. Record whether this availability trade-off is
+  acceptable for the rollout.
+- The hosted app uses `MCPServer` 2.x constructor auth and pins `mcp==2.4.0`; record the SDK
+  version that passed.
 
 ## Evidence record (redacted)
 
