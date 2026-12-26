@@ -11,14 +11,18 @@ import json
 import logging
 import os
 import secrets
+import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from contextlib import contextmanager
+from threading import Barrier, Thread
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
+import httpx2 as httpx
 import pytest
 import redis as redis_sync
+import uvicorn
 from src.finviz_client.base import FinvizClient
 from src.request_context import get_request_api_key
 from src.server import FinvizFastMCP
@@ -43,6 +47,7 @@ from finviz_cloud.tokens import ACCESS, TokenCodec
 REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
 BASE = "https://finviz.test"
 CALLBACK = "https://claude.ai/api/mcp/auth_callback"
+CHATGPT = "https://chatgpt.com/connector_platform_oauth_redirect"
 KEY_A = "finviz-key-user-a-0001"
 KEY_B = "finviz-key-user-b-0002"
 VALID = {KEY_A, KEY_B}
@@ -97,7 +102,7 @@ def pkce() -> tuple[str, str]:
     return verifier, base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def register(c: TestClient, redirect: str = CALLBACK) -> Any:
+def register(c: httpx.Client, redirect: str = CALLBACK) -> Any:
     return c.post(
         "/register",
         json={
@@ -105,20 +110,20 @@ def register(c: TestClient, redirect: str = CALLBACK) -> Any:
             "token_endpoint_auth_method": "none",
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
-            "client_name": "Claude",
+            "client_name": "ChatGPT" if redirect == CHATGPT else "Claude",
         },
     )
 
 
-def grant(c: TestClient, finviz_key: str) -> dict[str, str]:
-    client_id = register(c).json()["client_id"]
+def grant(c: httpx.Client, finviz_key: str, callback: str = CALLBACK) -> dict[str, str]:
+    client_id = register(c, callback).json()["client_id"]
     verifier, challenge = pkce()
     r = c.get(
         "/authorize",
         params={
             "response_type": "code",
             "client_id": client_id,
-            "redirect_uri": CALLBACK,
+            "redirect_uri": callback,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
             "state": "st-123",
@@ -132,32 +137,39 @@ def grant(c: TestClient, finviz_key: str) -> dict[str, str]:
     request_token = parse_qs(connect.query)["request"][0]
 
     page = c.get("/connect", params={"request": request_token})
-    assert page.status_code == 200 and "claude.ai" in page.text
+    assert page.status_code == 200 and urlparse(callback).netloc in page.text
 
     r = c.post("/connect", data={"request": request_token, "finviz_key": finviz_key})
     assert r.status_code == 302, r.text
     back = urlparse(r.headers["location"])
-    assert f"{back.scheme}://{back.netloc}{back.path}" == CALLBACK
+    assert f"{back.scheme}://{back.netloc}{back.path}" == callback
     query = parse_qs(back.query)
     assert query["state"] == ["st-123"]
 
     return {
         "grant_type": "authorization_code",
         "code": query["code"][0],
-        "redirect_uri": CALLBACK,
+        "redirect_uri": callback,
         "client_id": client_id,
         "code_verifier": verifier,
     }
 
 
-def sign_in(c: TestClient, finviz_key: str) -> tuple[str, dict[str, Any]]:
-    data = grant(c, finviz_key)
+def sign_in(
+    c: httpx.Client, finviz_key: str, callback: str = CALLBACK
+) -> tuple[str, dict[str, Any]]:
+    data = grant(c, finviz_key, callback)
     r = c.post("/token", data=data)
     assert r.status_code == 200, r.text
     return data["client_id"], r.json()
 
 
-def call_tool(c: TestClient, token: Optional[str], name: str) -> Any:
+def call_tool(
+    c: httpx.Client,
+    token: Optional[str],
+    name: str,
+    arguments: Optional[dict[str, str]] = None,
+) -> Any:
     headers = {
         "Accept": "application/json, text/event-stream",
         "Content-Type": "application/json",
@@ -169,7 +181,7 @@ def call_tool(c: TestClient, token: Optional[str], name: str) -> Any:
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
-        "params": {"name": name, "arguments": {}},
+        "params": {"name": name, "arguments": arguments or {}},
     }
     return c.post("/mcp", headers=headers, content=json.dumps(body))
 
@@ -504,8 +516,11 @@ def test_shared_call_limit_across_instances(
         )
 
 
+@pytest.mark.parametrize("hops, suffix", [(1, ""), (2, ", 192.0.2.10")])
 def test_shared_verify_limit_across_instances(
     monkeypatch: pytest.MonkeyPatch,
+    hops: int,
+    suffix: str,
 ) -> None:
     monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
     calls: list[str] = []
@@ -514,7 +529,7 @@ def test_shared_verify_limit_across_instances(
         calls.append(key)
         return False
 
-    settings = _settings(verify_per_minute=2, trusted_proxy_hops=1)
+    settings = _settings(verify_per_minute=2, trusted_proxy_hops=hops)
     first_app = build_app(settings, server=make_server(), verify_key=counting_verify)
     second_app = build_app(settings, server=make_server(), verify_key=counting_verify)
     with (
@@ -535,16 +550,20 @@ def test_shared_verify_limit_across_instances(
             },
         )
         request_token = parse_qs(urlparse(r.headers["location"]).query)["request"][0]
-        headers = {"X-Forwarded-For": "203.0.113.5"}
+        headers = {"X-Forwarded-For": "203.0.113.5" + suffix}
         payload = {"request": request_token, "finviz_key": "wrong-key-xyz"}
         assert first.post("/connect", headers=headers, data=payload).status_code == 400
         assert second.post("/connect", headers=headers, data=payload).status_code == 400
-        limited = second.post("/connect", headers=headers, data=payload)
+        limited = second.post(
+            "/connect",
+            headers={"X-Forwarded-For": "192.0.2.99, 203.0.113.5" + suffix},
+            data=payload,
+        )
         assert limited.status_code == 429
         assert len(calls) == 2
         other = first.post(
             "/connect",
-            headers={"X-Forwarded-For": "203.0.113.6"},
+            headers={"X-Forwarded-For": "203.0.113.6" + suffix},
             data=payload,
         )
         assert other.status_code == 400
@@ -793,3 +812,217 @@ def test_refresh_preserves_session_and_user_cutoff(monkeypatch):
         assert current["jti"] != original["jti"]
         asyncio.run(provider.revoke_session(original["sid"]))
         assert call_tool(c, renewed, "which_key").status_code == 401
+
+
+@contextmanager
+def loopback_client(app):
+    """Real HTTP on a random loopback port, with the configured public Host."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        config = uvicorn.Config(
+            app, proxy_headers=False, access_log=False, log_config=None, ws="none"
+        )
+        server = uvicorn.Server(config)
+        thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 10
+            while not server.started:
+                assert thread.is_alive() and time.monotonic() < deadline
+                time.sleep(0.01)
+            with httpx.Client(
+                base_url=f"http://127.0.0.1:{port}",
+                headers={"Host": urlparse(BASE).netloc},
+                follow_redirects=False,
+                trust_env=False,
+            ) as client:
+                yield client
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+
+
+def test_loopback_client_lifecycle(monkeypatch, caplog):
+    """Exercise both callback profiles without contacting either AI service."""
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    labels = {KEY_A: "Fixture Alpha", KEY_B: "Fixture Beta"}
+    calls = []
+
+    def fundamentals(self, ticker, data_fields=None):
+        assert ticker == "AAPL"
+        label = labels[self._effective_api_key()]
+        calls.append(label)
+        return {"company": label}
+
+    monkeypatch.setattr(FinvizClient, "get_stock_fundamentals", fundamentals)
+    settings = _settings(access_ttl=4, calls_per_minute=10)
+    app = build_app(settings)
+
+    def company(client, token):
+        return tool_text(
+            call_tool(client, token, "get_stock_fundamentals", {"ticker": "AAPL"})
+        )
+
+    with loopback_client(app) as c:
+        metadata = c.get("/.well-known/oauth-authorization-server").json()
+        for field, path in (
+            ("authorization_endpoint", "/authorize"),
+            ("token_endpoint", "/token"),
+            ("revocation_endpoint", "/revoke"),
+            ("registration_endpoint", "/register"),
+        ):
+            assert metadata[field] == BASE + path
+        profiles = [(CALLBACK, KEY_A), (CHATGPT, KEY_B)]
+        sessions = [sign_in(c, key, uri) for uri, key in profiles]
+        with ThreadPoolExecutor(2) as pool:
+            results = list(
+                pool.map(lambda pair: company(c, pair[1]["access_token"]), sessions)
+            )
+        for index, result in enumerate(results):
+            assert labels[profiles[index][1]] in result
+            assert labels[profiles[1 - index][1]] not in result
+            assert KEY_A not in result and KEY_B not in result
+
+        before = len(calls)
+        for _, tokens in sessions:
+            url = tool_text(
+                call_tool(
+                    c,
+                    tokens["access_token"],
+                    "build_finviz_screener_url",
+                    {"filters": "geo_usa"},
+                )
+            )
+            assert url.startswith("https://finviz.com/screener/stocks?")
+            assert parse_qs(urlparse(url).query)["f"] == ["geo_usa"]
+        assert len(calls) == before
+
+        # Wait for real expiry once for both clients.
+        time.sleep(settings.access_ttl + 0.1)
+        for (uri, key), (client_id, tokens) in zip(profiles, sessions):
+            assert (
+                call_tool(
+                    c, tokens["access_token"], "get_stock_fundamentals"
+                ).status_code
+                == 401
+            )
+            refresh = {
+                "grant_type": "refresh_token",
+                "client_id": client_id,
+                "refresh_token": tokens["refresh_token"],
+            }
+            response = c.post("/token", data=refresh)
+            assert response.status_code == 200
+            fresh = response.json()
+            assert labels[key] in company(c, fresh["access_token"])
+            revoke = {"client_id": client_id, "token": fresh["refresh_token"]}
+            assert c.post("/revoke", data=revoke).status_code == 200
+            assert (
+                call_tool(
+                    c, fresh["access_token"], "get_stock_fundamentals"
+                ).status_code
+                == 401
+            )
+            assert c.post("/token", data=refresh).json()["error"] == "invalid_grant"
+            _, new = sign_in(c, key, uri)
+            assert labels[key] in company(c, new["access_token"])
+    assert KEY_A not in caplog.text and KEY_B not in caplog.text
+
+
+def test_redis_recovery_in_same_app(monkeypatch):
+    """Reconnect to the same store without restarting the OAuth service."""
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    verified = []
+
+    async def verify(key):
+        verified.append(key in VALID)
+        return key in VALID
+
+    app = build_app(_settings(), server=make_server(), verify_key=verify)
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        client_id, tokens = sign_in(c, KEY_A)
+        refresh = {
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": tokens["refresh_token"],
+        }
+        pending_code = grant(c, KEY_B, CHATGPT)
+        _, challenge = pkce()
+        response = c.get(
+            "/authorize",
+            params={
+                "response_type": "code",
+                "client_id": client_id,
+                "redirect_uri": CALLBACK,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+            },
+        )
+        pending = parse_qs(urlparse(response.headers["location"]).query)["request"][0]
+        form = {"request": pending, "finviz_key": KEY_A}
+        down = RedisStore("unix:///missing/redis.sock")
+        offline_client = down._client
+        with monkeypatch.context() as patch:
+            patch.setattr(RedisStore, "_client", lambda self: offline_client())
+            assert c.post("/connect", data=form).status_code == 503
+            assert verified == [True, True]
+            for payload in (refresh, pending_code):
+                rejected = c.post("/token", data=payload)
+                assert rejected.status_code == 400
+                assert rejected.json()["error"] == "invalid_grant"
+            assert call_tool(c, tokens["access_token"], "which_key").status_code == 401
+        assert c.post("/connect", data=form).status_code == 302
+        assert verified == [True, True, True]
+        for payload, expected in ((refresh, KEY_A), (pending_code, KEY_B)):
+            recovered = c.post("/token", data=payload)
+            assert recovered.status_code == 200
+            assert (
+                tool_text(call_tool(c, recovered.json()["access_token"], "which_key"))
+                == expected
+            )
+        assert c.post("/token", data=pending_code).status_code == 400
+
+
+def test_rotation_and_configuration_rollback(monkeypatch):
+    """Keep both keys readable while changing the primary, then retire the old key."""
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    old, new = TokenCodec.generate_key(), TokenCodec.generate_key()
+
+    def instance(keys):
+        app = build_app(
+            CloudSettings(BASE, keys, REDIS_URL),
+            server=make_server(),
+            verify_key=fake_verify,
+        )
+        return TestClient(app, base_url=BASE, follow_redirects=False)
+
+    with instance(old) as first:
+        old_code = grant(first, KEY_A)
+        original = first.post("/token", data=old_code).json()["access_token"]
+        client_id, other = sign_in(first, KEY_B, CHATGPT)
+        revoked = other["access_token"]
+        assert (
+            first.post(
+                "/revoke", data={"client_id": client_id, "token": revoked}
+            ).status_code
+            == 200
+        )
+
+    with instance(f"{new},{old}") as rotated:
+        _, issued = sign_in(rotated, KEY_B, CHATGPT)
+        current = issued["access_token"]
+        assert TokenCodec.from_csv(new).open(current, ACCESS) is not None
+        assert tool_text(call_tool(rotated, original, "which_key")) == KEY_A
+        assert call_tool(rotated, revoked, "which_key").status_code == 401
+
+    with instance(f"{old},{new}") as rollback:
+        assert tool_text(call_tool(rollback, original, "which_key")) == KEY_A
+        assert tool_text(call_tool(rollback, current, "which_key")) == KEY_B
+        assert call_tool(rollback, revoked, "which_key").status_code == 401
+        assert rollback.post("/token", data=old_code).json()["error"] == "invalid_grant"
+
+    with instance(new) as retired:
+        assert call_tool(retired, original, "which_key").status_code == 401
+        assert tool_text(call_tool(retired, current, "which_key")) == KEY_B
