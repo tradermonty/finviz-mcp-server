@@ -2,7 +2,7 @@
 # the repository root by the Dockerfile).
 # The hosted app uses MCPServer 2.x constructor auth; upgrade the SDK only
 # together with a passing `pytest deploy/cloud`.
-mcp==2.4.0
+mcp==2.4.1
 cryptography>=51.0.1
 redis>=8.2.1,<9
 uvicorn[standard]>=0.58.0
