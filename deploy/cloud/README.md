@@ -17,7 +17,7 @@ AI app ──/mcp + Bearer──▶ key decrypted for this one tool call only
 ```
 
 - **No key storage.** The key lives only inside encrypted tokens (Fernet:
-  AES-128-CBC + HMAC-SHA256) held by the AI app. Redis stores only random spent-code IDs.
+  AES-128-CBC + HMAC-SHA256) held by the AI app. Redis stores spent-code IDs, hashed scopes, rate-limit events and revocation markers.
 - **One key per call.** Each tool call runs with only the caller's key, via
   `src.request_context`. An operator `FINVIZ_API_KEY` is refused at startup,
   so a missing key can never fall back to someone else's.
@@ -51,7 +51,7 @@ stored; raw Finviz keys and bearer tokens never enter Redis.
 
 ## Staging verification
 
-Before a production rollout, complete the owner-approved checklist in
+Before a production rollout, obtain owner approval and complete the checklist in
 [STAGING_VERIFICATION.md](STAGING_VERIFICATION.md) against a staging deployment.
 It covers real Claude/ChatGPT sign-in, token refresh and reconnect, independent
 users, the trusted proxy chain, request limits, key rotation, rollback and
@@ -63,7 +63,7 @@ Redis outage recovery, and records only redacted evidence.
 |---|---|---|
 | `FINVIZ_CLOUD_BASE_URL` | yes | Public https origin, e.g. `https://finviz.mcp.example.com` |
 | `FINVIZ_CLOUD_TOKEN_KEYS` | yes | Comma-separated Fernet keys, newest first. Keep in Secret Manager. |
-| `FINVIZ_CLOUD_REDIS_URL` | yes | Shared Redis URL for spent code IDs. Use a secret and TLS (`rediss://`) in production. |
+| `FINVIZ_CLOUD_REDIS_URL` | yes | Shared Redis URL for code claims, limits and revocation. Use a secret and TLS (`rediss://`) in production. |
 | `FINVIZ_CLOUD_REDIRECT_URIS` | no | Callback allowlist (defaults: Claude and ChatGPT) |
 | `FINVIZ_CLOUD_CALLS_PER_MINUTE` | no | Per-user tool calls per minute (default 30) |
 | `FINVIZ_CLOUD_TRUSTED_PROXY_HOPS` | no | Number of trusted entries appended to X-Forwarded-For (default 0, socket peer) |
@@ -103,8 +103,7 @@ account access to both secrets. Configure VPC egress for private addresses.
 All replicas and revisions must share the same durable, non-evicting store.
 After PKCE validation, a single atomic SET NX claims the code ID until a minute
 past its five-minute lifetime. Duplicate exchanges and store errors fail closed.
-If markers are lost, suspend exchanges until outstanding codes expire or
-invalidate the old token keys before resuming. Drain old revisions that do
+If revocation markers are lost, keep traffic paused until durable state is restored or invalidate all previously trusted token keys on every replica and require fresh sign-in. Waiting only for codes to expire leaves outstanding tokens valid. Drain old revisions that do
 not enforce single use before enabling the new endpoint.
 
 ```bash
@@ -163,3 +162,9 @@ cd deploy/cloud && pytest
 The end-to-end test runs the whole sign-in flow against the real MCP SDK
 routes and checks that two users' calls each carry only their own key and
 that neither key appears in tokens or logs.
+
+
+The loopback test runs Uvicorn with proxy rewriting and access logs disabled.
+It exercises both client callback profiles through HTTP with synthetic Finviz
+responses. Redirects stop at the callback boundary. See
+[the staging checklist](STAGING_VERIFICATION.md) for the remaining live checks.

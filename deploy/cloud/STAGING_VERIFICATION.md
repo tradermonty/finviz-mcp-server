@@ -1,6 +1,6 @@
 # Hosted server staging verification checklist
 
-Owner-approved verification of the hosted server (`deploy/cloud/`) before a production rollout.
+Obtain owner approval for the staging target and test scope before running live checks.
 Run every check against a **staging** deployment only. Do not change production as part of this verification.
 
 Automated tests (`deploy/cloud/tests/`) exercise simulated requests. They do not cover the deployed ingress,
@@ -16,6 +16,23 @@ pass/fail evidence.
 - A check that could not be run is `NOT RUN`, not `PASS`. Do not treat a successful workflow or HTTP 200 as
   provider health on its own.
 
+## Approval and execution record
+
+Copy this checklist to the restricted staging run record. The blank template grants no approval.
+Record a non-secret reference to the approval, the test window, and the person responsible for recovery.
+Confirm the service, Redis and signing keys are isolated from production. Reserve two test users
+with separate Elite keys. Enter keys only on the verified staging sign-in page.
+Keep access logs, request bodies and query strings out of the evidence.
+
+| Decision | Initial status |
+|---|---|
+| Target, test window and owner approval | PENDING |
+| Permission to rotate keys, roll back and interrupt disposable Redis | PENDING |
+| Claude checks 1–8 and disconnect behavior | NOT RUN |
+| ChatGPT checks 1–8 and disconnect behavior | NOT RUN |
+| Ingress, limits and multi-replica checks 9–14, 20–22 | NOT RUN |
+| Operations 15–19 | NOT RUN |
+
 ## Configuration record
 
 | Item | Value |
@@ -30,6 +47,25 @@ pass/fail evidence.
 | `FINVIZ_CLOUD_ACCESS_TTL` / `FINVIZ_CLOUD_REFRESH_TTL` | |
 | Redis | shared, reachable, non-evicting |
 | `FINVIZ_API_KEY` unset on the service | must be unset (startup refuses it) |
+
+## How to collect evidence
+
+- Record one result per check and client. Use `PASS`, `FAIL` or `NOT RUN`.
+  The local test suite cannot change these statuses.
+- For refresh, set a short staging access lifetime before sign-in. Call the data tool,
+  wait beyond that lifetime, then repeat without interactive sign-in. Verify a successful
+  refresh grant in redacted counters. A second call alone cannot prove refresh.
+- For disconnect, confirm whether each client sent a revocation request. Record UI disconnect
+  and server revocation separately. Without a confirmed revocation, leave server revocation
+  unverified and use the approved operator cleanup procedure.
+- For ingress, compare the documented trusted hop count with observed address counts on
+  each permitted path. Record only counts and match results. Verify that the same caller
+  shares a limit across replicas and a second test address remains independent.
+- For rollback, select a revision that enforces shared revocation and code claims. Keep both
+  keys readable until the rotation test completes. If no compatible revision exists, mark
+  rollback `NOT RUN`. Use a disposable recovery environment for marker loss.
+- After testing restore the approved revision, token lifetimes, limits and ingress settings.
+  Confirm Redis recovery, revoke test sessions and remove both test connectors.
 
 ## Client sign-in and core flows (run for Claude and for ChatGPT)
 
@@ -66,7 +102,7 @@ pass/fail evidence.
 | 16 | User disconnect / `/revoke` (client-side) | Connector can no longer call tools with the old access or refresh token (session revoked through both token lifetimes) |
 | 17 | Rollback to a revision that honors revocation markers | Service starts, tokens issued by the current keys still verify, revoked tokens stay refused, no spent-code reuse |
 | 18 | Redis outage | Code/refresh exchanges fail closed with `invalid_grant`; tool calls are refused; `/connect` returns 503 without calling Finviz; recovery restores all flows |
-| 19 | Redis restart with lost markers | No old code can be exchanged after expiry; follow the incident note in `README.md` |
+| 19 | Redis restart with lost markers | Keep traffic paused until state is restored or old token keys are retired on all replicas. Confirm revoked tokens remain refused and new sign-in works |
 
 ## Known gaps to record
 
@@ -85,6 +121,19 @@ pass/fail evidence.
   acceptable for the rollout.
 - The hosted app uses `MCPServer` 2.x constructor auth and pins `mcp==2.4.0`; record the SDK
   version that passed.
+
+## Local rehearsal
+
+Run `python -m pytest -o addopts="" -q` from `deploy/cloud` with a disposable
+`TEST_REDIS_URL`. The loopback test stops before the external redirects. The recovery test
+temporarily directs the same app to an unavailable Redis socket. Configuration rollback
+uses the same application revision throughout. None verifies deployed ingress, actual
+client behavior, Finviz availability, a revision rollback or persistent store recovery.
+
+| Date | Local test revision | MCP SDK | Result | Scope |
+|---|---|---|---|---|
+| 2026-12-25 | `a87884099573` | 2.4.0 | PASS | 30 hosted tests with disposable Redis 7, simulated callbacks and synthetic data |
+| 2026-12-25 | Undeployed | Unverified | NOT RUN | Live checks 1–22 pending target and approval |
 
 ## Evidence record (redacted)
 
