@@ -521,6 +521,8 @@ class FinvizClient(FinvizFilterBuilderMixin):
                     logger.warning(
                         f"Failed to parse stock data from CSV row {idx + 1}: {self._safe_error(e)}"
                     )
+                    if filters.get("screener_type") == "earnings_trading":
+                        raise FinvizDataError("Incomplete earnings screen") from None
                     continue
 
             logger.info(f"Successfully screened {len(stocks)} stocks using CSV export")
@@ -529,6 +531,8 @@ class FinvizClient(FinvizFilterBuilderMixin):
         except FinvizError:
             raise
         except Exception as e:
+            if filters.get("screener_type") == "earnings_trading":
+                raise FinvizDataError("Earnings screening failed") from None
             logger.error(f"Error in stock screening: {self._safe_error(e)}")
             return []
 
@@ -663,6 +667,11 @@ class FinvizClient(FinvizFilterBuilderMixin):
             response = self._make_request(self.EXPORT_URL, finviz_params)
 
             self._check_export_response(response)
+            if (
+                filters.get("screener_type") == "earnings_trading"
+                and response.status_code != 200
+            ):
+                raise FinvizDataError("Incomplete earnings export")
 
             # CSVをDataFrameに変換
             df = self._read_screener_csv(response.text, finviz_params["type"])
@@ -701,6 +710,8 @@ class FinvizClient(FinvizFilterBuilderMixin):
         except FinvizError:
             raise
         except Exception as e:
+            if filters.get("screener_type") == "earnings_trading":
+                raise FinvizDataError("Earnings export failed") from None
             logger.error(f"Error fetching CSV data: {self._safe_error(e)}")
             return pd.DataFrame()
 

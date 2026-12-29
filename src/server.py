@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import logging
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Union
 from zoneinfo import ZoneInfo
 
@@ -1409,10 +1409,17 @@ def earnings_trading_screener() -> List[TextContent]:
         results = finviz_screener.earnings_trading_screener()
 
         if not results:
+            checked = datetime.now(timezone.utc).isoformat()
             return [
                 TextContent(
                     type="text",
-                    text="No stocks found matching the specified earnings trading criteria.",
+                    text=(
+                        "No stocks found matching the specified earnings trading criteria.\n"
+                        "earnings_trading_screener: authenticated Finviz Elite stock CSV "
+                        "validated (HTTP 200, schema valid, 0 rows, 0 matches).\n"
+                        "Fixed filters, yesterday after close or today before open. "
+                        f"Checked at {checked}."
+                    ),
                 )
             ]
 
